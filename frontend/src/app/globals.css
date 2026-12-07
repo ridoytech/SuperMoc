@@ -179,6 +179,7 @@ body:has(.ios-sidebar) {
 }
 
 .sidebar-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -187,7 +188,7 @@ body:has(.ios-sidebar) {
   font-size: 14px;
   font-weight: 500;
   color: var(--fg-2);
-  transition: background-color 0.16s var(--ease), color 0.16s var(--ease);
+  transition: background-color 0.16s var(--ease), color 0.16s var(--ease), transform 0.14s var(--ease);
 }
 
 .sidebar-item:hover {
@@ -196,9 +197,21 @@ body:has(.ios-sidebar) {
 }
 
 .sidebar-item.on {
-  background: var(--soft);
+  background: transparent;
   color: var(--ad);
   font-weight: 600;
+}
+
+.sidebar-item.on:hover {
+  background: transparent;
+}
+
+.sidebar-active-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  background: var(--soft);
+  z-index: 0;
 }
 
 .sidebar-user {
@@ -1375,8 +1388,15 @@ textarea.textarea {
     font-weight: 600;
   }
   .ios-tabbar a.on .tab-ico {
-    background: var(--soft);
+    background: transparent;
     color: var(--a);
+  }
+  .tabbar-active-pill {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--soft);
+    z-index: 0;
   }
 
   .mobile-pane-bar {
@@ -1515,7 +1535,6 @@ textarea.textarea {
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   border: 1px solid var(--line);
   box-shadow: 0 12px 32px rgba(30, 18, 8, 0.14);
-  animation: toastSlideIn 0.22s var(--ease);
 }
 
 @keyframes toastSlideIn {
@@ -1608,7 +1627,6 @@ textarea.textarea {
   padding: 24px 22px 20px;
   text-align: center;
   box-shadow: var(--shadow-sheet);
-  animation: toastSlideIn 0.2s var(--ease);
 }
 
 .confirm-badge {

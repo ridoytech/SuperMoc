@@ -1,14 +1,20 @@
+'use client';
+
 import React from 'react';
+import { motion } from 'framer-motion';
 
 export default function WelcomeDeskVector() {
   return (
-    <svg
+    <motion.svg
       viewBox="0 0 300 132"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
       aria-label="SuperMoc IELTS app graphic"
       style={{ width: 250, height: 'auto', display: 'block', margin: '0 auto 14px' }}
+      initial={{ opacity: 0, scale: 0.92, y: 10 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
     >
       {/* Back tilted white sheet */}
       <g transform="rotate(-5 110 74)">
@@ -54,11 +60,16 @@ export default function WelcomeDeskVector() {
       <line x1="156" y1="95" x2="196" y2="95" stroke="rgba(60, 60, 67, 0.35)" strokeWidth="1.8" strokeDasharray="4 3" strokeLinecap="round" />
 
       {/* Floating Apple-orange app icon squircle overlapping bottom-right */}
-      <rect x="200" y="54" width="60" height="60" rx="16" fill="url(#orangeSquircle)" />
-      <rect x="215" y="70" width="11" height="28" rx="2.5" fill="#FFFFFF" />
-      <rect x="232" y="70" width="13" height="28" rx="2.5" stroke="#FFFFFF" strokeWidth="2.4" />
-      <line x1="236" y1="78" x2="241" y2="78" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
-      <line x1="236" y1="84" x2="241" y2="84" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+      <motion.g
+        animate={{ y: [0, -5, 0] }}
+        transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+      >
+        <rect x="200" y="54" width="60" height="60" rx="16" fill="url(#orangeSquircle)" />
+        <rect x="215" y="70" width="11" height="28" rx="2.5" fill="#FFFFFF" />
+        <rect x="232" y="70" width="13" height="28" rx="2.5" stroke="#FFFFFF" strokeWidth="2.4" />
+        <line x1="236" y1="78" x2="241" y2="78" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+        <line x1="236" y1="84" x2="241" y2="84" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+      </motion.g>
 
       <defs>
         <linearGradient id="orangeSquircle" x1="230" y1="54" x2="230" y2="114" gradientUnits="userSpaceOnUse">
@@ -66,6 +77,6 @@ export default function WelcomeDeskVector() {
           <stop offset="1" stopColor="#E25303" />
         </linearGradient>
       </defs>
-    </svg>
+    </motion.svg>
   );
 }

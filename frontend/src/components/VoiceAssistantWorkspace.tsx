@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AudioLines,
   Loader2,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { API_BASE, getAuthUser } from '@/lib/api';
 import { useToast } from '@/components/UiFeedback';
+import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
 
 type VoiceMode = 'free' | 'ielts' | 'coach' | 'debate';
 type CallPhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'muted';
@@ -946,17 +948,35 @@ export default function VoiceAssistantWorkspace() {
         }}
       >
         <div className="seg scroll-strip" style={{ maxWidth: '100%' }}>
-          {MODE_OPTIONS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              className={mode === m.id ? 'on' : ''}
-              style={{ whiteSpace: 'nowrap', flex: 'none' }}
-              onClick={() => handleModeSwitch(m.id)}
-            >
-              {m.label}
-            </button>
-          ))}
+          {MODE_OPTIONS.map((m) => {
+            const active = mode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                className={active ? 'on' : ''}
+                style={{ whiteSpace: 'nowrap', flex: 'none', position: 'relative', background: 'transparent' }}
+                onClick={() => handleModeSwitch(m.id)}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="voice-mode-pill"
+                    transition={SPRING_SNAPPY}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: 8,
+                      background: 'var(--surface)',
+                      boxShadow: '0 1px 4px rgba(28, 25, 23, 0.1)',
+                      zIndex: 0,
+                    }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span style={{ position: 'relative', zIndex: 1 }}>{m.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -1024,10 +1044,13 @@ export default function VoiceAssistantWorkspace() {
 
         {/* Center Reactive Voice Orb */}
         <div style={{ display: 'grid', justifyItems: 'center', gap: 16, margin: '8px 0' }}>
-          <div
+          <motion.div
             className="voice-orb-wrap"
             role="button"
             tabIndex={0}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.96 }}
+            transition={SPRING_SNAPPY}
             onClick={handleOrbClick}
             onKeyDown={(e) => {
               if (e.key === ' ' || e.key === 'Enter') {
@@ -1037,21 +1060,50 @@ export default function VoiceAssistantWorkspace() {
             }}
             aria-label={callActive ? (phase === 'speaking' ? 'Tap to interrupt AI' : 'Tap to mute or send') : 'Start live voice'}
           >
-            <div
+            <motion.div
               className="voice-orb-halo"
-              style={{
-                transform: `scale(${haloScale.toFixed(2)})`,
-                opacity: callActive ? 0.95 : 0.45,
+              animate={{
+                scale: phase === 'idle' ? [1, 1.08, 1] : haloScale,
+                opacity: callActive ? 0.95 : [0.35, 0.55, 0.35],
               }}
+              transition={
+                phase === 'idle'
+                  ? { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }
+                  : { duration: 0.14, ease: 'easeOut' }
+              }
             />
-            <div
+            <motion.div
               className="voice-orb-ring"
-              style={{
-                transform: `scale(${(1 + micLevel * 0.28).toFixed(2)})`,
-                opacity: phase === 'listening' ? 0.85 : 0.25,
+              animate={{
+                scale:
+                  phase === 'listening'
+                    ? 1 + micLevel * 0.3
+                    : phase === 'speaking'
+                      ? [1, 1.18, 1]
+                      : [1, 1.06, 1],
+                opacity: phase === 'listening' ? 0.85 : phase === 'speaking' ? [0.6, 0.25, 0.6] : 0.25,
               }}
+              transition={
+                phase === 'listening'
+                  ? { duration: 0.1 }
+                  : { duration: phase === 'speaking' ? 1.1 : 2.8, repeat: Infinity, ease: 'easeInOut' }
+              }
             />
-            <div className={`voice-orb ${phase}`}>
+            {(phase === 'listening' || phase === 'speaking') && (
+              <motion.div
+                className="voice-orb-ring"
+                initial={{ scale: 0.92, opacity: 0.55 }}
+                animate={{ scale: [0.95, 1.42], opacity: [0.45, 0] }}
+                transition={{ duration: phase === 'speaking' ? 1.15 : 1.75, repeat: Infinity, ease: 'easeOut' }}
+              />
+            )}
+            <motion.div
+              className={`voice-orb ${phase}`}
+              animate={{
+                scale: phase === 'listening' ? 1 + micLevel * 0.08 : 1,
+              }}
+              transition={{ duration: 0.1 }}
+            >
               {phase === 'thinking' ? (
                 <Loader2 size={42} strokeWidth={2} className="spin" />
               ) : phase === 'speaking' ? (
@@ -1069,32 +1121,62 @@ export default function VoiceAssistantWorkspace() {
               ) : (
                 <AudioLines size={42} strokeWidth={2} />
               )}
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
 
           <div style={{ textAlign: 'center', maxWidth: 520, minHeight: 46, display: 'grid', gap: 4 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 600, color: phase === 'speaking' ? 'var(--ad)' : 'var(--fg-2)' }}>
+            <motion.div
+              key={statusHint}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: EASE_APPLE }}
+              style={{ fontSize: 13.5, fontWeight: 600, color: phase === 'speaking' ? 'var(--ad)' : 'var(--fg-2)' }}
+            >
               {statusHint}
-            </div>
-            {liveUserText ? (
-              <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--ok)' }}>
-                &ldquo;{liveUserText}&rdquo;
-              </div>
-            ) : liveAiText && phase !== 'idle' ? (
-              <div style={{ fontSize: 14, color: 'var(--mut)', lineHeight: 1.45 }}>
-                {liveAiText}
-              </div>
-            ) : null}
+            </motion.div>
+            <AnimatePresence mode="wait">
+              {liveUserText ? (
+                <motion.div
+                  key="user-caption"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18, ease: EASE_APPLE }}
+                  style={{ fontSize: 15, fontWeight: 500, color: 'var(--ok)' }}
+                >
+                  &ldquo;{liveUserText}&rdquo;
+                </motion.div>
+              ) : liveAiText && phase !== 'idle' ? (
+                <motion.div
+                  key="ai-caption"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18, ease: EASE_APPLE }}
+                  style={{ fontSize: 14, color: 'var(--mut)', lineHeight: 1.45 }}
+                >
+                  {liveAiText}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
           </div>
         </div>
 
         {/* Bottom Call Dock */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
           {!callActive ? (
-            <button type="button" className="btn btn-primary btn-pill" style={{ padding: '12px 26px', fontSize: 15 }} onClick={startCall}>
+            <motion.button
+              type="button"
+              className="btn btn-primary btn-pill"
+              style={{ padding: '12px 26px', fontSize: 15 }}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.96 }}
+              transition={SPRING_SNAPPY}
+              onClick={startCall}
+            >
               <Phone size={17} />
               <span>Start Live Voice</span>
-            </button>
+            </motion.button>
           ) : (
             <>
               <button

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   AudioLines,
   BookA,
@@ -18,6 +19,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { AuthUser, clearAuthUser, getAuthUser, MODULE_CATALOG, trackTraffic } from '@/lib/api';
+import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
 
 const MODULE_LINKS = [
   { href: '/modules/listening', label: 'Listening', icon: Headphones },
@@ -25,6 +27,33 @@ const MODULE_LINKS = [
   { href: '/modules/writing', label: 'Writing', icon: PenLine },
   { href: '/modules/speaking', label: 'Speaking', icon: Mic },
 ];
+
+function SidebarNavItem({
+  href,
+  label,
+  icon: Icon,
+  active,
+}: {
+  href: string;
+  label: string;
+  icon: any;
+  active: boolean;
+}) {
+  return (
+    <Link href={href} className={`sidebar-item ${active ? 'on' : ''}`}>
+      {active && (
+        <motion.span
+          layoutId="sidebar-active-pill"
+          className="sidebar-active-pill"
+          transition={SPRING_SNAPPY}
+          aria-hidden="true"
+        />
+      )}
+      <Icon size={17} strokeWidth={1.9} style={{ position: 'relative', zIndex: 1 }} />
+      <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
+    </Link>
+  );
+}
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -87,14 +116,20 @@ export default function Navbar() {
       <aside className="ios-sidebar" aria-label="App Navigation">
         <div className="sidebar-header">
           <Link href="/hub" className="brand" style={{ padding: 0 }}>
-            <div className="logo-squircle" aria-hidden="true">
+            <motion.div
+              className="logo-squircle"
+              aria-hidden="true"
+              whileHover={{ rotate: -6, scale: 1.06 }}
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_SNAPPY}
+            >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <rect x="4" y="5" width="7" height="14" rx="1.6" fill="currentColor" />
                 <rect x="13" y="5" width="7" height="14" rx="1.6" stroke="currentColor" strokeWidth="2" />
                 <line x1="15.5" y1="9.5" x2="17.5" y2="9.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                 <line x1="15.5" y1="13" x2="17.5" y2="13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
               </svg>
-            </div>
+            </motion.div>
             <div>
               <h1>SuperMoc</h1>
               <small>IELTS Studio</small>
@@ -106,58 +141,39 @@ export default function Navbar() {
           <div>
             <div className="sidebar-group-lbl">Studio</div>
             <div className="sidebar-list">
-              <Link href="/hub" className={`sidebar-item ${isHub ? 'on' : ''}`}>
-                <LayoutGrid size={17} strokeWidth={1.9} />
-                <span>All Modules</span>
-              </Link>
-              <Link href="/attempts" className={`sidebar-item ${isHistory ? 'on' : ''}`}>
-                <History size={17} strokeWidth={1.9} />
-                <span>History</span>
-              </Link>
+              <SidebarNavItem href="/hub" label="All Modules" icon={LayoutGrid} active={Boolean(isHub)} />
+              <SidebarNavItem href="/attempts" label="History" icon={History} active={Boolean(isHistory)} />
             </div>
           </div>
 
           <div>
             <div className="sidebar-group-lbl">Skills</div>
             <div className="sidebar-list">
-              {MODULE_LINKS.map((item) => {
-                const Icon = item.icon;
-                const active = pathname === item.href;
-                return (
-                  <Link key={item.href} href={item.href} className={`sidebar-item ${active ? 'on' : ''}`}>
-                    <Icon size={17} strokeWidth={1.9} />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
+              {MODULE_LINKS.map((item) => (
+                <SidebarNavItem
+                  key={item.href}
+                  href={item.href}
+                  label={item.label}
+                  icon={item.icon}
+                  active={pathname === item.href}
+                />
+              ))}
             </div>
           </div>
 
           <div>
             <div className="sidebar-group-lbl">Daily Practice</div>
             <div className="sidebar-list">
-              <Link href="/voice" className={`sidebar-item ${isVoice ? 'on' : ''}`}>
-                <AudioLines size={17} strokeWidth={1.9} />
-                <span>Live Voice Tutor</span>
-              </Link>
-              <Link href="/vocabulary" className={`sidebar-item ${isVocab ? 'on' : ''}`}>
-                <BookA size={17} strokeWidth={1.9} />
-                <span>Vocabulary</span>
-              </Link>
-              <Link href="/paraphrase" className={`sidebar-item ${isPara ? 'on' : ''}`}>
-                <Repeat size={17} strokeWidth={1.9} />
-                <span>Paraphrase</span>
-              </Link>
+              <SidebarNavItem href="/voice" label="Live Voice Tutor" icon={AudioLines} active={Boolean(isVoice)} />
+              <SidebarNavItem href="/vocabulary" label="Vocabulary" icon={BookA} active={Boolean(isVocab)} />
+              <SidebarNavItem href="/paraphrase" label="Paraphrase" icon={Repeat} active={Boolean(isPara)} />
             </div>
           </div>
 
           <div>
             <div className="sidebar-group-lbl">Preferences</div>
             <div className="sidebar-list">
-              <Link href="/settings" className={`sidebar-item ${isSettings ? 'on' : ''}`}>
-                <Settings size={17} strokeWidth={1.9} />
-                <span>Settings</span>
-              </Link>
+              <SidebarNavItem href="/settings" label="Settings" icon={Settings} active={Boolean(isSettings)} />
             </div>
           </div>
         </div>
@@ -251,42 +267,37 @@ export default function Navbar() {
 
       {/* Bottom Tab Bar on compact mobile screens (< 860px) */}
       <nav className="ios-tabbar" aria-label="Tab Bar">
-        <Link href="/hub" className={isHub || pathname?.startsWith('/modules/') ? 'on' : ''}>
-          <span className="tab-ico">
-            <LayoutGrid size={18} strokeWidth={1.9} />
-          </span>
-          <span>Modules</span>
-        </Link>
-        <Link href="/voice" className={isVoice ? 'on' : ''}>
-          <span className="tab-ico">
-            <AudioLines size={18} strokeWidth={1.9} />
-          </span>
-          <span>Voice</span>
-        </Link>
-        <Link href="/vocabulary" className={isVocab ? 'on' : ''}>
-          <span className="tab-ico">
-            <BookA size={18} strokeWidth={1.9} />
-          </span>
-          <span>Vocab</span>
-        </Link>
-        <Link href="/paraphrase" className={isPara ? 'on' : ''}>
-          <span className="tab-ico">
-            <Repeat size={18} strokeWidth={1.9} />
-          </span>
-          <span>Para</span>
-        </Link>
-        <Link href="/attempts" className={isHistory ? 'on' : ''}>
-          <span className="tab-ico">
-            <History size={18} strokeWidth={1.9} />
-          </span>
-          <span>History</span>
-        </Link>
-        <Link href="/settings" className={isSettings ? 'on' : ''}>
-          <span className="tab-ico">
-            <Settings size={18} strokeWidth={1.9} />
-          </span>
-          <span>Settings</span>
-        </Link>
+        {[
+          { href: '/hub', label: 'Modules', icon: LayoutGrid, active: Boolean(isHub || pathname?.startsWith('/modules/')) },
+          { href: '/voice', label: 'Voice', icon: AudioLines, active: Boolean(isVoice) },
+          { href: '/vocabulary', label: 'Vocab', icon: BookA, active: Boolean(isVocab) },
+          { href: '/paraphrase', label: 'Para', icon: Repeat, active: Boolean(isPara) },
+          { href: '/attempts', label: 'History', icon: History, active: Boolean(isHistory) },
+          { href: '/settings', label: 'Settings', icon: Settings, active: Boolean(isSettings) },
+        ].map((tab) => {
+          const TabIcon = tab.icon;
+          return (
+            <Link key={tab.href} href={tab.href} className={tab.active ? 'on' : ''}>
+              <motion.span
+                className="tab-ico"
+                whileTap={{ scale: 0.88 }}
+                transition={SPRING_SNAPPY}
+                style={{ position: 'relative' }}
+              >
+                {tab.active && (
+                  <motion.span
+                    layoutId="tabbar-active-pill"
+                    className="tabbar-active-pill"
+                    transition={SPRING_SNAPPY}
+                    aria-hidden="true"
+                  />
+                )}
+                <TabIcon size={18} strokeWidth={1.9} style={{ position: 'relative', zIndex: 1 }} />
+              </motion.span>
+              <span>{tab.label}</span>
+            </Link>
+          );
+        })}
       </nav>
     </>
   );

@@ -3,9 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight, Loader2 } from 'lucide-react';
 import { apiFetch, AuthUser, clearAuthUser, getAuthUser, setAuthUser } from '@/lib/api';
 import WelcomeDeskVector from '@/components/WelcomeDeskVector';
+import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
 
 export default function WelcomePage() {
   const router = useRouter();
@@ -45,7 +47,12 @@ export default function WelcomePage() {
 
   return (
     <main className="welcome-wrap">
-      <div className="welcome-sheet">
+      <motion.div
+        className="welcome-sheet"
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.38, ease: EASE_APPLE }}
+      >
         {/* Compact Apple App Header + Vector Preview */}
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <WelcomeDeskVector />
@@ -58,35 +65,44 @@ export default function WelcomePage() {
         </div>
 
         {/* Quick Continue Row if Signed In */}
-        {existingUser && (
-          <div className="ios-group" style={{ marginBottom: 18 }}>
-            <Link href="/hub" className="ios-row ios-row-btn">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span className="avatar-dot" style={{ width: 34, height: 34, fontSize: 13 }}>
-                  {existingUser.name[0]?.toUpperCase()}
-                </span>
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 15 }}>Continue as {existingUser.name}</div>
-                  <div className="mono" style={{ fontSize: 12.5, color: 'var(--mut)' }}>
-                    {existingUser.phone}
+        <AnimatePresence>
+          {existingUser && (
+            <motion.div
+              className="ios-group"
+              style={{ marginBottom: 18 }}
+              initial={{ opacity: 0, y: 10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, height: 0, marginBottom: 0 }}
+              transition={SPRING_SNAPPY}
+            >
+              <Link href="/hub" className="ios-row ios-row-btn">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span className="avatar-dot" style={{ width: 34, height: 34, fontSize: 13 }}>
+                    {existingUser.name[0]?.toUpperCase()}
+                  </span>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 15 }}>Continue as {existingUser.name}</div>
+                    <div className="mono" style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                      {existingUser.phone}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <ChevronRight size={18} style={{ color: 'var(--mut)' }} />
-            </Link>
-            <button
-              type="button"
-              className="ios-row ios-row-btn"
-              style={{ color: 'var(--a)', fontSize: 14, fontWeight: 500, justifyContent: 'center' }}
-              onClick={() => {
-                clearAuthUser();
-                setExistingUser(null);
-              }}
-            >
-              Use another account
-            </button>
-          </div>
-        )}
+                <ChevronRight size={18} style={{ color: 'var(--mut)' }} />
+              </Link>
+              <button
+                type="button"
+                className="ios-row ios-row-btn"
+                style={{ color: 'var(--a)', fontSize: 14, fontWeight: 500, justifyContent: 'center' }}
+                onClick={() => {
+                  clearAuthUser();
+                  setExistingUser(null);
+                }}
+              >
+                Use another account
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* iOS Inset Grouped Sign-In Form */}
         <form onSubmit={handleSubmit}>
@@ -131,23 +147,35 @@ export default function WelcomePage() {
             </div>
           </div>
 
-          {error && (
-            <div
-              style={{
-                marginBottom: 14,
-                padding: '10px 14px',
-                borderRadius: 12,
-                background: 'var(--bad-bg)',
-                color: 'var(--bad)',
-                fontSize: 13.5,
-                textAlign: 'center',
-              }}
-            >
-              {error}
-            </div>
-          )}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                style={{
+                  marginBottom: 14,
+                  padding: '10px 14px',
+                  borderRadius: 12,
+                  background: 'var(--bad-bg)',
+                  color: 'var(--bad)',
+                  fontSize: 13.5,
+                  textAlign: 'center',
+                }}
+              >
+                {error}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          <button type="submit" className="btn btn-primary btn-full" disabled={busy}>
+          <motion.button
+            type="submit"
+            className="btn btn-primary btn-full"
+            disabled={busy}
+            whileHover={{ scale: busy ? 1 : 1.012 }}
+            whileTap={{ scale: busy ? 1 : 0.982 }}
+            transition={SPRING_SNAPPY}
+          >
             {busy ? (
               <>
                 <Loader2 size={15} className="spin" />
@@ -156,13 +184,13 @@ export default function WelcomePage() {
             ) : (
               'Continue'
             )}
-          </button>
+          </motion.button>
 
           <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--mut)', textAlign: 'center' }}>
             New phone numbers automatically create a local profile.
           </p>
         </form>
-      </div>
+      </motion.div>
     </main>
   );
 }

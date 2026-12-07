@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   BookA,
@@ -22,6 +23,7 @@ import { API_BASE, apiFetch, getAuthUser } from '@/lib/api';
 import { useConfirm, useToast } from '@/components/UiFeedback';
 import { PracticePieChart, PracticeSeriesPoint } from '@/components/PracticeGrowthChart';
 import FileDropInput from '@/components/FileDropInput';
+import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
 
 export type PracticeKind = 'VOCABULARY' | 'PARAPHRASE';
 
@@ -665,16 +667,20 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                 className="module-grid"
                 style={decks.length === 1 ? { gridTemplateColumns: '1fr' } : undefined}
               >
-                {decks.map((d) => {
+                {decks.map((d, idx) => {
                   const pct = d.itemCount > 0 ? Math.round((d.completedCount / d.itemCount) * 100) : 0;
                   const nextSerial = Math.min(d.itemCount, d.completedCount + 1);
                   const nextEnd = Math.min(d.itemCount, nextSerial + dailyTarget - 1);
                   const isOpening = openingPracticeId === d.id;
                   const isDeleting = deletingDeckId === d.id;
                   return (
-                    <div
+                    <motion.div
                       key={d.id}
                       className="card"
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      whileHover={{ y: -2 }}
+                      transition={{ duration: 0.28, delay: Math.min(idx * 0.04, 0.2), ease: EASE_APPLE }}
                       style={{ padding: 20, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}
                     >
                       <div style={{ display: 'grid', gap: 10 }}>
@@ -713,13 +719,14 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                         </div>
 
                         <div style={{ height: 6, borderRadius: 999, background: 'var(--surface-2)', overflow: 'hidden' }}>
-                          <div
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${pct}%` }}
+                            transition={{ duration: 0.55, ease: EASE_APPLE }}
                             style={{
-                              width: `${pct}%`,
                               height: '100%',
                               background: pct === 100 ? 'var(--ok)' : 'var(--a)',
                               borderRadius: 999,
-                              transition: 'width 0.25s var(--ease)',
                             }}
                           />
                         </div>
@@ -746,7 +753,7 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                           {!isOpening && <ChevronRight size={14} />}
                         </button>
                       </div>
-                    </div>
+                    </motion.div>
                   );
                 })}
               </div>
@@ -863,7 +870,16 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
               </button>
             </div>
           ) : (
-            <section className="grid-2" style={{ gap: 16, alignItems: 'stretch' }}>
+            <AnimatePresence mode="wait">
+              <motion.section
+                key={currentItem.id}
+                className="grid-2"
+                style={{ gap: 16, alignItems: 'stretch' }}
+                initial={{ opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -12 }}
+                transition={{ duration: 0.22, ease: EASE_APPLE }}
+              >
           {/* LEFT: Study Card (Word/Phrase + Bangla Meaning + Synonyms + Antonyms) */}
           <div className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -1220,25 +1236,35 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
               </button>
             </div>
           </form>
-        </section>
+              </motion.section>
+            </AnimatePresence>
       )}
         </>
       )}
 
       {/* UPLOAD .MD MODAL */}
-      {showMdModal && (
-        <div
-          className="ios-sheet-backdrop"
-          style={{ zIndex: 70 }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowMdModal(false);
-          }}
-        >
-          <form
-            onSubmit={handleUploadMarkdown}
-            className="ios-sheet"
-            style={{ maxWidth: 620, display: 'grid', gap: 14, background: 'var(--surface)' }}
+      <AnimatePresence>
+        {showMdModal && (
+          <motion.div
+            className="ios-sheet-backdrop"
+            style={{ zIndex: 70 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowMdModal(false);
+            }}
           >
+            <motion.form
+              onSubmit={handleUploadMarkdown}
+              className="ios-sheet"
+              style={{ maxWidth: 620, display: 'grid', gap: 14, background: 'var(--surface)' }}
+              initial={{ opacity: 0, y: 36, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 28, scale: 0.97 }}
+              transition={SPRING_SNAPPY}
+            >
             <div
               style={{
                 width: 38,
@@ -1318,24 +1344,34 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                 <span>{uploadingMd ? 'Importing...' : 'Import .md List'}</span>
               </button>
             </div>
-          </form>
-        </div>
-      )}
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* MANUAL CUSTOM ADD MODAL */}
-      {showAddModal && (
-        <div
-          className="ios-sheet-backdrop"
-          style={{ zIndex: 70 }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowAddModal(false);
-          }}
-        >
-          <form
-            onSubmit={handleManualAdd}
-            className="ios-sheet"
-            style={{ maxWidth: 540, display: 'grid', gap: 12, background: 'var(--surface)' }}
+      <AnimatePresence>
+        {showAddModal && (
+          <motion.div
+            className="ios-sheet-backdrop"
+            style={{ zIndex: 70 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowAddModal(false);
+            }}
           >
+            <motion.form
+              onSubmit={handleManualAdd}
+              className="ios-sheet"
+              style={{ maxWidth: 540, display: 'grid', gap: 12, background: 'var(--surface)' }}
+              initial={{ opacity: 0, y: 36, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 28, scale: 0.97 }}
+              transition={SPRING_SNAPPY}
+            >
             <div
               style={{
                 width: 38,
@@ -1442,9 +1478,10 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                 <span>{savingManual ? 'Saving...' : 'Save Item'}</span>
               </button>
             </div>
-          </form>
-        </div>
-      )}
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }

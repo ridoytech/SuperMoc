@@ -1,7 +1,9 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, CheckCircle2, Info, Trash2, X, XCircle } from 'lucide-react';
+import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
 
 type ToastKind = 'success' | 'error' | 'info';
 
@@ -88,68 +90,93 @@ export function UiFeedbackProvider({ children }: { children: React.ReactNode }) 
 
       {/* Apple Frosted Toast Stack */}
       <div className="toast-stack" role="region" aria-live="polite" aria-label="Notifications">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast-pill ${t.kind}`}>
-            <span className="toast-icon" aria-hidden="true">
-              {t.kind === 'success' ? (
-                <CheckCircle2 size={17} strokeWidth={2} />
-              ) : t.kind === 'error' ? (
-                <XCircle size={17} strokeWidth={2} />
-              ) : (
-                <Info size={17} strokeWidth={2} />
-              )}
-            </span>
-            <span className="toast-msg">{t.message}</span>
-            <button
-              type="button"
-              className="toast-close"
-              onClick={() => dismissToast(t.id)}
-              aria-label="Dismiss notification"
+        <AnimatePresence initial={false}>
+          {toasts.map((t) => (
+            <motion.div
+              key={t.id}
+              layout
+              initial={{ opacity: 0, y: -14, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.94 }}
+              transition={SPRING_SNAPPY}
+              className={`toast-pill ${t.kind}`}
             >
-              <X size={14} strokeWidth={2} />
-            </button>
-          </div>
-        ))}
+              <span className="toast-icon" aria-hidden="true">
+                {t.kind === 'success' ? (
+                  <CheckCircle2 size={17} strokeWidth={2} />
+                ) : t.kind === 'error' ? (
+                  <XCircle size={17} strokeWidth={2} />
+                ) : (
+                  <Info size={17} strokeWidth={2} />
+                )}
+              </span>
+              <span className="toast-msg">{t.message}</span>
+              <button
+                type="button"
+                className="toast-close"
+                onClick={() => dismissToast(t.id)}
+                aria-label="Dismiss notification"
+              >
+                <X size={14} strokeWidth={2} />
+              </button>
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
 
       {/* Custom Apple Confirm Alert Modal */}
-      {confirmState && (
-        <div
-          className="confirm-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeConfirm(false);
-          }}
-        >
-          <div className="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
-            <div
-              className={`confirm-badge ${confirmState.options.destructive ? 'danger' : 'warn'}`}
-              aria-hidden="true"
+      <AnimatePresence>
+        {confirmState && (
+          <motion.div
+            className="confirm-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeConfirm(false);
+            }}
+          >
+            <motion.div
+              className="confirm-modal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="confirm-title"
+              initial={{ opacity: 0, scale: 0.92, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 8 }}
+              transition={SPRING_SNAPPY}
             >
-              {confirmState.options.destructive ? (
-                <Trash2 size={22} strokeWidth={1.9} />
-              ) : (
-                <AlertTriangle size={22} strokeWidth={1.9} />
-              )}
-            </div>
-            <h3 id="confirm-title" className="confirm-title">
-              {confirmState.options.title}
-            </h3>
-            <p className="confirm-desc">{confirmState.options.message}</p>
-            <div className="confirm-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => closeConfirm(false)}>
-                {confirmState.options.cancelLabel || 'Cancel'}
-              </button>
-              <button
-                type="button"
-                className={`btn ${confirmState.options.destructive ? 'btn-solid-danger' : 'btn-primary'}`}
-                onClick={() => closeConfirm(true)}
+              <div
+                className={`confirm-badge ${confirmState.options.destructive ? 'danger' : 'warn'}`}
+                aria-hidden="true"
               >
-                {confirmState.options.confirmLabel || 'Confirm'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                {confirmState.options.destructive ? (
+                  <Trash2 size={22} strokeWidth={1.9} />
+                ) : (
+                  <AlertTriangle size={22} strokeWidth={1.9} />
+                )}
+              </div>
+              <h3 id="confirm-title" className="confirm-title">
+                {confirmState.options.title}
+              </h3>
+              <p className="confirm-desc">{confirmState.options.message}</p>
+              <div className="confirm-actions">
+                <button type="button" className="btn btn-ghost" onClick={() => closeConfirm(false)}>
+                  {confirmState.options.cancelLabel || 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${confirmState.options.destructive ? 'btn-solid-danger' : 'btn-primary'}`}
+                  onClick={() => closeConfirm(true)}
+                >
+                  {confirmState.options.confirmLabel || 'Confirm'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </UiFeedbackContext.Provider>
   );
 }

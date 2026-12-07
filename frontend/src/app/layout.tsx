@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import { UiFeedbackProvider } from '@/components/UiFeedback';
+import { MotionRoot, PageTransition } from '@/components/MotionPrimitives';
 
 export const metadata: Metadata = {
   title: 'SuperMoc — IELTS Studio',
@@ -33,10 +34,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <UiFeedbackProvider>
-          <Navbar />
-          {children}
-        </UiFeedbackProvider>
+        <MotionRoot>
+          <UiFeedbackProvider>
+            <Navbar />
+            <PageTransition>{children}</PageTransition>
+          </UiFeedbackProvider>
+        </MotionRoot>
       </body>
     </html>
   );

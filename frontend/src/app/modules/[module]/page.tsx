@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
   ChevronLeft,
@@ -19,6 +20,7 @@ import {
 import { apiFetch, fmtTime, getAuthUser, MODULE_CATALOG, ModuleKey } from '@/lib/api';
 import TestCreatorPanel from '@/components/TestCreatorPanel';
 import { useConfirm, useToast } from '@/components/UiFeedback';
+import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
 
 const MODULE_ICONS: Record<ModuleKey, any> = {
   LISTENING: Headphones,
@@ -189,16 +191,37 @@ export default function ModuleLibraryPage() {
         </div>
 
         <div className="seg">
-          {(['ALL', 'LIBRARY', 'CUSTOM'] as const).map((org) => (
-            <button
-              key={org}
-              type="button"
-              className={originFilter === org ? 'on' : ''}
-              onClick={() => setOriginFilter(org)}
-            >
-              {org === 'ALL' ? `All (${tests.length})` : org === 'LIBRARY' ? 'Library' : 'Custom'}
-            </button>
-          ))}
+          {(['ALL', 'LIBRARY', 'CUSTOM'] as const).map((org) => {
+            const active = originFilter === org;
+            return (
+              <button
+                key={org}
+                type="button"
+                className={active ? 'on' : ''}
+                style={{ position: 'relative', background: 'transparent' }}
+                onClick={() => setOriginFilter(org)}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="module-origin-pill"
+                    transition={SPRING_SNAPPY}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: 8,
+                      background: 'var(--surface)',
+                      boxShadow: '0 1px 4px rgba(28, 25, 23, 0.1)',
+                      zIndex: 0,
+                    }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span style={{ position: 'relative', zIndex: 1 }}>
+                  {org === 'ALL' ? `All (${tests.length})` : org === 'LIBRARY' ? 'Library' : 'Custom'}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -214,10 +237,16 @@ export default function ModuleLibraryPage() {
             No {currentMod.label} papers match this filter yet. Tap Add Custom below to create one.
           </div>
         ) : (
-          filtered.map((t) => {
+          filtered.map((t, idx) => {
             const partsCount = Array.isArray(t.partsJson) ? t.partsJson.length : 0;
             return (
-              <div key={t.id} className="ios-row">
+              <motion.div
+                key={t.id}
+                className="ios-row"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: Math.min(idx * 0.03, 0.25), ease: EASE_APPLE }}
+              >
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontWeight: 600, fontSize: 15.5 }}>{t.title}</span>
@@ -250,7 +279,7 @@ export default function ModuleLibraryPage() {
                     <span>Start</span>
                   </Link>
                 </div>
-              </div>
+              </motion.div>
             );
           })
         )}
@@ -282,55 +311,67 @@ export default function ModuleLibraryPage() {
       </div>
 
       {/* Native iOS Sheet Modal for Add Custom */}
-      {sheetOpen && (
-        <div
-          className="ios-sheet-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSheetOpen(false);
-          }}
-        >
-          <div className="ios-sheet">
-            <div
-              style={{
-                width: 38,
-                height: 4,
-                borderRadius: 999,
-                background: 'rgba(60, 60, 67, 0.22)',
-                margin: '0 auto 14px',
-              }}
-            />
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 16,
-              }}
+      <AnimatePresence>
+        {sheetOpen && (
+          <motion.div
+            className="ios-sheet-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSheetOpen(false);
+            }}
+          >
+            <motion.div
+              className="ios-sheet"
+              initial={{ opacity: 0, y: 36, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 28, scale: 0.97 }}
+              transition={SPRING_SNAPPY}
             >
-              <button
-                type="button"
-                style={{ color: 'var(--a)', fontSize: 15, fontWeight: 500 }}
-                onClick={() => setSheetOpen(false)}
+              <div
+                style={{
+                  width: 38,
+                  height: 4,
+                  borderRadius: 999,
+                  background: 'rgba(60, 60, 67, 0.22)',
+                  margin: '0 auto 14px',
+                }}
+              />
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 16,
+                }}
               >
-                Cancel
-              </button>
-              <strong style={{ fontSize: 16, fontWeight: 600 }}>
-                New {currentMod.label} Paper
-              </strong>
-              <span style={{ width: 48 }} />
-            </div>
+                <button
+                  type="button"
+                  style={{ color: 'var(--a)', fontSize: 15, fontWeight: 500 }}
+                  onClick={() => setSheetOpen(false)}
+                >
+                  Cancel
+                </button>
+                <strong style={{ fontSize: 16, fontWeight: 600 }}>
+                  New {currentMod.label} Paper
+                </strong>
+                <span style={{ width: 48 }} />
+              </div>
 
-            <TestCreatorPanel
-              defaultOrigin="CUSTOM"
-              lockedModule={currentMod.key}
-              onCreated={(created) => {
-                setSheetOpen(false);
-                router.push(`/exam/${created.id}`);
-              }}
-            />
-          </div>
-        </div>
-      )}
+              <TestCreatorPanel
+                defaultOrigin="CUSTOM"
+                lockedModule={currentMod.key}
+                onCreated={(created) => {
+                  setSheetOpen(false);
+                  router.push(`/exam/${created.id}`);
+                }}
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }

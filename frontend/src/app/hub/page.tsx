@@ -3,9 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { AudioLines, BookA, BookOpen, ChevronRight, Headphones, Mic, PenLine, Repeat } from 'lucide-react';
 import { apiFetch, getAuthUser, MODULE_CATALOG, ModuleKey } from '@/lib/api';
 import { PracticeGrowthChart, PracticeSeriesPoint } from '@/components/PracticeGrowthChart';
+import { AnimatedNumber, EASE_APPLE, SPRING_SNAPPY, StaggerGroup, StaggerItem } from '@/components/MotionPrimitives';
 
 const MODULE_ICONS: Record<ModuleKey, any> = {
   LISTENING: Headphones,
@@ -71,27 +73,48 @@ export default function ModuleHubPage() {
       </div>
 
       {/* Compact Overview Summary Strip */}
-      <section className="stats-4" aria-label="Studio Summary" style={{ marginBottom: 22 }}>
-        <div className="stat-card">
+      <StaggerGroup className="stats-4" style={{ marginBottom: 22 }} stagger={0.05}>
+        <StaggerItem className="stat-card">
           <small>Papers Ready</small>
-          <strong className="tnum">{loading ? '—' : tests.length}</strong>
-        </div>
-        <div className="stat-card">
+          <strong className="tnum">
+            {loading ? '—' : <AnimatedNumber value={tests.length} />}
+          </strong>
+        </StaggerItem>
+        <StaggerItem className="stat-card">
           <small>Completed Mocks</small>
-          <strong className="tnum">{loading ? '—' : stats?.totalAttempts ?? attempts.length}</strong>
-        </div>
-        <div className="stat-card">
+          <strong className="tnum">
+            {loading ? '—' : <AnimatedNumber value={stats?.totalAttempts ?? attempts.length} />}
+          </strong>
+        </StaggerItem>
+        <StaggerItem className="stat-card">
           <small>Listening Avg</small>
-          <strong className="tnum">{stats?.avgListeningBand != null ? stats.avgListeningBand : '—'}</strong>
-        </div>
-        <div className="stat-card">
+          <strong className="tnum">
+            {stats?.avgListeningBand != null ? (
+              <AnimatedNumber value={Number(stats.avgListeningBand)} decimals={1} />
+            ) : (
+              '—'
+            )}
+          </strong>
+        </StaggerItem>
+        <StaggerItem className="stat-card">
           <small>Reading Avg</small>
-          <strong className="tnum">{stats?.avgReadingBand != null ? stats.avgReadingBand : '—'}</strong>
-        </div>
-      </section>
+          <strong className="tnum">
+            {stats?.avgReadingBand != null ? (
+              <AnimatedNumber value={Number(stats.avgReadingBand)} decimals={1} />
+            ) : (
+              '—'
+            )}
+          </strong>
+        </StaggerItem>
+      </StaggerGroup>
 
       {/* 2x2 Apple Fitness/Shortcuts Style Module Tiles */}
-      <section className="module-grid hub-tiles" aria-label="IELTS Modules" style={{ marginBottom: 26 }}>
+      <StaggerGroup
+        className="module-grid hub-tiles"
+        style={{ marginBottom: 26 }}
+        delayChildren={0.08}
+        stagger={0.055}
+      >
         {MODULE_CATALOG.map((mod) => {
           const Icon = MODULE_ICONS[mod.key];
           const count = tests.filter((t) => t.module === mod.key).length;
@@ -104,35 +127,49 @@ export default function ModuleHubPage() {
           const avgBand = avgMap[mod.key];
 
           return (
-            <Link key={mod.key} href={`/modules/${mod.slug}`} className="module-tile">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div className="squircle-icon filled">
-                  <Icon size={19} strokeWidth={2} />
-                </div>
-                <span className="badge neutral tnum">
-                  {loading ? '—' : `${count} ${count === 1 ? 'paper' : 'papers'}`}
-                </span>
-              </div>
+            <StaggerItem key={mod.key}>
+              <motion.div
+                whileHover={{ y: -3, scale: 1.012 }}
+                whileTap={{ scale: 0.985 }}
+                transition={SPRING_SNAPPY}
+                style={{ height: '100%' }}
+              >
+                <Link href={`/modules/${mod.slug}`} className="module-tile" style={{ height: '100%' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div className="squircle-icon filled">
+                      <Icon size={19} strokeWidth={2} />
+                    </div>
+                    <span className="badge neutral tnum">
+                      {loading ? '—' : `${count} ${count === 1 ? 'paper' : 'papers'}`}
+                    </span>
+                  </div>
 
-              <div style={{ marginTop: 18 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2 style={{ margin: 0, fontSize: 19, fontWeight: 600, letterSpacing: '-0.02em' }}>
-                    {mod.label}
-                  </h2>
-                  <ChevronRight size={17} style={{ color: 'var(--mut)' }} />
-                </div>
-                <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 2 }}>
-                  {mod.durationLabel}
-                  {avgBand != null ? ` · Avg ${avgBand}` : ''}
-                </div>
-              </div>
-            </Link>
+                  <div style={{ marginTop: 18 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <h2 style={{ margin: 0, fontSize: 19, fontWeight: 600, letterSpacing: '-0.02em' }}>
+                        {mod.label}
+                      </h2>
+                      <ChevronRight size={17} style={{ color: 'var(--mut)' }} />
+                    </div>
+                    <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 2 }}>
+                      {mod.durationLabel}
+                      {avgBand != null ? ` · Avg ${avgBand}` : ''}
+                    </div>
+                  </div>
+                </Link>
+              </motion.div>
+            </StaggerItem>
           );
         })}
-      </section>
+      </StaggerGroup>
 
       {/* Vocabulary & Paraphrase Daily Growth Overview */}
-      <section style={{ marginBottom: 26, display: 'grid', gap: 14 }}>
+      <motion.section
+        style={{ marginBottom: 26, display: 'grid', gap: 14 }}
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.34, delay: 0.12, ease: EASE_APPLE }}
+      >
         <div className="section-lbl" style={{ marginBottom: 0 }}>Vocabulary &amp; Paraphrase Growth</div>
         <div className="grid-2 split-wide" style={{ alignItems: 'stretch' }}>
           <PracticeGrowthChart
@@ -142,75 +179,85 @@ export default function ModuleHubPage() {
             subtitle="Vocabulary & Paraphrase completions over the last 7 days"
           />
           <div style={{ display: 'grid', gap: 12 }}>
-            <Link href="/vocabulary" className="module-tile" style={{ padding: 18, minHeight: 0 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  <div className="squircle-icon filled" style={{ width: 38, height: 38, flex: 'none' }}>
-                    <BookA size={18} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 16 }}>Vocabulary Lab</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
-                      Today: {practiceOverview?.vocab.todayCleared ?? 0} / {practiceOverview?.vocab.dailyTarget ?? 10}
+            <motion.div whileHover={{ y: -2, scale: 1.01 }} whileTap={{ scale: 0.985 }} transition={SPRING_SNAPPY}>
+              <Link href="/vocabulary" className="module-tile" style={{ padding: 18, minHeight: 0 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <div className="squircle-icon filled" style={{ width: 38, height: 38, flex: 'none' }}>
+                      <BookA size={18} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: 16 }}>Vocabulary Lab</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                        Today: {practiceOverview?.vocab.todayCleared ?? 0} / {practiceOverview?.vocab.dailyTarget ?? 10}
+                      </div>
                     </div>
                   </div>
+                  <span className="badge ok tnum">
+                    {practiceOverview?.vocab.completed ?? 0} / {practiceOverview?.vocab.totalItems ?? 0} cleared
+                  </span>
                 </div>
-                <span className="badge ok tnum">
-                  {practiceOverview?.vocab.completed ?? 0} / {practiceOverview?.vocab.totalItems ?? 0} cleared
-                </span>
-              </div>
-            </Link>
+              </Link>
+            </motion.div>
 
-            <Link href="/paraphrase" className="module-tile" style={{ padding: 18, minHeight: 0 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  <div className="squircle-icon" style={{ width: 38, height: 38, flex: 'none', background: 'rgba(36,138,61,0.12)', color: 'var(--ok)' }}>
-                    <Repeat size={18} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 16 }}>Paraphrase Lab</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
-                      Today: {practiceOverview?.paraphrase.todayCleared ?? 0} / {practiceOverview?.paraphrase.dailyTarget ?? 10}
+            <motion.div whileHover={{ y: -2, scale: 1.01 }} whileTap={{ scale: 0.985 }} transition={SPRING_SNAPPY}>
+              <Link href="/paraphrase" className="module-tile" style={{ padding: 18, minHeight: 0 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <div className="squircle-icon" style={{ width: 38, height: 38, flex: 'none', background: 'rgba(36,138,61,0.12)', color: 'var(--ok)' }}>
+                      <Repeat size={18} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: 16 }}>Paraphrase Lab</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                        Today: {practiceOverview?.paraphrase.todayCleared ?? 0} / {practiceOverview?.paraphrase.dailyTarget ?? 10}
+                      </div>
                     </div>
                   </div>
+                  <span className="badge ok tnum">
+                    {practiceOverview?.paraphrase.completed ?? 0} / {practiceOverview?.paraphrase.totalItems ?? 0} cleared
+                  </span>
                 </div>
-                <span className="badge ok tnum">
-                  {practiceOverview?.paraphrase.completed ?? 0} / {practiceOverview?.paraphrase.totalItems ?? 0} cleared
-                </span>
-              </div>
-            </Link>
+              </Link>
+            </motion.div>
 
-            <Link
-              href="/voice"
-              className="module-tile"
-              style={{
-                padding: 18,
-                minHeight: 0,
-                background: 'linear-gradient(135deg, rgba(255, 107, 0, 0.08) 0%, var(--surface) 70%)',
-                borderColor: 'var(--soft-bd)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  <div className="squircle-icon filled" style={{ width: 38, height: 38, flex: 'none' }}>
-                    <AudioLines size={18} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 16 }}>Live Voice Tutor</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
-                      Real-time AI speaking with instant interrupt
+            <motion.div whileHover={{ y: -2, scale: 1.012 }} whileTap={{ scale: 0.985 }} transition={SPRING_SNAPPY}>
+              <Link
+                href="/voice"
+                className="module-tile"
+                style={{
+                  padding: 18,
+                  minHeight: 0,
+                  background: 'linear-gradient(135deg, rgba(255, 107, 0, 0.08) 0%, var(--surface) 70%)',
+                  borderColor: 'var(--soft-bd)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <div className="squircle-icon filled" style={{ width: 38, height: 38, flex: 'none' }}>
+                      <AudioLines size={18} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: 16 }}>Live Voice Tutor</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                        Real-time AI speaking with instant interrupt
+                      </div>
                     </div>
                   </div>
+                  <span className="badge">Live Call →</span>
                 </div>
-                <span className="badge">Live Call →</span>
-              </div>
-            </Link>
+              </Link>
+            </motion.div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* iOS Inset Grouped Recent Activity */}
-      <section>
+      <motion.section
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.34, delay: 0.16, ease: EASE_APPLE }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
           <div className="section-lbl">Recent Activity</div>
           {attempts.length > 0 && (
@@ -259,7 +306,7 @@ export default function ModuleHubPage() {
             })
           )}
         </div>
-      </section>
+      </motion.section>
     </main>
   );
 }
