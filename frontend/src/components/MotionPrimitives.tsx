@@ -23,16 +23,15 @@ export function MotionRoot({ children }: { children: React.ReactNode }) {
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
 }
 
-/** Smooth GPU-composited page entrance keyed to the active App Router pathname. */
+/** Smooth opacity-only page entrance so fixed sidebars/modals keep viewport anchoring. */
 export function PageTransition({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   return (
     <motion.div
       key={pathname}
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.19, ease: EASE_APPLE }}
-      style={{ willChange: 'transform, opacity' }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.16, ease: EASE_APPLE }}
     >
       {children}
     </motion.div>

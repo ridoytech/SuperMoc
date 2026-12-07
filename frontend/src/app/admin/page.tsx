@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import {
   Activity,
   BookA,
@@ -42,6 +43,7 @@ import {
 } from '@/lib/api';
 import TestCreatorPanel from '@/components/TestCreatorPanel';
 import { AttemptsBarChart, ModuleDonutChart, TrafficAreaChart } from '@/components/AdminCharts';
+import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
 import { useConfirm, useToast } from '@/components/UiFeedback';
 import FileDropInput from '@/components/FileDropInput';
 import AttemptReportModal from '@/components/AttemptReportModal';
@@ -639,47 +641,40 @@ export default function AdminPortalPage() {
         </div>
 
         <div className="sidebar-nav">
-          <div>
-            <div className="sidebar-group-lbl">Mock Studio</div>
-            <div className="sidebar-list">
-              {navConsole.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSection(item.id)}
-                    className={`sidebar-item ${section === item.id ? 'on' : ''}`}
-                    style={{ width: '100%', textAlign: 'left' }}
-                  >
-                    <Icon size={17} strokeWidth={1.9} />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
+          {[
+            { title: 'Mock Studio', items: navConsole },
+            { title: 'Analytics & Users', items: navMonitor },
+          ].map((group) => (
+            <div key={group.title}>
+              <div className="sidebar-group-lbl">{group.title}</div>
+              <div className="sidebar-list">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = section === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSection(item.id)}
+                      className={`sidebar-item ${active ? 'on' : ''}`}
+                      style={{ width: '100%', textAlign: 'left' }}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="admin-sidebar-active-pill"
+                          className="sidebar-active-pill"
+                          transition={SPRING_SNAPPY}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <Icon size={17} strokeWidth={1.9} style={{ position: 'relative', zIndex: 1 }} />
+                      <span style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-
-          <div>
-            <div className="sidebar-group-lbl">Analytics &amp; Users</div>
-            <div className="sidebar-list">
-              {navMonitor.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSection(item.id)}
-                    className={`sidebar-item ${section === item.id ? 'on' : ''}`}
-                    style={{ width: '100%', textAlign: 'left' }}
-                  >
-                    <Icon size={17} strokeWidth={1.9} />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          ))}
         </div>
 
         <div className="sidebar-user">
