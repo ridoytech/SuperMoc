@@ -44,6 +44,7 @@ import TestCreatorPanel from '@/components/TestCreatorPanel';
 import { AttemptsBarChart, ModuleDonutChart, TrafficAreaChart } from '@/components/AdminCharts';
 import { useConfirm, useToast } from '@/components/UiFeedback';
 import FileDropInput from '@/components/FileDropInput';
+import AttemptReportModal from '@/components/AttemptReportModal';
 
 const MODULE_ICONS: Record<ModuleKey, any> = {
   LISTENING: Headphones,
@@ -124,6 +125,7 @@ export default function AdminPortalPage() {
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [creatingAdmin, setCreatingAdmin] = useState(false);
   const [changingPass, setChangingPass] = useState(false);
+  const [reportAttemptId, setReportAttemptId] = useState<number | null>(null);
 
   async function loadDashboardData() {
     setLoading(true);
@@ -1552,9 +1554,13 @@ export default function AdminPortalPage() {
                       </td>
                       <td data-label="Duration" className="tnum">{fmtTime(a.timeSpentSec)}</td>
                       <td data-label="Report" style={{ textAlign: 'right' }}>
-                        <Link href={`/attempts/${a.id}`} className="btn btn-soft btn-sm btn-pill">
+                        <button
+                          type="button"
+                          onClick={() => setReportAttemptId(a.id)}
+                          className="btn btn-soft btn-sm btn-pill"
+                        >
                           View
-                        </Link>
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -1890,6 +1896,12 @@ export default function AdminPortalPage() {
             </form>
           </div>
         )}
+
+        <AttemptReportModal
+          attemptId={reportAttemptId}
+          onClose={() => setReportAttemptId(null)}
+          onUpdated={loadDashboardData}
+        />
       </main>
     </>
   );
