@@ -116,6 +116,44 @@ function isLikelyEcho(candidate: string, aiRecentText: string): boolean {
   return hits / cWords.length >= 0.56;
 }
 
+const FILLER_WORD_RE = /^(u+m+|u+h+|h+m+|m+h+m*|a+h+|o+h+|o+|e+r+m*|e+h+|a+m+|m+m+|huh)$/i;
+
+const TRAILING_CONNECTORS = new Set([
+  'and', 'or', 'but', 'so', 'because', 'since', 'though', 'although',
+  'if', 'when', 'while', 'where', 'which', 'who', 'that', 'to', 'for',
+  'of', 'in', 'on', 'at', 'with', 'from', 'as', 'like', 'just', 'well',
+  'maybe', 'actually', 'basically', 'the', 'a', 'an', 'my', 'your',
+  'his', 'her', 'our', 'their', 'this', 'these', 'those', 'i',
+]);
+
+function normalizeToken(word: string): string {
+  return word.toLowerCase().replace(/[^a-z']/g, '');
+}
+
+function isOnlyFiller(text: string): boolean {
+  const words = text.trim().split(/\s+/).map(normalizeToken).filter(Boolean);
+  return words.length > 0 && words.every((w) => FILLER_WORD_RE.test(w));
+}
+
+function endsWithHesitationOrIncomplete(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (/(\.\.\.|[,;:\-\u2014])$/.test(trimmed)) return true;
+  const parts = trimmed.split(/\s+/);
+  const last = normalizeToken(parts[parts.length - 1] || '');
+  return Boolean(last && (FILLER_WORD_RE.test(last) || TRAILING_CONNECTORS.has(last)));
+}
+
+function getAdaptiveWaitMs(text: string, fastMode: boolean): number {
+  if (isOnlyFiller(text)) {
+    return fastMode ? 2600 : 3200;
+  }
+  if (endsWithHesitationOrIncomplete(text)) {
+    return fastMode ? 2100 : 2700;
+  }
+  return fastMode ? 1050 : 1450;
+}
+
 export default function VoiceAssistantWorkspace() {
   const toast = useToast();
 
@@ -124,7 +162,7 @@ export default function VoiceAssistantWorkspace() {
   const [phase, setPhase] = useState<CallPhase>('idle');
   const [muted, setMuted] = useState(false);
   const [autoInterrupt, setAutoInterrupt] = useState(true);
-  const [fastEndpoint, setFastEndpoint] = useState(true);
+  const [fastEndpoint, setFastEndpoint] = useState(false);
   const [speechRate, setSpeechRate] = useState(1.04);
 
   const [neuralVoices, setNeuralVoices] = useState<NeuralVoiceOption[]>([
@@ -143,7 +181,7 @@ export default function VoiceAssistantWorkspace() {
   const phaseRef = useRef<CallPhase>('idle');
   const mutedRef = useRef(false);
   const autoInterruptRef = useRef(true);
-  const fastEndpointRef = useRef(true);
+  const fastEndpointRef = useRef(false);
   const speechRateRef = useRef(1.04);
   const selectedVoiceIdRef = useRef('us-female');
   const modeRef = useRef<VoiceMode>('free');
@@ -154,6 +192,8 @@ export default function VoiceAssistantWorkspace() {
   const restartingRecRef = useRef(false);
   const draftTranscriptRef = useRef('');
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTranscriptAtRef = useRef(0);
+  const lastVocalAtRef = useRef(0);
 
   const micStreamRef = useRef<MediaStream | null>(null);
   const vadCtxRef = useRef<AudioContext | null>(null);
@@ -289,23 +329,60 @@ export default function VoiceAssistantWorkspace() {
         if (phaseRef.current === 'speaking' || phaseRef.current === 'thinking') {
           if (!autoInterruptRef.current) return;
           const aiContext = `${spokenTextRef.current} ${activeUtteranceTextRef.current} ${liveAiText}`;
-          if (isLikelyEcho(cleaned, aiContext)) {
+          if (isLikelyEcho(cleaned, aiContext) || isOnlyFiller(cleaned)) {
             return;
           }
           triggerBargeInRef.current();
         }
 
+        lastTranscriptAtRef.current = performance.now();
         draftTranscriptRef.current = cleaned;
         setLiveUserText(cleaned);
 
-        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-        const waitMs = fastEndpointRef.current ? 780 : 1150;
-        silenceTimerRef.current = setTimeout(() => {
-          const textToSend = draftTranscriptRef.current.trim();
-          if (textToSend.length >= 2 && callActiveRef.current) {
-            commitSpokenTurnRef.current(textToSend);
-          }
-        }, waitMs);
+        if (isOnlyFiller(cleaned) || endsWithHesitationOrIncomplete(cleaned)) {
+          setStatusHint('Listening — take your time...');
+        }
+
+        const scheduleWait = (delayOverride?: number) => {
+          if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+          const targetWaitMs = getAdaptiveWaitMs(draftTranscriptRef.current, fastEndpointRef.current);
+          const nextDelay = delayOverride ?? targetWaitMs;
+          silenceTimerRef.current = setTimeout(() => {
+            if (!callActiveRef.current || mutedRef.current) return;
+            const textToSend = draftTranscriptRef.current.trim();
+            if (!textToSend) return;
+
+            const now = performance.now();
+            // Extend silence deadline while sustained hums ("ummm"/"ooo"/"hmm") trigger mic RMS
+            const validVocalAt =
+              lastVocalAtRef.current > lastTranscriptAtRef.current &&
+              now - lastTranscriptAtRef.current < 4500
+                ? lastVocalAtRef.current
+                : 0;
+            const lastActivity = Math.max(lastTranscriptAtRef.current, validVocalAt);
+            const elapsed = now - lastActivity;
+
+            if (elapsed < targetWaitMs - 60) {
+              const remaining = Math.max(120, Math.round(targetWaitMs - elapsed));
+              scheduleWait(remaining);
+              return;
+            }
+
+            if (isOnlyFiller(textToSend)) {
+              draftTranscriptRef.current = '';
+              lastTranscriptAtRef.current = 0;
+              setLiveUserText('');
+              setStatusHint('Listening... take your time');
+              return;
+            }
+
+            if (textToSend.length >= 2) {
+              commitSpokenTurnRef.current(textToSend);
+            }
+          }, nextDelay);
+        };
+
+        scheduleWait();
       };
 
       rec.onerror = (ev: any) => {
@@ -343,6 +420,8 @@ export default function VoiceAssistantWorkspace() {
       clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
     }
+    lastTranscriptAtRef.current = 0;
+    lastVocalAtRef.current = 0;
     const rec = recognitionRef.current;
     recognitionRef.current = null;
     restartingRecRef.current = false;
@@ -725,6 +804,10 @@ export default function VoiceAssistantWorkspace() {
       const scaled = mutedRef.current ? 0 : Math.min(1, rms * 5.2);
       setMicLevel(scaled);
 
+      if (!mutedRef.current && phaseRef.current === 'listening' && rms > 0.025) {
+        lastVocalAtRef.current = performance.now();
+      }
+
       if (
         autoInterruptRef.current &&
         !mutedRef.current &&
@@ -891,9 +974,9 @@ export default function VoiceAssistantWorkspace() {
             type="button"
             className={`btn btn-sm btn-pill ${fastEndpoint ? 'btn-soft' : 'btn-ghost'}`}
             onClick={() => setFastEndpoint((v) => !v)}
-            title="Fast ~0.8s response vs 1.15s relaxed pause"
+            title="Natural ~1.45s (2.7s on uh/um pauses) vs Fast ~1.05s"
           >
-            <span>Pace: {fastEndpoint ? 'Fast' : 'Relaxed'}</span>
+            <span>Pace: {fastEndpoint ? 'Fast' : 'Natural'}</span>
           </button>
         </div>
       </div>
