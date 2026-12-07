@@ -112,8 +112,8 @@ export default function ModuleHubPage() {
       <StaggerGroup
         className="module-grid hub-tiles"
         style={{ marginBottom: 26 }}
-        delayChildren={0.08}
-        stagger={0.055}
+        delayChildren={0.03}
+        stagger={0.03}
       >
         {MODULE_CATALOG.map((mod) => {
           const Icon = MODULE_ICONS[mod.key];
@@ -129,9 +129,9 @@ export default function ModuleHubPage() {
           return (
             <StaggerItem key={mod.key}>
               <motion.div
-                whileHover={{ y: -3, scale: 1.012 }}
-                whileTap={{ scale: 0.985 }}
-                transition={SPRING_SNAPPY}
+                whileHover={{ y: -2 }}
+                whileTap={{ y: 0 }}
+                transition={{ duration: 0.16, ease: EASE_APPLE }}
                 style={{ height: '100%' }}
               >
                 <Link href={`/modules/${mod.slug}`} className="module-tile" style={{ height: '100%' }}>
@@ -166,9 +166,9 @@ export default function ModuleHubPage() {
       {/* Vocabulary & Paraphrase Daily Growth Overview */}
       <motion.section
         style={{ marginBottom: 26, display: 'grid', gap: 14 }}
-        initial={{ opacity: 0, y: 14 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.34, delay: 0.12, ease: EASE_APPLE }}
+        transition={{ duration: 0.22, delay: 0.06, ease: EASE_APPLE }}
       >
         <div className="section-lbl" style={{ marginBottom: 0 }}>Vocabulary &amp; Paraphrase Growth</div>
         <div className="grid-2 split-wide" style={{ alignItems: 'stretch' }}>
@@ -179,7 +179,7 @@ export default function ModuleHubPage() {
             subtitle="Vocabulary & Paraphrase completions over the last 7 days"
           />
           <div style={{ display: 'grid', gap: 12 }}>
-            <motion.div whileHover={{ y: -2, scale: 1.01 }} whileTap={{ scale: 0.985 }} transition={SPRING_SNAPPY}>
+            <motion.div whileHover={{ y: -2 }} transition={{ duration: 0.16, ease: EASE_APPLE }}>
               <Link href="/vocabulary" className="module-tile" style={{ padding: 18, minHeight: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -200,7 +200,7 @@ export default function ModuleHubPage() {
               </Link>
             </motion.div>
 
-            <motion.div whileHover={{ y: -2, scale: 1.01 }} whileTap={{ scale: 0.985 }} transition={SPRING_SNAPPY}>
+            <motion.div whileHover={{ y: -2 }} transition={{ duration: 0.16, ease: EASE_APPLE }}>
               <Link href="/paraphrase" className="module-tile" style={{ padding: 18, minHeight: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -221,7 +221,7 @@ export default function ModuleHubPage() {
               </Link>
             </motion.div>
 
-            <motion.div whileHover={{ y: -2, scale: 1.012 }} whileTap={{ scale: 0.985 }} transition={SPRING_SNAPPY}>
+            <motion.div whileHover={{ y: -2 }} transition={{ duration: 0.16, ease: EASE_APPLE }}>
               <Link
                 href="/voice"
                 className="module-tile"

@@ -870,16 +870,14 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
               </button>
             </div>
           ) : (
-            <AnimatePresence mode="wait">
-              <motion.section
-                key={currentItem.id}
-                className="grid-2"
-                style={{ gap: 16, alignItems: 'stretch' }}
-                initial={{ opacity: 0, x: 16 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -12 }}
-                transition={{ duration: 0.22, ease: EASE_APPLE }}
-              >
+            <motion.section
+              key={currentItem.id}
+              className="grid-2"
+              style={{ gap: 16, alignItems: 'stretch', willChange: 'transform, opacity' }}
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.18, ease: EASE_APPLE }}
+            >
           {/* LEFT: Study Card (Word/Phrase + Bangla Meaning + Synonyms + Antonyms) */}
           <div className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -1236,8 +1234,7 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
               </button>
             </div>
           </form>
-              </motion.section>
-            </AnimatePresence>
+            </motion.section>
       )}
         </>
       )}
@@ -1260,10 +1257,10 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
               onSubmit={handleUploadMarkdown}
               className="ios-sheet"
               style={{ maxWidth: 620, display: 'grid', gap: 14, background: 'var(--surface)' }}
-              initial={{ opacity: 0, y: 36, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 28, scale: 0.97 }}
-              transition={SPRING_SNAPPY}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 14 }}
+              transition={{ duration: 0.22, ease: EASE_APPLE }}
             >
             <div
               style={{
@@ -1367,10 +1364,10 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
               onSubmit={handleManualAdd}
               className="ios-sheet"
               style={{ maxWidth: 540, display: 'grid', gap: 12, background: 'var(--surface)' }}
-              initial={{ opacity: 0, y: 36, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 28, scale: 0.97 }}
-              transition={SPRING_SNAPPY}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 14 }}
+              transition={{ duration: 0.22, ease: EASE_APPLE }}
             >
             <div
               style={{

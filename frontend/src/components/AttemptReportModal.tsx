@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, fmtTime } from '@/lib/api';
-import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
+import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
 
 interface AttemptReportModalProps {
   attemptId: number | null;
@@ -535,10 +535,10 @@ export default function AttemptReportModal({
             aria-modal="true"
             aria-label="Student Submission Report"
             className="ios-sheet"
-            initial={{ opacity: 0, y: 32, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 24, scale: 0.97 }}
-            transition={SPRING_SNAPPY}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 14 }}
+            transition={{ duration: 0.22, ease: EASE_APPLE }}
             style={{
               maxWidth: 880,
               maxHeight: '88dvh',

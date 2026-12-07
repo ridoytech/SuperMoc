@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, CheckCircle2, Info, Trash2, X, XCircle } from 'lucide-react';
-import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
+import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
 
 type ToastKind = 'success' | 'error' | 'info';
 
@@ -142,10 +142,10 @@ export function UiFeedbackProvider({ children }: { children: React.ReactNode }) 
               role="alertdialog"
               aria-modal="true"
               aria-labelledby="confirm-title"
-              initial={{ opacity: 0, scale: 0.92, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 8 }}
-              transition={SPRING_SNAPPY}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.18, ease: EASE_APPLE }}
             >
               <div
                 className={`confirm-badge ${confirmState.options.destructive ? 'danger' : 'warn'}`}

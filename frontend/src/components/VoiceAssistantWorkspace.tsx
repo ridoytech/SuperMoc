@@ -176,8 +176,10 @@ export default function VoiceAssistantWorkspace() {
   const [turnCount, setTurnCount] = useState(0);
   const [liveUserText, setLiveUserText] = useState('');
   const [liveAiText, setLiveAiText] = useState('');
-  const [micLevel, setMicLevel] = useState(0);
   const [statusHint, setStatusHint] = useState('Tap Start Live Voice to begin talking');
+  const haloDomRef = useRef<HTMLDivElement | null>(null);
+  const ringDomRef = useRef<HTMLDivElement | null>(null);
+  const orbDomRef = useRef<HTMLDivElement | null>(null);
 
   const callActiveRef = useRef(false);
   const phaseRef = useRef<CallPhase>('idle');
@@ -754,7 +756,9 @@ export default function VoiceAssistantWorkspace() {
       micStreamRef.current = null;
     }
     analyserRef.current = null;
-    setMicLevel(0);
+    if (haloDomRef.current) haloDomRef.current.style.transform = '';
+    if (ringDomRef.current) ringDomRef.current.style.transform = '';
+    if (orbDomRef.current) orbDomRef.current.style.transform = '';
     setPhaseSync('idle');
     setStatusHint('Tap Start Live Voice to begin talking');
   }, [setPhaseSync, stopRecognition, stopSpeechOutput]);
@@ -804,7 +808,17 @@ export default function VoiceAssistantWorkspace() {
       }
       const rms = Math.sqrt(sum / data.length);
       const scaled = mutedRef.current ? 0 : Math.min(1, rms * 5.2);
-      setMicLevel(scaled);
+      if (phaseRef.current === 'listening') {
+        if (haloDomRef.current) {
+          haloDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.42).toFixed(3)}, ${(1 + scaled * 0.42).toFixed(3)}, 1)`;
+        }
+        if (ringDomRef.current) {
+          ringDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.28).toFixed(3)}, ${(1 + scaled * 0.28).toFixed(3)}, 1)`;
+        }
+        if (orbDomRef.current) {
+          orbDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.08).toFixed(3)}, ${(1 + scaled * 0.08).toFixed(3)}, 1)`;
+        }
+      }
 
       if (!mutedRef.current && phaseRef.current === 'listening' && rms > 0.025) {
         lastVocalAtRef.current = performance.now();
@@ -927,13 +941,6 @@ export default function VoiceAssistantWorkspace() {
     () => MODE_OPTIONS.find((m) => m.id === mode) || MODE_OPTIONS[0],
     [mode],
   );
-
-  const haloScale =
-    phase === 'speaking'
-      ? 1.18
-      : phase === 'listening'
-        ? 1 + micLevel * 0.42
-        : 1;
 
   return (
     <main className="voice-shell">
@@ -1061,49 +1068,46 @@ export default function VoiceAssistantWorkspace() {
             aria-label={callActive ? (phase === 'speaking' ? 'Tap to interrupt AI' : 'Tap to mute or send') : 'Start live voice'}
           >
             <motion.div
+              ref={haloDomRef}
               className="voice-orb-halo"
-              animate={{
-                scale: phase === 'idle' ? [1, 1.08, 1] : haloScale,
-                opacity: callActive ? 0.95 : [0.35, 0.55, 0.35],
-              }}
+              animate={
+                phase === 'listening'
+                  ? { opacity: 0.95 }
+                  : phase === 'speaking'
+                    ? { scale: 1.18, opacity: 0.95 }
+                    : { scale: [1, 1.07, 1], opacity: callActive ? 0.85 : [0.35, 0.55, 0.35] }
+              }
               transition={
-                phase === 'idle'
+                phase === 'idle' || phase === 'muted'
                   ? { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }
-                  : { duration: 0.14, ease: 'easeOut' }
+                  : { duration: 0.16, ease: 'easeOut' }
               }
             />
             <motion.div
+              ref={ringDomRef}
               className="voice-orb-ring"
-              animate={{
-                scale:
-                  phase === 'listening'
-                    ? 1 + micLevel * 0.3
-                    : phase === 'speaking'
-                      ? [1, 1.18, 1]
-                      : [1, 1.06, 1],
-                opacity: phase === 'listening' ? 0.85 : phase === 'speaking' ? [0.6, 0.25, 0.6] : 0.25,
-              }}
+              animate={
+                phase === 'listening'
+                  ? { opacity: 0.85 }
+                  : phase === 'speaking'
+                    ? { scale: [1, 1.18, 1], opacity: [0.6, 0.25, 0.6] }
+                    : { scale: [1, 1.05, 1], opacity: 0.25 }
+              }
               transition={
                 phase === 'listening'
-                  ? { duration: 0.1 }
+                  ? { duration: 0.15 }
                   : { duration: phase === 'speaking' ? 1.1 : 2.8, repeat: Infinity, ease: 'easeInOut' }
               }
             />
             {(phase === 'listening' || phase === 'speaking') && (
               <motion.div
                 className="voice-orb-ring"
-                initial={{ scale: 0.92, opacity: 0.55 }}
-                animate={{ scale: [0.95, 1.42], opacity: [0.45, 0] }}
+                initial={{ scale: 0.92, opacity: 0.5 }}
+                animate={{ scale: [0.95, 1.4], opacity: [0.42, 0] }}
                 transition={{ duration: phase === 'speaking' ? 1.15 : 1.75, repeat: Infinity, ease: 'easeOut' }}
               />
             )}
-            <motion.div
-              className={`voice-orb ${phase}`}
-              animate={{
-                scale: phase === 'listening' ? 1 + micLevel * 0.08 : 1,
-              }}
-              transition={{ duration: 0.1 }}
-            >
+            <div ref={orbDomRef} className={`voice-orb ${phase}`}>
               {phase === 'thinking' ? (
                 <Loader2 size={42} strokeWidth={2} className="spin" />
               ) : phase === 'speaking' ? (
@@ -1121,7 +1125,7 @@ export default function VoiceAssistantWorkspace() {
               ) : (
                 <AudioLines size={42} strokeWidth={2} />
               )}
-            </motion.div>
+            </div>
           </motion.div>
 
           <div style={{ textAlign: 'center', maxWidth: 520, minHeight: 46, display: 'grid', gap: 4 }}>
