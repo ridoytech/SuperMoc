@@ -1,0 +1,52 @@
+name: Deploy Backend to Hugging Face Space
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy-hf.yml'
+  workflow_dispatch:
+
+jobs:
+  sync-hf-space:
+    if: ${{ vars.HF_SPACE != '' && secrets.HF_TOKEN != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare backend deploy bundle for Hugging Face Space
+        run: |
+          rm -rf /tmp/hf-deploy
+          mkdir -p /tmp/hf-deploy
+          cp -a backend/. /tmp/hf-deploy/
+          cat << 'EOF' > /tmp/hf-deploy/README.md
+          ---
+          title: SuperMoc IELTS Studio API
+          emoji: 🎧
+          colorFrom: yellow
+          colorTo: red
+          sdk: docker
+          app_port: 7860
+          pinned: false
+          ---
+
+          NestJS + Prisma + Linux Piper Neural TTS backend for SuperMoc.
+          EOF
+
+      - name: Force push backend bundle to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          cd /tmp/hf-deploy
+          git init -b main
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy backend (${{ github.sha }})"
+          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main

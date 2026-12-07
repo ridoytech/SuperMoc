@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
+import { CloudStorageService } from '../storage/cloud-storage.service';
 import { TestModule, TestOrigin } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -18,6 +19,7 @@ export class TestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ai: AiService,
+    private readonly cloudStorage: CloudStorageService,
   ) {}
 
   private slugify(text: string): string {
@@ -55,9 +57,19 @@ export class TestsService {
     });
   }
 
-  private readBookMarkdownFile(sourceFile?: string | null): { mdText: string; fileName: string } {
+  private async readBookMarkdownFile(sourceFile?: string | null): Promise<{ mdText: string; fileName: string }> {
     if (!sourceFile) {
       throw new NotFoundException('No saved Markdown file found for this book.');
+    }
+    if (sourceFile.startsWith('http://') || sourceFile.startsWith('https://')) {
+      const res = await fetch(sourceFile);
+      if (!res.ok) {
+        throw new NotFoundException('Saved Markdown file could not be downloaded from cloud storage.');
+      }
+      const mdText = await res.text();
+      const rawName = decodeURIComponent(path.basename(new URL(sourceFile).pathname));
+      const cleanName = rawName.replace(/^\d+-[a-z0-9]+-/, '') || rawName || 'book.md';
+      return { mdText, fileName: cleanName };
     }
     const sourcesRoot = path.resolve(process.cwd(), 'uploads', 'sources');
     const rel = String(sourceFile).replace(/^\/+/, '');
@@ -84,7 +96,7 @@ export class TestsService {
       },
     });
     if (!book) throw new NotFoundException('Book not found');
-    const { mdText, fileName } = this.readBookMarkdownFile(book.sourceFile);
+    const { mdText, fileName } = await this.readBookMarkdownFile(book.sourceFile);
     return {
       bookId: book.id,
       bookTitle: book.title,
@@ -99,7 +111,7 @@ export class TestsService {
   async resolveSavedMarkdownForPrepare(sourceBookId: number) {
     const book = await this.prisma.book.findUnique({ where: { id: sourceBookId } });
     if (!book) throw new NotFoundException('Selected book not found');
-    const { mdText } = this.readBookMarkdownFile(book.sourceFile);
+    const { mdText } = await this.readBookMarkdownFile(book.sourceFile);
     return {
       mdText,
       bookTitle: book.title,
@@ -328,26 +340,25 @@ export class TestsService {
       answerKey = extracted.answerKey;
     }
 
-    // Save rendered PDF page assets to disk so Exam view always has original pages ready
-    const assetsDir = path.join(process.cwd(), 'uploads', 'assets');
-    fs.mkdirSync(assetsDir, { recursive: true });
+    // Persist rendered PDF page assets (Cloudinary in cloud or uploads/assets locally)
     const savedAssets: Array<{ partNumber: number; kind: string; fileUrl: string; caption?: string }> = [];
 
     for (const pi of params.partInputs) {
       const imgs = pi.pageDataUrls || pi.images || [];
-      imgs.forEach((dataUrl, idx) => {
-        const m = String(dataUrl).match(/^data:image\/(\w+);base64,(.+)$/);
-        if (!m) return;
+      for (let idx = 0; idx < imgs.length; idx++) {
+        const m = String(imgs[idx]).match(/^data:image\/(\w+);base64,(.+)$/);
+        if (!m) continue;
         const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
         const fname = `pdf-${Date.now()}-p${pi.part}-${idx}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-        fs.writeFileSync(path.join(assetsDir, fname), Buffer.from(m[2], 'base64'));
+        const buf = Buffer.from(m[2], 'base64');
+        const fileUrl = await this.cloudStorage.persistBuffer(buf, 'assets', fname, `image/${ext}`);
         savedAssets.push({
           partNumber: pi.part,
           kind: 'pdf_page',
-          fileUrl: `/uploads/assets/${fname}`,
+          fileUrl,
           caption: `Part ${pi.part} Page ${idx + 1}`,
         });
-      });
+      }
     }
 
     const book = params.bookTitle

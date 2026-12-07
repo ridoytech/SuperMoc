@@ -16,6 +16,7 @@ import { diskStorage } from 'multer';
 import * as fs from 'fs';
 import * as path from 'path';
 import { TestsService, UploadedAudioMeta } from './tests.service';
+import { CloudStorageService } from '../storage/cloud-storage.service';
 
 const ensureDir = (dir: string) => {
   fs.mkdirSync(dir, { recursive: true });
@@ -35,7 +36,10 @@ const uploadStorage = diskStorage({
 
 @Controller('tests')
 export class TestsController {
-  constructor(private readonly testsService: TestsService) {}
+  constructor(
+    private readonly testsService: TestsService,
+    private readonly cloudStorage: CloudStorageService,
+  ) {}
 
   @Get('books')
   listBooks() {
@@ -92,7 +96,7 @@ export class TestsController {
     let resolvedBookTitle = body.bookTitle;
     if (files?.mdFile?.[0]) {
       mdText = fs.readFileSync(files.mdFile[0].path, 'utf8');
-      sourceFileUrl = `/uploads/sources/${path.basename(files.mdFile[0].path)}`;
+      sourceFileUrl = await this.cloudStorage.persistMulterFile(files.mdFile[0], 'sources');
     } else if (body.sourceBookId && Number(body.sourceBookId) > 0) {
       const saved = await this.testsService.resolveSavedMarkdownForPrepare(Number(body.sourceBookId));
       mdText = saved.mdText;
@@ -101,37 +105,44 @@ export class TestsController {
         resolvedBookTitle = saved.bookTitle;
       }
     } else if (mdText.trim() && String(resolvedBookTitle || '').trim()) {
-      const sourcesDir = ensureDir(path.join(process.cwd(), 'uploads', 'sources'));
       const slugName = String(resolvedBookTitle)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '_')
         .replace(/^_+|_+$/g, '') || 'book';
       const fname = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${slugName}.md`;
-      fs.writeFileSync(path.join(sourcesDir, fname), mdText, 'utf8');
-      sourceFileUrl = `/uploads/sources/${fname}`;
+      sourceFileUrl = await this.cloudStorage.persistBuffer(
+        Buffer.from(mdText, 'utf8'),
+        'sources',
+        fname,
+        'text/markdown',
+      );
     }
 
     const durations: number[] = body.audioDurations ? JSON.parse(body.audioDurations) : [];
     const rawAudios = [...(files?.audioFiles || [])];
-    const audioTracks: UploadedAudioMeta[] = rawAudios.map((f, idx) => ({
-      title: f.originalname,
-      fileUrl: `/uploads/audio/${path.basename(f.path)}`,
-      durationSec: Number(durations[idx] || 0),
-      partNumber: idx + 1,
-      sortOrder: idx,
-    }));
+    const audioTracks: UploadedAudioMeta[] = await Promise.all(
+      rawAudios.map(async (f, idx) => ({
+        title: f.originalname,
+        fileUrl: await this.cloudStorage.persistMulterFile(f, 'audio'),
+        durationSec: Number(durations[idx] || 0),
+        partNumber: idx + 1,
+        sortOrder: idx,
+      })),
+    );
 
     let visualPartsArr: number[] = [];
     try {
       if (body.visualParts) visualPartsArr = JSON.parse(body.visualParts);
     } catch {}
 
-    const assets = (files?.visualFiles || []).map((f, idx) => ({
-      partNumber: Number(visualPartsArr[idx] || body.visualPart || idx + 1),
-      kind: body.module === 'WRITING' ? 'chart' : 'map',
-      fileUrl: `/uploads/assets/${path.basename(f.path)}`,
-      caption: f.originalname,
-    }));
+    const assets = await Promise.all(
+      (files?.visualFiles || []).map(async (f, idx) => ({
+        partNumber: Number(visualPartsArr[idx] || body.visualPart || idx + 1),
+        kind: body.module === 'WRITING' ? 'chart' : 'map',
+        fileUrl: await this.cloudStorage.persistMulterFile(f, 'assets'),
+        caption: f.originalname,
+      })),
+    );
 
     return this.testsService.prepareFromMarkdown({
       mdText,
@@ -160,13 +171,15 @@ export class TestsController {
     @Body() body: any,
   ) {
     const durations: number[] = body.audioDurations ? JSON.parse(body.audioDurations) : [];
-    const audioTracks: UploadedAudioMeta[] = (files?.audioFiles || []).map((f, idx) => ({
-      title: f.originalname,
-      fileUrl: `/uploads/audio/${path.basename(f.path)}`,
-      durationSec: Number(durations[idx] || 0),
-      partNumber: idx + 1,
-      sortOrder: idx,
-    }));
+    const audioTracks: UploadedAudioMeta[] = await Promise.all(
+      (files?.audioFiles || []).map(async (f, idx) => ({
+        title: f.originalname,
+        fileUrl: await this.cloudStorage.persistMulterFile(f, 'audio'),
+        durationSec: Number(durations[idx] || 0),
+        partNumber: idx + 1,
+        sortOrder: idx,
+      })),
+    );
 
     const partInputs = body.partInputs ? JSON.parse(body.partInputs) : [];
     const keyImages = body.keyImages ? JSON.parse(body.keyImages) : [];
@@ -194,11 +207,12 @@ export class TestsController {
       limits: { fileSize: 20 * 1024 * 1024 },
     }),
   )
-  createWriting(
+  async createWriting(
     @UploadedFiles() files: { visualFiles?: Express.Multer.File[] },
     @Body() body: any,
   ) {
     const chart = files?.visualFiles?.[0];
+    const task1ImageUrl = chart ? await this.cloudStorage.persistMulterFile(chart, 'assets') : undefined;
     return this.testsService.createWritingTest({
       bookTitle: body.bookTitle,
       testTitle: body.testTitle,
@@ -208,7 +222,7 @@ export class TestsController {
       task1Prompt: body.task1Prompt || '',
       task2Instruction: body.task2Instruction,
       task2Prompt: body.task2Prompt || '',
-      task1ImageUrl: chart ? `/uploads/assets/${path.basename(chart.path)}` : undefined,
+      task1ImageUrl,
     });
   }
 

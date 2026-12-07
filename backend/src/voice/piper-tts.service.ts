@@ -30,11 +30,14 @@ export class PiperTtsService implements OnModuleInit, OnModuleDestroy {
   private readonly workers = new Map<string, PiperWorker>();
 
   private getExePath(): string {
-    return path.resolve(process.cwd(), 'piper', 'piper', 'piper.exe');
+    if (process.env.PIPER_BIN) return process.env.PIPER_BIN;
+    const binName = process.platform === 'win32' ? 'piper.exe' : 'piper';
+    return path.resolve(process.cwd(), 'piper', 'piper', binName);
   }
 
   private getModelPath(fileName: string): string {
-    return path.resolve(process.cwd(), 'piper', 'voices', fileName);
+    const dir = process.env.PIPER_VOICES_DIR || path.resolve(process.cwd(), 'piper', 'voices');
+    return path.resolve(dir, fileName);
   }
 
   listAvailableVoices() {
@@ -80,8 +83,13 @@ export class PiperTtsService implements OnModuleInit, OnModuleDestroy {
       throw new Error(`Local Piper voice "${opt.label}" is not installed on disk.`);
     }
 
+    const exeDir = path.dirname(exe);
     const proc = spawn(exe, ['--model', model, '--json-input', '--length_scale', '0.95'], {
-      cwd: path.dirname(exe),
+      cwd: exeDir,
+      env: {
+        ...process.env,
+        LD_LIBRARY_PATH: exeDir + (process.env.LD_LIBRARY_PATH ? `:${process.env.LD_LIBRARY_PATH}` : ''),
+      },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
 
