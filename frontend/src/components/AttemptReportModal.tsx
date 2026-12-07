@@ -1,13 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   BookOpen,
   Check,
-  ExternalLink,
   Lightbulb,
   Loader2,
   RefreshCw,
@@ -579,32 +577,23 @@ export default function AttemptReportModal({
                 )}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
-                <Link
-                  href={`/attempts/${attemptId}`}
-                  className="btn btn-ghost btn-sm btn-pill"
-                  title="Open full page report"
-                >
-                  <ExternalLink size={13} />
-                  <span>Full Page</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Close report modal"
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 999,
-                    background: 'var(--surface-2)',
-                    display: 'grid',
-                    placeItems: 'center',
-                    color: 'var(--fg)',
-                  }}
-                >
-                  <X size={17} strokeWidth={2} />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close report modal"
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 999,
+                  background: 'var(--surface-2)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  color: 'var(--fg)',
+                  flex: 'none',
+                }}
+              >
+                <X size={17} strokeWidth={2} />
+              </button>
             </div>
 
             {/* Scrollable Report Body */}
