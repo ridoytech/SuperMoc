@@ -1,0 +1,265 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { AudioLines, BookA, BookOpen, ChevronRight, Headphones, Mic, PenLine, Repeat } from 'lucide-react';
+import { apiFetch, getAuthUser, MODULE_CATALOG, ModuleKey } from '@/lib/api';
+import { PracticeGrowthChart, PracticeSeriesPoint } from '@/components/PracticeGrowthChart';
+
+const MODULE_ICONS: Record<ModuleKey, any> = {
+  LISTENING: Headphones,
+  READING: BookOpen,
+  WRITING: PenLine,
+  SPEAKING: Mic,
+};
+
+export default function ModuleHubPage() {
+  const router = useRouter();
+  const [tests, setTests] = useState<any[]>([]);
+  const [attempts, setAttempts] = useState<any[]>([]);
+  const [stats, setStats] = useState<any>(null);
+  const [practiceOverview, setPracticeOverview] = useState<{
+    vocab: { totalItems: number; completed: number; todayCleared: number; dailyTarget: number };
+    paraphrase: { totalItems: number; completed: number; todayCleared: number; dailyTarget: number };
+    series7d: PracticeSeriesPoint[];
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [userName, setUserName] = useState('');
+
+  useEffect(() => {
+    const auth = getAuthUser();
+    if (!auth) {
+      router.replace('/');
+      return;
+    }
+    setUserName(auth.name);
+
+    Promise.all([
+      apiFetch<any[]>('/tests'),
+      apiFetch<any>(`/attempts?userId=${auth.id}`),
+      apiFetch<any>(`/practice/overview?userId=${auth.id}`),
+    ])
+      .then(([testRows, attemptData, pracData]) => {
+        setTests(testRows || []);
+        setAttempts(attemptData?.attempts || []);
+        setStats(attemptData?.stats || null);
+        setPracticeOverview(pracData || null);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  function formatAttemptResult(a: any) {
+    if (a.bandScore != null) return `Band ${Number(a.bandScore).toFixed(1)}`;
+    if (a.rawScore != null && a.totalQuestions) return `${a.rawScore} / ${a.totalQuestions}`;
+    return 'Saved';
+  }
+
+  return (
+    <main className="page">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 18, flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h1 className="app-title">Modules</h1>
+          <p style={{ margin: '3px 0 0', fontSize: 14, color: 'var(--mut)' }}>
+            {userName ? `Ready to practice, ${userName.split(' ')[0]}` : 'Select an IELTS section'}
+          </p>
+        </div>
+        <span className="tnum" style={{ fontSize: 13, color: 'var(--mut)' }}>
+          {tests.length} {tests.length === 1 ? 'paper' : 'papers'} in studio
+        </span>
+      </div>
+
+      {/* Compact Overview Summary Strip */}
+      <section className="stats-4" aria-label="Studio Summary" style={{ marginBottom: 22 }}>
+        <div className="stat-card">
+          <small>Papers Ready</small>
+          <strong className="tnum">{loading ? '—' : tests.length}</strong>
+        </div>
+        <div className="stat-card">
+          <small>Completed Mocks</small>
+          <strong className="tnum">{loading ? '—' : stats?.totalAttempts ?? attempts.length}</strong>
+        </div>
+        <div className="stat-card">
+          <small>Listening Avg</small>
+          <strong className="tnum">{stats?.avgListeningBand != null ? stats.avgListeningBand : '—'}</strong>
+        </div>
+        <div className="stat-card">
+          <small>Reading Avg</small>
+          <strong className="tnum">{stats?.avgReadingBand != null ? stats.avgReadingBand : '—'}</strong>
+        </div>
+      </section>
+
+      {/* 2x2 Apple Fitness/Shortcuts Style Module Tiles */}
+      <section className="module-grid hub-tiles" aria-label="IELTS Modules" style={{ marginBottom: 26 }}>
+        {MODULE_CATALOG.map((mod) => {
+          const Icon = MODULE_ICONS[mod.key];
+          const count = tests.filter((t) => t.module === mod.key).length;
+          const avgMap: Record<ModuleKey, number | null | undefined> = {
+            LISTENING: stats?.avgListeningBand,
+            READING: stats?.avgReadingBand,
+            WRITING: stats?.avgWritingBand,
+            SPEAKING: stats?.avgSpeakingBand,
+          };
+          const avgBand = avgMap[mod.key];
+
+          return (
+            <Link key={mod.key} href={`/modules/${mod.slug}`} className="module-tile">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div className="squircle-icon filled">
+                  <Icon size={19} strokeWidth={2} />
+                </div>
+                <span className="badge neutral tnum">
+                  {loading ? '—' : `${count} ${count === 1 ? 'paper' : 'papers'}`}
+                </span>
+              </div>
+
+              <div style={{ marginTop: 18 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h2 style={{ margin: 0, fontSize: 19, fontWeight: 600, letterSpacing: '-0.02em' }}>
+                    {mod.label}
+                  </h2>
+                  <ChevronRight size={17} style={{ color: 'var(--mut)' }} />
+                </div>
+                <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 2 }}>
+                  {mod.durationLabel}
+                  {avgBand != null ? ` · Avg ${avgBand}` : ''}
+                </div>
+              </div>
+            </Link>
+          );
+        })}
+      </section>
+
+      {/* Vocabulary & Paraphrase Daily Growth Overview */}
+      <section style={{ marginBottom: 26, display: 'grid', gap: 14 }}>
+        <div className="section-lbl" style={{ marginBottom: 0 }}>Vocabulary &amp; Paraphrase Growth</div>
+        <div className="grid-2 split-wide" style={{ alignItems: 'stretch' }}>
+          <PracticeGrowthChart
+            series={practiceOverview?.series7d || []}
+            mode="all"
+            title="Daily Cleared Growth"
+            subtitle="Vocabulary & Paraphrase completions over the last 7 days"
+          />
+          <div style={{ display: 'grid', gap: 12 }}>
+            <Link href="/vocabulary" className="module-tile" style={{ padding: 18, minHeight: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <div className="squircle-icon filled" style={{ width: 38, height: 38, flex: 'none' }}>
+                    <BookA size={18} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 16 }}>Vocabulary Lab</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                      Today: {practiceOverview?.vocab.todayCleared ?? 0} / {practiceOverview?.vocab.dailyTarget ?? 10}
+                    </div>
+                  </div>
+                </div>
+                <span className="badge ok tnum">
+                  {practiceOverview?.vocab.completed ?? 0} / {practiceOverview?.vocab.totalItems ?? 0} cleared
+                </span>
+              </div>
+            </Link>
+
+            <Link href="/paraphrase" className="module-tile" style={{ padding: 18, minHeight: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <div className="squircle-icon" style={{ width: 38, height: 38, flex: 'none', background: 'rgba(36,138,61,0.12)', color: 'var(--ok)' }}>
+                    <Repeat size={18} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 16 }}>Paraphrase Lab</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                      Today: {practiceOverview?.paraphrase.todayCleared ?? 0} / {practiceOverview?.paraphrase.dailyTarget ?? 10}
+                    </div>
+                  </div>
+                </div>
+                <span className="badge ok tnum">
+                  {practiceOverview?.paraphrase.completed ?? 0} / {practiceOverview?.paraphrase.totalItems ?? 0} cleared
+                </span>
+              </div>
+            </Link>
+
+            <Link
+              href="/voice"
+              className="module-tile"
+              style={{
+                padding: 18,
+                minHeight: 0,
+                background: 'linear-gradient(135deg, rgba(255, 107, 0, 0.08) 0%, var(--surface) 70%)',
+                borderColor: 'var(--soft-bd)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <div className="squircle-icon filled" style={{ width: 38, height: 38, flex: 'none' }}>
+                    <AudioLines size={18} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 16 }}>Live Voice Tutor</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                      Real-time AI speaking with instant interrupt
+                    </div>
+                  </div>
+                </div>
+                <span className="badge">Live Call →</span>
+              </div>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* iOS Inset Grouped Recent Activity */}
+      <section>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+          <div className="section-lbl">Recent Activity</div>
+          {attempts.length > 0 && (
+            <Link href="/attempts" style={{ fontSize: 13, fontWeight: 500, color: 'var(--a)', paddingBottom: 6 }}>
+              See All
+            </Link>
+          )}
+        </div>
+
+        <div className="ios-group">
+          {loading ? (
+            <div className="ios-row" style={{ color: 'var(--mut)', fontSize: 14 }}>
+              Loading history...
+            </div>
+          ) : attempts.length === 0 ? (
+            <div className="ios-row" style={{ color: 'var(--mut)', fontSize: 14 }}>
+              No completed attempts yet. Tap any module above to begin.
+            </div>
+          ) : (
+            attempts.slice(0, 6).map((a) => {
+              const ModIcon = MODULE_ICONS[a.module as ModuleKey] || Headphones;
+              return (
+                <Link key={a.id} href={`/attempts/${a.id}`} className="ios-row ios-row-btn">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                    <div className="squircle-icon" style={{ width: 34, height: 34, borderRadius: 9, flex: 'none' }}>
+                      <ModIcon size={16} strokeWidth={1.9} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 500, fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {a.mockTest?.title || `Test #${a.mockTestId}`}
+                      </div>
+                      <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                        {a.module[0] + a.module.slice(1).toLowerCase()} ·{' '}
+                        {a.completedAt ? new Date(a.completedAt).toLocaleDateString() : '—'}
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
+                    <span className="tnum" style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--ad)' }}>
+                      {formatAttemptResult(a)}
+                    </span>
+                    <ChevronRight size={16} style={{ color: '#c7c7cc' }} />
+                  </div>
+                </Link>
+              );
+            })
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

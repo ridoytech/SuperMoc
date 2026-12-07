@@ -1,0 +1,742 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+export type AiContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } };
+
+@Injectable()
+export class AiService {
+  private readonly logger = new Logger(AiService.name);
+
+  constructor(private readonly config: ConfigService) {}
+
+  private getApiKey(overrideKey?: string): string {
+    return (overrideKey || this.config.get<string>('OPENROUTER_API_KEY') || '').trim();
+  }
+
+  private getModelPool(hasImages: boolean): string[] {
+    const raw = hasImages
+      ? this.config.get<string>('AI_VISION_MODELS') ||
+        'google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free'
+      : this.config.get<string>('AI_TEXT_MODELS') ||
+        'baidu/ernie-5.5-flash-preview:free,nvidia/nemotron-3.5-lightning:free,google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,openrouter/free';
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  parseJsonSafe(raw: string): any {
+    let clean = String(raw || '').trim();
+    clean = clean.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    const s = clean.search(/[\[{]/);
+    const e = Math.max(clean.lastIndexOf(']'), clean.lastIndexOf('}'));
+    if (s < 0 || e <= s) {
+      throw new Error('AI থেকে সঠিক JSON পাওয়া যায়নি।');
+    }
+    const slice = clean.slice(s, e + 1);
+    try {
+      return JSON.parse(slice);
+    } catch {
+      try {
+        return JSON.parse(slice.replace(/,\s*([}\]])/g, '$1'));
+      } catch {
+        throw new Error('AI-এর উত্তর JSON হিসেবে পড়া যায়নি।');
+      }
+    }
+  }
+
+  private async callOpenRouterOnce(
+    content: AiContentPart[],
+    json: boolean,
+    modelName: string,
+    apiKey: string,
+    maxTokens = 12000,
+    disableReasoning = true,
+    timeoutMs = 32000,
+  ): Promise<string> {
+    const isFree = modelName.endsWith(':free') || modelName === 'openrouter/free';
+    const payload: Record<string, any> = {
+      model: modelName,
+      temperature: 0,
+      max_tokens: maxTokens,
+      messages: [{ role: 'user', content }],
+    };
+    if (disableReasoning) payload.reasoning = { enabled: false };
+    if (json && !isFree) payload.response_format = { type: 'json_object' };
+
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    let res: Response;
+    try {
+      res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        signal: ctl.signal,
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://ielts-mock-studio.local',
+          'X-Title': 'IELTS Mock Studio',
+        },
+        body: JSON.stringify(payload),
+      });
+    } catch (err: any) {
+      if (ctl.signal.aborted) {
+        const e: any = new Error(`Model ${modelName} timed out.`);
+        e.status = 408;
+        throw e;
+      }
+      throw new Error(`OpenRouter connection failed: ${err?.message || 'network error'}`);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const d: any = await res.json().catch(() => ({}));
+    if (!res.ok || d.error) {
+      const msg = d.error?.message || `HTTP ${res.status}`;
+      if (res.status === 400 && disableReasoning && /reasoning/i.test(msg)) {
+        return this.callOpenRouterOnce(content, json, modelName, apiKey, maxTokens, false);
+      }
+      if (res.status === 400 && maxTokens > 4096 && /max_tokens|tokens/i.test(msg)) {
+        return this.callOpenRouterOnce(content, json, modelName, apiKey, 4096, disableReasoning);
+      }
+      const err: any = new Error(`OpenRouter (${modelName}) ${res.status}: ${msg}`);
+      err.status = res.status;
+      throw err;
+    }
+    const text = d.choices?.[0]?.message?.content || '';
+    if (!text.trim()) {
+      const err: any = new Error(`Empty response from ${modelName}`);
+      err.status = 502;
+      throw err;
+    }
+    return text;
+  }
+
+  async callAi(
+    content: AiContentPart[],
+    json = false,
+    overrideKey?: string,
+    overrideModel?: string,
+    validate?: (parsed: any) => boolean,
+  ): Promise<any> {
+    const apiKey = this.getApiKey(overrideKey);
+    if (!apiKey) {
+      throw new Error('OPENROUTER_API_KEY সেট করা নেই।');
+    }
+
+    const hasImages = content.some((c) => c.type === 'image_url');
+    const pool = this.getModelPool(hasImages);
+    const tryList = overrideModel
+      ? [overrideModel, ...pool.filter((m) => m !== overrideModel)]
+      : pool;
+
+    let lastErr: any = null;
+    for (let i = 0; i < tryList.length; i++) {
+      const model = tryList[i];
+      try {
+        const raw = await this.callOpenRouterOnce(content, json, model, apiKey, 12000, json);
+        const parsed = json ? this.parseJsonSafe(raw) : raw;
+        if (validate && !validate(parsed)) {
+          throw new Error(`Model ${model} returned incomplete or template placeholder JSON.`);
+        }
+        return parsed;
+      } catch (err: any) {
+        lastErr = err;
+        this.logger.warn(`AI model ${model} failed: ${err?.message}`);
+        if (err?.status === 401) {
+          throw new Error('OpenRouter API key invalid (401).');
+        }
+        if (i < tryList.length - 1) {
+          await new Promise((r) => setTimeout(r, 300));
+        }
+      }
+    }
+    throw lastErr || new Error('AI request failed across all models.');
+  }
+
+  parseMarkdownBook(
+    rawText: string,
+    targetTest: number,
+    module: 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING',
+  ) {
+    const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+    let curTest = 0;
+    let curSec: 'exam' | 'scripts' | 'keys' | 'other' = 'exam';
+    const buckets: Record<'exam' | 'scripts' | 'keys', Record<number, string[]>> = {
+      exam: {},
+      scripts: {},
+      keys: {},
+    };
+
+    const pushLine = (sec: 'exam' | 'scripts' | 'keys', tNum: number, ln: string) => {
+      const k = tNum || 0;
+      buckets[sec][k] = buckets[sec][k] || [];
+      buckets[sec][k].push(ln);
+    };
+
+    for (const ln of lines) {
+      const trimmed = ln.trim();
+      const plain = trimmed.replace(/^[#*_`>\-\s]+/, '').replace(/[*_`]+$/g, '').trim();
+      const isHeading =
+        /^#{1,4}\s+/.test(trimmed) ||
+        /^(?:TEST\s+[1-4]|LISTENING|READING|WRITING|SPEAKING|AUDIOSCRIPTS?|ANSWER\s*KEYS?)\b/i.test(plain);
+
+      if (isHeading) {
+        if (/\banswer\s*keys?\b/i.test(plain)) curSec = 'keys';
+        else if (/\baudio\s*scripts?\b|\btape\s*scripts?\b/i.test(plain)) curSec = 'scripts';
+        else if (/\b(?:sample\s+writing|model\s+answers?)\b/i.test(plain)) curSec = 'other';
+        else if (/\bspeaking\b/i.test(plain)) curSec = module === 'SPEAKING' ? 'exam' : 'other';
+        else if (/^(?:test\s+[1-4]|listening|reading|writing)\b/i.test(plain)) curSec = 'exam';
+
+        const tm = plain.match(/\btest\s*([1-4])\b/i);
+        if (tm) {
+          const allT = [...plain.matchAll(/\btest\s*([1-4])\b/gi)];
+          if (allT.length <= 1) curTest = +tm[1];
+        }
+      }
+      if (curSec !== 'other') pushLine(curSec, curTest, ln);
+    }
+
+    let examText = (buckets.exam[targetTest] || []).join('\n');
+    if (!examText.trim()) {
+      examText = (buckets.exam[0] || Object.values(buckets.exam).flat()).join('\n') || rawText;
+    }
+
+    if (module === 'LISTENING') {
+      const mRead = examText.search(/^[#*_`>\s]*(?:READING(?:\s+PASSAGE\s*1)?\s*$|READING\s+PASSAGE\s*1\b|SECTION\s*1\s+Questions?\s+1\b)/m);
+      if (mRead > 15) examText = examText.slice(0, mRead);
+    } else if (module === 'READING') {
+      const mRead = examText.search(/^[#*_`>\s]*(?:READING\s*$|#{1,6}\s*READING\b|READING\s+PASSAGE\s*1\b|SECTION\s*1\s+Questions?\s+1\b)/im);
+      if (mRead >= 0) {
+        let sliced = examText.slice(mRead);
+        const mWrite = sliced.search(/^[#*_`>\s]*(?:WRITING\s*$|WRITING\s+TASK\s*1\b|SPEAKING\s*$)/m);
+        if (mWrite > 15) sliced = sliced.slice(0, mWrite);
+        examText = sliced;
+      }
+    } else if (module === 'WRITING') {
+      const mWrite = examText.search(/^[#*_`>\s]*(?:WRITING\s*$|WRITING\s+TASK\s*1\b)/m);
+      if (mWrite >= 0) {
+        let sliced = examText.slice(mWrite);
+        const mSpeak = sliced.search(/^[#*_`>\s]*SPEAKING\s*$/m);
+        if (mSpeak > 15) sliced = sliced.slice(0, mSpeak);
+        examText = sliced;
+      }
+    } else {
+      const mSpeak = examText.search(/^[#*_`>\s]*SPEAKING\s*$/m);
+      if (mSpeak >= 0) examText = examText.slice(mSpeak);
+    }
+
+    const keyText = (buckets.keys[targetTest] || buckets.keys[0] || Object.values(buckets.keys).flat()).join('\n');
+    const scriptText = (buckets.scripts[targetTest] || buckets.scripts[0] || Object.values(buckets.scripts).flat()).join('\n');
+    return {
+      questionsText: examText.slice(0, 60000),
+      keyText: keyText.slice(0, 20000),
+      scriptText: scriptText.slice(0, 35000),
+    };
+  }
+
+  private splitMdParts(text: string, module: 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING') {
+    const lines = String(text || '').split('\n');
+    const buckets: Record<number, string[]> = {};
+    let cur = 0;
+    const rx =
+      module === 'LISTENING'
+        ? /^[#*_`>\s]*(?:PART|SECTION)\s*([1-4])\b/i
+        : module === 'READING'
+          ? /^[#*_`>\s]*(?:(?:READING\s+)?PASSAGE|SECTION)\s*([1-3])\b/i
+          : module === 'SPEAKING'
+            ? /^[#*_`>\s]*(?:SPEAKING\s+)?PART\s*([1-3])\b/i
+            : /^[#*_`>\s]*(?:WRITING\s+)?TASK\s*([1-2])\b/i;
+
+    for (const ln of lines) {
+      const m = ln.trim().match(rx);
+      if (m) cur = +m[1];
+      if (cur > 0) {
+        buckets[cur] = buckets[cur] || [];
+        buckets[cur].push(ln);
+      }
+    }
+    const maxN = module === 'LISTENING' ? 4 : module === 'READING' ? 3 : 2;
+    if (Object.keys(buckets).length < 2) return null;
+    const out: Record<number, string> = {};
+    for (let i = 1; i <= maxN; i++) out[i] = (buckets[i] || []).join('\n');
+    return out;
+  }
+
+  private mdPassageToParagraphs(chunk: string) {
+    const lines = String(chunk || '').replace(/\r\n/g, '\n').split('\n');
+    const out: Array<{ label: string; text: string; isHeading?: boolean }> = [];
+    let inQuestions = false;
+
+    for (const line of lines) {
+      const raw = line.trim();
+      const isMdHeading = /^#{1,6}\s+/.test(raw);
+      const t = raw.replace(/^#{1,6}\s+/, '').trim();
+      if (!t || /^(?:READING|Reading|Test\s+\d+|\d{1,3}|[→\-]?\s*p\.\s*\d+|IELTSXpress.*)$/i.test(t) || /^<!--.*-->$/.test(t)) {
+        continue;
+      }
+
+      if (
+        /^(?:SECTION|PASSAGE|READING PASSAGE)\s+\d+/i.test(t) ||
+        /^Read the text(?:s)? (?:on pages? .* )?(?:below )?and answer Questions/i.test(t)
+      ) {
+        inQuestions = false;
+        const remainder = t
+          .replace(/^(?:SECTION|PASSAGE|READING PASSAGE)\s+\d+(?:\s+Questions?\s+\d{1,2}\s*[-–]\s*\d{1,2})?\s*/i, '')
+          .replace(/^Read the text(?:s)? (?:on pages? [\d\s&and,]+ )?(?:below )?and answer Questions?\s+\d{1,2}\s*[-–]\s*\d{1,2}(?:\s+on page \d+)?\.?\s*/i, '')
+          .trim();
+        if (remainder) out.push({ label: '', text: remainder, isHeading: true });
+        continue;
+      }
+
+      if (/^Questions?\s+\d{1,2}\s*[-–]\s*\d{1,2}\b/i.test(t)) {
+        inQuestions = true;
+        continue;
+      }
+
+      const startsPassageHeading =
+        isMdHeading &&
+        !/^(?:Questions?\b|Complete\b|Choose\b|Write\b|Do the\b|Match\b|List of\b|How to\b)/i.test(t);
+      const startsLetteredPara = /^[A-H]\s+[A-Z"“].{60,}$/.test(t);
+
+      if (inQuestions && (startsPassageHeading || startsLetteredPara)) {
+        inQuestions = false;
+      }
+
+      if (inQuestions) continue;
+
+      if (isMdHeading || (t.length <= 72 && !/[.?!,:;]$/.test(t) && !/^[-•*]/.test(t))) {
+        out.push({ label: '', text: t, isHeading: true });
+        continue;
+      }
+      const lm = t.replace(/^[-•*]\s+/, '').match(/^([A-H])\s+(.{20,})$/);
+      if (lm) {
+        out.push({ label: lm[1], text: lm[2] });
+      } else {
+        out.push({ label: '', text: t.replace(/^[-•*]\s+/, '• ') });
+      }
+    }
+    return out;
+  }
+
+  private extractReadingQuestionsOnly(chunk: string): string {
+    const lines = String(chunk || '').replace(/\r\n/g, '\n').split('\n');
+    const kept: string[] = [];
+    let inQuestions = false;
+
+    for (const line of lines) {
+      const raw = line.trim();
+      const isMdHeading = /^#{1,6}\s+/.test(raw);
+      const t = raw.replace(/^#{1,6}\s+/, '').trim();
+      if (!t || /^(?:READING|Reading|Test\s+\d+|\d{1,3}|[→\-]?\s*p\.\s*\d+|IELTSXpress.*)$/i.test(t) || /^<!--.*-->$/.test(t)) {
+        continue;
+      }
+
+      if (/^Questions?\s+\d{1,2}\s*[-–]\s*\d{1,2}\b/i.test(t)) {
+        inQuestions = true;
+        kept.push(line);
+        continue;
+      }
+
+      const startsNewReadingText =
+        /^(?:SECTION|PASSAGE|READING PASSAGE)\s+\d+/i.test(t) ||
+        /^Read the text(?:s)? (?:on pages? .* )?(?:below )?and answer Questions/i.test(t) ||
+        (isMdHeading && !/^(?:Questions?\b|Complete\b|Choose\b|Write\b|Do the\b|Match\b|List of\b|How to\b)/i.test(t)) ||
+        /^[A-H]\s+[A-Z"“].{60,}$/.test(t);
+
+      if (inQuestions && startsNewReadingText) {
+        inQuestions = false;
+        continue;
+      }
+      if (inQuestions) kept.push(line);
+    }
+    return kept.join('\n').trim() || chunk;
+  }
+
+  private isValidExtractedPart(part: any, expectedMinQ: number, expectedMaxQ: number): boolean {
+    if (!part || !Array.isArray(part.groups) || part.groups.length === 0) return false;
+    const rawStr = JSON.stringify(part);
+    if (/Becky|Name of agent/i.test(rawStr)) return false;
+
+    const nums = new Set<number>();
+    for (const m of rawStr.matchAll(/\{\{(\d{1,2})\}\}/g)) nums.add(+m[1]);
+    for (const g of part.groups) {
+      if (Array.isArray(g.nums)) g.nums.forEach((n: any) => +n && nums.add(+n));
+      if (Array.isArray(g.questions)) g.questions.forEach((q: any) => +q?.n && nums.add(+q.n));
+    }
+    const inRange = [...nums].filter((n) => n >= expectedMinQ && n <= expectedMaxQ);
+    return inRange.length >= Math.max(2, Math.floor((expectedMaxQ - expectedMinQ + 1) * 0.85));
+  }
+
+  async extractFromMarkdown(
+    sections: { questionsText: string; keyText: string; scriptText: string },
+    module: 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING',
+    testNumber: number,
+  ): Promise<{ parts: any[]; answerKey: any | null }> {
+    let parts: any[] = [];
+
+    if (module === 'SPEAKING') {
+      const prompt =
+        `Extract IELTS Speaking Parts 1, 2, and 3 for Test ${testNumber} into ONLY valid JSON:\n` +
+        `{"parts":[\n` +
+        `  {"part":1,"title":"Part 1: Introduction & Interview","recommendedMin":5,"instruction":"Answer everyday questions naturally with examples.","topics":[{"heading":"Topic title","questions":["Question 1","Question 2"]}]}," ,\n` +
+        `  {"part":2,"title":"Part 2: Individual Long Turn","prepSec":60,"speakSec":120,"instruction":"Prepare for 1 minute and speak for 1 to 2 minutes.","cueCard":{"topic":"Describe ...","bullets":["point 1","point 2","point 3","point 4"]}},\n` +
+        `  {"part":3,"title":"Part 3: Two-way Discussion","recommendedMin":5,"instruction":"Discuss deeper questions with reasons and comparisons.","questions":["Question 1","Question 2","Question 3"]}\n` +
+        `]}\n\nSOURCE:\n${sections.questionsText}`;
+      const res = await this.callAi([{ type: 'text', text: prompt }], true);
+      parts = Array.isArray(res) ? res : res.parts || [];
+      return { parts, answerKey: null };
+    }
+
+    if (module === 'WRITING') {
+      const prompt =
+        `Extract IELTS Writing Task 1 and Task 2 for Test ${testNumber} into ONLY valid JSON:\n` +
+        `{"parts":[{"part":1,"title":"Writing Task 1","minWords":150,"recommendedMin":20,"instruction":"...","prompt":"Full Task 1 prompt text","visualDescription":"Any chart/diagram data description if present"},{"part":2,"title":"Writing Task 2","minWords":250,"recommendedMin":40,"instruction":"...","prompt":"Full Task 2 essay prompt"}]}\n\n` +
+        `SOURCE:\n${sections.questionsText}`;
+      const res = await this.callAi([{ type: 'text', text: prompt }], true);
+      parts = Array.isArray(res) ? res : res.parts || [];
+      return { parts, answerKey: null };
+    }
+
+    const parted = this.splitMdParts(sections.questionsText, module);
+    const makeSchema = (rangeDesc: string, isReading: boolean) =>
+      `Return ONLY valid JSON: {"parts":[...]}.\n` +
+      `Each object in "parts": {"part":<number>,"title":"Part <number>: Questions <start>-<end>"${isReading ? ',"passage_title":"<real title from source>"' : ''},"has_visual":false,"groups":[{"range":"<start>-<end>","instruction":"<real instruction>","type":"${module === 'LISTENING' ? 'notes|table|mcq|multi|matching' : 'tfng|ynng|notes|table|mcq|multi|matching'}","heading":"<group subheading if any>","heading_list":[],"items":[{"text":"<real sentence with {{n}} blank>"}],"headers":[],"rows":[],"questions":[{"n":<number>,"q":"<real question text>","options":["A ...","B ..."]}],"choices":["A","B","C"],"nums":[<n1>,<n2>],"q":"<multi-select stem>","options":[]}]}.\n` +
+      `CRITICAL RULES:\n` +
+      `1. Extract ONLY real questions from ${rangeDesc}. NEVER invent or copy placeholder text.\n` +
+      `2. Every numbered blank MUST use {{n}} inline inside the full sentence (e.g. "... {{15}} ...").\n` +
+      `3. Use "tfng" for TRUE/FALSE/NOT GIVEN, "ynng" for YES/NO/NOT GIVEN, "matching" for List of Headings / Opinions / Places (put options in heading_list, choices e.g. ["A","B"...] or ["i","ii"...], rows in questions: [{n, q}] or items: [{text: "... {{n}}"}]), "mcq" for multiple choice (ALWAYS include ALL options A, B, C, D in questions: [{n, q, options}]), "notes" for sentence/summary/note completion.\n` +
+      `4. NEVER omit any question number.`;
+
+    if (module === 'READING' && parted) {
+      const fallbackRanges = [
+        [1, 13],
+        [14, 26],
+        [27, 40],
+      ];
+      for (let i = 0; i < 3; i++) {
+        const chunk = parted[i + 1];
+        if (!chunk?.trim()) continue;
+        const rm = chunk.match(/(?:SECTION|PASSAGE)\s*\d+\s+Questions?\s+(\d{1,2})\s*[-–]\s*(\d{1,2})/i);
+        const [a, b] = rm ? [+rm[1], +rm[2]] : fallbackRanges[i];
+        const qOnly = this.extractReadingQuestionsOnly(chunk);
+        const prompt =
+          `${makeSchema(`Passage ${i + 1} (Questions ${a}-${b})`, true)}\n\n` +
+          `REAL SOURCE QUESTIONS TO PARSE (${a}-${b}):\n${qOnly}`;
+
+        const parsed = await this.callAi(
+          [{ type: 'text', text: prompt }],
+          true,
+          undefined,
+          undefined,
+          (p) => {
+            const cand = (Array.isArray(p) ? p[0] : p?.parts?.[0] || p) || {};
+            return this.isValidExtractedPart(cand, a, b);
+          },
+        );
+        const got = (Array.isArray(parsed) ? parsed[0] : parsed.parts?.[0] || parsed) || {};
+        got.part = i + 1;
+        got.title = `Part ${i + 1}: Questions ${a}-${b}`;
+        got.passage_paragraphs = this.mdPassageToParagraphs(chunk);
+        parts[i] = got;
+      }
+    } else if (module === 'LISTENING' && parted && sections.questionsText.length > 2200) {
+      for (const nums of [
+        [1, 2],
+        [3, 4],
+      ]) {
+        const active = nums.filter((n) => parted[n]?.trim());
+        if (!active.length) continue;
+        const combined = active.map((n) => parted[n]).join('\n\n');
+        const prompt = `${makeSchema(`Parts ${active.join(' and ')}`, false)}\n\nLISTENING PARTS:\n${combined}`;
+        const parsed = await this.callAi([{ type: 'text', text: prompt }], true);
+        const gotParts = Array.isArray(parsed) ? parsed : parsed.parts || [];
+        active.forEach((pNum, idx) => {
+          const match = gotParts.find((x: any) => +x.part === pNum) || gotParts[idx];
+          if (match) parts[pNum - 1] = match;
+        });
+      }
+    } else {
+      const maxP = module === 'LISTENING' ? 4 : 3;
+      const prompt = `${makeSchema(`ALL ${maxP} parts (Questions 1-40)`, module === 'READING')}\n\nSOURCE:\n${sections.questionsText}`;
+      const parsed = await this.callAi([{ type: 'text', text: prompt }], true);
+      const gotParts = Array.isArray(parsed) ? parsed : parsed.parts || [];
+      for (let i = 0; i < maxP; i++) {
+        const match = gotParts.find((x: any) => +x.part === i + 1) || gotParts[i];
+        if (match) {
+          if (module === 'READING' && parted?.[i + 1]) {
+            match.passage_paragraphs = this.mdPassageToParagraphs(parted[i + 1]);
+          }
+          parts[i] = match;
+        }
+      }
+    }
+
+    let answerKey: any = null;
+    if (sections.keyText.trim()) {
+      try {
+        answerKey = await this.extractAnswerKeyFromText(sections.keyText, module, testNumber);
+      } catch (e) {
+        this.logger.warn(`Optional MD key parse skipped: ${(e as Error).message}`);
+      }
+    }
+
+    return { parts: parts.filter(Boolean), answerKey };
+  }
+
+  async extractFromPdfPages(params: {
+    module: 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING';
+    testNumber: number;
+    partInputs: Array<{ part: number; text?: string; images?: string[] }>;
+    keyText?: string;
+    keyImages?: string[];
+  }): Promise<{ parts: any[]; answerKey: any | null }> {
+    const { module, testNumber, partInputs, keyText, keyImages } = params;
+    const parts: any[] = [];
+
+    if (module === 'SPEAKING') {
+      const content: AiContentPart[] = [
+        {
+          type: 'text',
+          text:
+            `Extract IELTS Speaking Parts 1, 2, and 3 for Test ${testNumber} into ONLY JSON:\n` +
+            `{"parts":[{"part":1,"title":"Part 1: Introduction & Interview","recommendedMin":5,"instruction":"...","topics":[{"heading":"...","questions":["..."]}]},{"part":2,"title":"Part 2: Individual Long Turn","prepSec":60,"speakSec":120,"instruction":"...","cueCard":{"topic":"Describe ...","bullets":["..."]}},{"part":3,"title":"Part 3: Two-way Discussion","recommendedMin":5,"instruction":"...","questions":["..."]}]}\n` +
+            partInputs.map((p) => (p.text ? `--- PART ${p.part} TEXT ---\n${p.text}` : '')).join('\n\n'),
+        },
+      ];
+      partInputs.forEach((p) =>
+        (p.images || []).forEach((url) => content.push({ type: 'image_url', image_url: { url } })),
+      );
+      const parsed = await this.callAi(content, true);
+      const got = Array.isArray(parsed) ? parsed : parsed.parts || [];
+      return { parts: got, answerKey: null };
+    }
+
+    if (module === 'WRITING') {
+      const content: AiContentPart[] = [
+        {
+          type: 'text',
+          text:
+            `Extract IELTS Writing Task 1 and Task 2 for Test ${testNumber} into ONLY JSON:\n` +
+            `{"parts":[{"part":1,"title":"Writing Task 1","minWords":150,"recommendedMin":20,"instruction":"...","prompt":"...","has_visual":true},{"part":2,"title":"Writing Task 2","minWords":250,"recommendedMin":40,"instruction":"...","prompt":"...","has_visual":false}]}\n` +
+            partInputs.map((p) => (p.text ? `--- PART ${p.part} TEXT ---\n${p.text}` : '')).join('\n\n'),
+        },
+      ];
+      partInputs.forEach((p) =>
+        (p.images || []).forEach((url) => content.push({ type: 'image_url', image_url: { url } })),
+      );
+      const parsed = await this.callAi(content, true);
+      const got = Array.isArray(parsed) ? parsed : parsed.parts || [];
+      return { parts: got, answerKey: null };
+    }
+
+    if (module === 'LISTENING') {
+      const batches = [
+        partInputs.filter((p) => p.part <= 2),
+        partInputs.filter((p) => p.part >= 3),
+      ].filter((b) => b.length > 0);
+
+      for (const batch of batches) {
+        const textHint = batch.map((p) => (p.text ? `--- PART ${p.part} TEXT ---\n${p.text}` : '')).join('\n\n');
+        const content: AiContentPart[] = [
+          {
+            type: 'text',
+            text:
+              `Extract IELTS Listening questions for Test ${testNumber} Parts [${batch.map((b) => b.part).join(', ')}] into ONLY valid JSON: {"parts":[...]}.\n` +
+              `Schema per part: {"part":1,"title":"Part 1: Questions 1-10","has_visual":false,"groups":[{"range":"1-10","instruction":"...","type":"notes|table|mcq|multi|matching","heading":"...","items":[{"text":"Name of agent: Becky {{1}}"}],"headers":[],"rows":[],"questions":[{"n":1,"q":"...","options":["A. ..."]}],"choices":["A","B","C"],"nums":[21,22],"q":"...","options":[]}]}.\n` +
+              `Rules: Use {{n}} strictly for every blank inside the line. Never split a field label into "sub" and a bare number into "text". Set "has_visual":true if there is a map/diagram.\n${textHint}`,
+          },
+        ];
+        batch.forEach((p) =>
+          (p.images || []).forEach((url) => content.push({ type: 'image_url', image_url: { url } })),
+        );
+        const parsed = await this.callAi(content, true);
+        const got = Array.isArray(parsed) ? parsed : parsed.parts || [];
+        parts.push(...got);
+      }
+    } else {
+      for (const p of partInputs) {
+        const content: AiContentPart[] = [
+          {
+            type: 'text',
+            text:
+              `Extract IELTS Reading Passage ${p.part} questions (and clean passage paragraphs if scanned) for Test ${testNumber} into ONLY JSON:\n` +
+              `{"part":${p.part},"title":"Passage ${p.part}","passage_title":"...","passage_paragraphs":[{"label":"A","text":"..."}],"has_visual":false,"groups":[...]}.\n` +
+              `Use "tfng", "ynng", "notes" (with {{n}}), "table", "mcq", "multi", "matching".\n${p.text || ''}`,
+          },
+        ];
+        (p.images || []).forEach((url) => content.push({ type: 'image_url', image_url: { url } }));
+        const parsed = await this.callAi(content, true);
+        const got = Array.isArray(parsed) ? parsed[0] : parsed.parts?.[0] || parsed;
+        if (got) parts.push(got);
+      }
+    }
+
+    let answerKey: any = null;
+    if (keyText?.trim() || keyImages?.length) {
+      try {
+        const keyContent: AiContentPart[] = [
+          {
+            type: 'text',
+            text:
+              `Read ONLY the ${module} answer key for TEST ${testNumber}. Reply with JSON only: {"answers":{"1":"..."},"either":[[21,22]]}.\n` +
+              `Keep "/" for alternatives and "()" for optional words.\n${keyText || ''}`,
+          },
+        ];
+        (keyImages || []).forEach((url) => keyContent.push({ type: 'image_url', image_url: { url } }));
+        answerKey = await this.callAi(keyContent, true);
+      } catch (e) {
+        this.logger.warn(`PDF key parse skipped: ${(e as Error).message}`);
+      }
+    }
+
+    return { parts, answerKey };
+  }
+
+  async extractAnswerKeyFromText(keyText: string, module: string, testNumber: number) {
+    const prompt =
+      `Read ONLY the ${module} answer key for TEST ${testNumber} from this text.\n` +
+      `Reply with JSON only: {"answers":{"1":"..."},"either":[[21,22]]}.\n` +
+      `Keep "/" for alternatives and "()" for optional words.\n\n${keyText.slice(0, 25000)}`;
+    return this.callAi([{ type: 'text', text: prompt }], true);
+  }
+
+  async explainMistakes(params: {
+    module: string;
+    testNumber: number;
+    wrong: Array<{ n: number; mine: string; k: string }>;
+    sourceText: string;
+    audioscriptText?: string;
+  }) {
+    const prompt =
+      `An IELTS candidate missed these ${params.module} questions in Test ${params.testNumber}: ${JSON.stringify(params.wrong)}.\n` +
+      `Using the provided test/audioscript context, return ONLY JSON:\n` +
+      `{"explanations":{"7":{"evidence":"Short English quote from passage/audioscript","reason":"Clear concise explanation in English","tip":"1 short actionable tip"}},"summary_tips":["Tip 1","Tip 2","Tip 3"]}\n\n` +
+      `TEST CONTEXT:\n${(params.sourceText || '').slice(0, 22000)}\n\n` +
+      (params.audioscriptText ? `AUDIOSCRIPT:\n${params.audioscriptText.slice(0, 22000)}` : '');
+
+    return this.callAi([{ type: 'text', text: prompt }], true);
+  }
+
+  async evaluateWriting(params: {
+    task1Prompt: string;
+    task1Essay: string;
+    task2Prompt: string;
+    task2Essay: string;
+  }) {
+    const prompt =
+      `You are an official IELTS Writing examiner.\n` +
+      `Evaluate BOTH Task 1 and Task 2 carefully using official IELTS criteria.\n` +
+      `Return ONLY valid JSON:\n` +
+      `{\n` +
+      `  "overallBand": 6.5,\n` +
+      `  "task1": {\n` +
+      `    "band": 6.0,\n` +
+      `    "criteria": {"TA": 6.0, "CC": 6.0, "LR": 6.0, "GRA": 6.0},\n` +
+      `    "feedbackEn": "Detailed constructive examiner feedback in clear English",\n` +
+      `    "mistakes": ["Sentence mistake -> corrected version"],\n` +
+      `    "sampleUpgrade": "1 short high-band sample paragraph"\n` +
+      `  },\n` +
+      `  "task2": {\n` +
+      `    "band": 6.5,\n` +
+      `    "criteria": {"TR": 6.5, "CC": 6.5, "LR": 6.5, "GRA": 6.5},\n` +
+      `    "feedbackEn": "Detailed constructive examiner feedback in clear English",\n` +
+      `    "mistakes": ["Sentence mistake -> corrected version"],\n` +
+      `    "sampleUpgrade": "1 short high-band sample paragraph"\n` +
+      `  },\n` +
+      `  "summary_tips": ["Tip 1", "Tip 2", "Tip 3"]\n` +
+      `}\n\n` +
+      `TASK 1 PROMPT:\n${params.task1Prompt || '(No prompt)'}\n\n` +
+      `STUDENT TASK 1 ESSAY:\n${params.task1Essay || '(Not answered)'}\n\n` +
+      `TASK 2 PROMPT:\n${params.task2Prompt || '(No prompt)'}\n\n` +
+      `STUDENT TASK 2 ESSAY:\n${params.task2Essay || '(Not answered)'}`;
+
+    return this.callAi([{ type: 'text', text: prompt }], true);
+  }
+
+  async evaluateSpeaking(params: {
+    partsSummary: string;
+    part1Response: string;
+    part2Response: string;
+    part3Response: string;
+  }) {
+    const prompt =
+      `You are an IELTS Speaking examiner. Evaluate the candidate's transcribed spoken responses / prepared notes for Parts 1, 2, and 3.\n` +
+      `Return ONLY valid JSON:\n` +
+      `{\n` +
+      `  "overallBand": 6.5,\n` +
+      `  "criteria": {"FC": 6.5, "LR": 6.5, "GRA": 6.0, "COH": 6.5},\n` +
+      `  "feedbackEn": "Clear, encouraging IELTS examiner assessment covering fluency, vocabulary, grammar accuracy, and idea development.",\n` +
+      `  "partFeedback": {"part1": "...", "part2": "...", "part3": "..."},\n` +
+      `  "upgrades": ["Original phrasing -> natural Band 7.5+ alternative"],\n` +
+      `  "summary_tips": ["Actionable tip 1", "Actionable tip 2", "Actionable tip 3"]\n` +
+      `}\n\n` +
+      `PROMPTS:\n${params.partsSummary}\n\n` +
+      `PART 1 RESPONSE:\n${params.part1Response || '(No transcript/notes submitted)'}\n\n` +
+      `PART 2 CUE CARD RESPONSE:\n${params.part2Response || '(No transcript/notes submitted)'}\n\n` +
+      `PART 3 DISCUSSION RESPONSE:\n${params.part3Response || '(No transcript/notes submitted)'}`;
+
+    return this.callAi([{ type: 'text', text: prompt }], true);
+  }
+
+  async verifyPracticeSentence(params: {
+    kind: 'VOCABULARY' | 'PARAPHRASE';
+    promptText: string;
+    targetText: string;
+    banglaMeaning?: string | null;
+    synonyms?: string | null;
+    sentence: string;
+  }): Promise<{ valid: boolean; issue: string; corrected: string }> {
+    const apiKey = this.getApiKey();
+    if (!apiKey) {
+      throw new Error('OPENROUTER_API_KEY missing');
+    }
+
+    const prompt =
+      `You are a strict IELTS English grammar & vocabulary teacher.\n` +
+      `Evaluate the student's practice sentence carefully.\n` +
+      `Practice mode: ${params.kind}\n` +
+      (params.kind === 'VOCABULARY'
+        ? `Target word: "${params.targetText}"\nAllowed synonyms: ${params.synonyms || '(none)'}\nBangla meaning: ${params.banglaMeaning || '(n/a)'}\n`
+        : `Original idea: "${params.promptText}"\nTarget paraphrase: "${params.targetText}"\nBangla meaning: ${params.banglaMeaning || '(n/a)'}\n`) +
+      `Student's sentence: "${params.sentence}"\n\n` +
+      `Reject ("valid": false) if ANY of these are true:\n` +
+      `1. Spelling mistakes or typos (e.g. "ma" instead of "is", "teh", "improtant").\n` +
+      `2. Grammar mistakes: missing verb/subject, fragment, wrong tense, wrong subject-verb agreement, wrong article/preposition, or wrong part of speech.\n` +
+      `3. Meaningless, broken, or unnatural English phrasing.\n` +
+      `4. ${params.kind === 'VOCABULARY' ? 'The word (or one of its allowed synonyms) is used in the wrong sense or grammatically wrong role.' : 'The sentence does not form a valid, natural IELTS sentence.'}\n\n` +
+      `Accept ("valid": true) ONLY when the sentence is grammatically accurate, spelled right, and natural.\n` +
+      `Return ONLY valid JSON:\n` +
+      `{"valid": true|false, "issue": "If false: brief clear explanation of the exact mistake in Bangla + simple English (1-2 lines). If true: empty string.", "corrected": "If false: one natural grammatically correct version preserving the student's meaning. If true: empty string."}`;
+
+    const pool = this.getModelPool(false).slice(0, 4);
+    let lastErr: any = null;
+    for (const model of pool) {
+      try {
+        const raw = await this.callOpenRouterOnce(
+          [{ type: 'text', text: prompt }],
+          true,
+          model,
+          apiKey,
+          500,
+          true,
+          10000,
+        );
+        const parsed = this.parseJsonSafe(raw);
+        if (typeof parsed?.valid === 'boolean') {
+          return {
+            valid: parsed.valid,
+            issue: String(parsed.issue || '').trim(),
+            corrected: String(parsed.corrected || '').trim(),
+          };
+        }
+      } catch (err: any) {
+        lastErr = err;
+        this.logger.warn(`Sentence check failed on ${model}: ${err?.message}`);
+      }
+    }
+    throw lastErr || new Error('Sentence check failed across AI models');
+  }
+}

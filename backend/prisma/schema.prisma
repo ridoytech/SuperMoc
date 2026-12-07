@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum SourceKind {
+  PDF
+  MARKDOWN
+}
+
+enum TestModule {
+  LISTENING
+  READING
+  WRITING
+  SPEAKING
+}
+
+enum TestOrigin {
+  LIBRARY
+  CUSTOM
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum PracticeKind {
+  VOCABULARY
+  PARAPHRASE
+}
+
+enum DeckOrigin {
+  ADMIN
+  CUSTOM
+}
+
+model User {
+  id               Int                    @id @default(autoincrement())
+  name             String                 @db.VarChar(120)
+  phone            String                 @unique @db.VarChar(32)
+  email            String?                @unique @db.VarChar(180)
+  passwordHash     String                 @db.VarChar(255)
+  dailyVocabTarget Int                    @default(10)
+  dailyParaTarget  Int                    @default(10)
+  createdAt        DateTime               @default(now())
+  attempts         TestAttempt[]
+  practiceDecks    PracticeDeck[]
+  practiceProgress UserPracticeProgress[]
+
+  @@map("users")
+}
+
+model Admin {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(120)
+  username     String    @unique @db.VarChar(80)
+  passwordHash String    @db.VarChar(255)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@map("admins")
+}
+
+model TrafficEvent {
+  id          Int      @id @default(autoincrement())
+  eventType   String   @db.VarChar(40)
+  path        String   @db.VarChar(255)
+  userId      Int?
+  studentName String?  @db.VarChar(120)
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([eventType, createdAt])
+  @@map("traffic_events")
+}
+
+model Book {
+  id          Int        @id @default(autoincrement())
+  title       String     @db.VarChar(200)
+  slug        String     @unique @db.VarChar(220)
+  description String?    @db.Text
+  sourceFile  String?    @db.VarChar(500)
+  sourceKind  SourceKind @default(MARKDOWN)
+  isPublished Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  tests       MockTest[]
+
+  @@map("books")
+}
+
+model MockTest {
+  id              Int           @id @default(autoincrement())
+  bookId          Int?
+  book            Book?         @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  testNumber      Int           @default(1)
+  module          TestModule
+  title           String        @db.VarChar(250)
+  origin          TestOrigin    @default(LIBRARY)
+  isPublic        Boolean       @default(true)
+  durationSec     Int           @default(1800)
+  reviewSec       Int           @default(120)
+  sourceText      String?       @db.LongText
+  audioscriptText String?       @db.LongText
+  sourcePdfPath   String?       @db.VarChar(500)
+  partsJson       Json
+  answerKeyJson   Json?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  audioTracks     AudioTrack[]
+  assets          TestAsset[]
+  attempts        TestAttempt[]
+
+  @@index([module, origin, isPublic])
+  @@index([bookId, testNumber, module])
+  @@map("mock_tests")
+}
+
+model AudioTrack {
+  id          Int      @id @default(autoincrement())
+  mockTestId  Int
+  mockTest    MockTest @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  partNumber  Int      @default(1)
+  title       String   @db.VarChar(250)
+  fileUrl     String   @db.VarChar(500)
+  durationSec Float    @default(0)
+  sortOrder   Int      @default(0)
+
+  @@index([mockTestId, sortOrder])
+  @@map("audio_tracks")
+}
+
+model TestAsset {
+  id         Int      @id @default(autoincrement())
+  mockTestId Int
+  mockTest   MockTest @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  partNumber Int      @default(1)
+  kind       String   @db.VarChar(40)
+  fileUrl    String   @db.VarChar(500)
+  caption    String?  @db.VarChar(255)
+  sortOrder  Int      @default(0)
+
+  @@index([mockTestId, partNumber])
+  @@map("test_assets")
+}
+
+model TestAttempt {
+  id                Int           @id @default(autoincrement())
+  mockTestId        Int
+  mockTest          MockTest      @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  userId            Int?
+  user              User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  studentName       String        @default("Guest") @db.VarChar(120)
+  module            TestModule
+  status            AttemptStatus @default(IN_PROGRESS)
+  answersJson       Json
+  flaggedJson       Json?
+  rawScore          Int?
+  totalQuestions    Int?
+  bandScore         Float?
+  partScoresJson    Json?
+  gradingJson       Json?
+  aiExplanationJson Json?
+  timeSpentSec      Int           @default(0)
+  startedAt         DateTime      @default(now())
+  completedAt       DateTime?
+
+  @@index([mockTestId, completedAt])
+  @@index([userId, module])
+  @@map("test_attempts")
+}
+
+model PracticeDeck {
+  id             Int            @id @default(autoincrement())
+  kind           PracticeKind
+  origin         DeckOrigin     @default(CUSTOM)
+  userId         Int?
+  user           User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String         @db.VarChar(200)
+  description    String?        @db.Text
+  sourceMarkdown String?        @db.LongText
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  items          PracticeItem[]
+
+  @@index([kind, origin, userId])
+  @@map("practice_decks")
+}
+
+model PracticeItem {
+  id            Int                    @id @default(autoincrement())
+  deckId        Int
+  deck          PracticeDeck           @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  serialNumber  Int
+  promptText    String                 @db.Text
+  targetText    String                 @db.Text
+  banglaMeaning String                 @db.Text
+  synonyms      String?                @db.Text
+  antonyms      String?                @db.Text
+  exampleNote   String?                @db.Text
+  progress      UserPracticeProgress[]
+
+  @@index([deckId, serialNumber])
+  @@map("practice_items")
+}
+
+model UserPracticeProgress {
+  id              Int          @id @default(autoincrement())
+  userId          Int
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId          Int
+  item            PracticeItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  typedWord       String       @db.Text
+  writtenSentence String       @db.Text
+  clearedDate     String       @db.VarChar(20)
+  completedAt     DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([userId, itemId])
+  @@index([userId, clearedDate])
+  @@map("user_practice_progress")
+}
