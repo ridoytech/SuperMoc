@@ -19,10 +19,46 @@ interface TranslateResult {
   sourceLang: LangCode;
   targetLang: LangCode;
   alternatives: string[];
+  googleSynonyms?: string[];
+}
+
+interface WordRelations {
+  synonyms: string[];
+  antonyms: string[];
 }
 
 const BENGALI_CHAR_RE = /[\u0980-\u09FF]/;
 const clientCache = new Map<string, TranslateResult>();
+const relationsCache = new Map<string, WordRelations>();
+
+function extractLookupEnglishWord(
+  input: string,
+  translated: string,
+  sourceLang: LangCode,
+): string | null {
+  const candidate = (sourceLang === 'en' ? input : translated).trim();
+  if (!candidate || BENGALI_CHAR_RE.test(candidate)) return null;
+  if (/[?!.,:;()\n]/.test(candidate)) return null;
+  const words = candidate.split(/\s+/).filter(Boolean);
+  if (words.length !== 1) return null;
+  const clean = words[0].toLowerCase().replace(/^[^a-z]+|[^a-z-]+$/g, '');
+  if (!clean || clean.length < 2 || clean.length > 36) return null;
+  return clean;
+}
+
+function mergeUniqueWords(existing: string[], incoming: unknown[], exclude: string, limit = 4): string[] {
+  const out = [...existing];
+  const seen = new Set(out.map((w) => w.toLowerCase()));
+  seen.add(exclude.toLowerCase());
+  for (const item of incoming) {
+    const w = String(item || '').trim().toLowerCase();
+    if (!w || seen.has(w) || w.includes('(') || w.length > 26) continue;
+    seen.add(w);
+    out.push(w);
+    if (out.length >= limit) break;
+  }
+  return out.slice(0, limit);
+}
 
 async function translateDirectGoogle(
   text: string,
@@ -34,7 +70,7 @@ async function translateDirectGoogle(
   try {
     const url =
       `https://translate.googleapis.com/translate_a/single?client=gtx` +
-      `&sl=${sl}&tl=${tl}&dt=t&dt=bd&q=${encodeURIComponent(text)}`;
+      `&sl=${sl}&tl=${tl}&dt=t&dt=bd&dt=ss&q=${encodeURIComponent(text)}`;
     const res = await fetch(url, { signal: ctl.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data: any = await res.json();
@@ -64,6 +100,32 @@ async function translateDirectGoogle(
       if (alternatives.length >= 4) break;
     }
 
+    // Parse Google dt=ss synonyms (d[11]) prioritizing standard unlabelled clusters
+    const googleSynonyms: string[] = [];
+    const ssBlocks: any[] = Array.isArray(data?.[11]) ? data[11] : [];
+    const rankedLists: Array<{ priority: number; words: string[] }> = [];
+    for (const posBlock of ssBlocks) {
+      const clusters: any[] = Array.isArray(posBlock?.[1]) ? posBlock[1] : [];
+      for (const cluster of clusters) {
+        const words: string[] = Array.isArray(cluster?.[0]) ? cluster[0] : [];
+        const tags: any[] = Array.isArray(cluster?.[2]) ? cluster[2] : [];
+        const tagText = tags.flat().join(' ').toLowerCase();
+        const isObscure = /rare|archaic|dated|informal|literary|vulgar/.test(tagText);
+        rankedLists.push({ priority: isObscure ? 1 : 0, words });
+      }
+    }
+    rankedLists.sort((a, b) => a.priority - b.priority);
+    for (const grp of rankedLists) {
+      for (const w of grp.words) {
+        const clean = String(w || '').trim().toLowerCase();
+        if (clean && clean !== text.trim().toLowerCase() && !googleSynonyms.includes(clean)) {
+          googleSynonyms.push(clean);
+          if (googleSynonyms.length >= 6) break;
+        }
+      }
+      if (googleSynonyms.length >= 6) break;
+    }
+
     const detected: LangCode =
       data?.[2] === 'bn' || data?.[2] === 'en'
         ? data[2]
@@ -76,7 +138,57 @@ async function translateDirectGoogle(
       sourceLang: detected,
       targetLang: tl,
       alternatives,
+      googleSynonyms,
     };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function fetchDirectRelations(word: string): Promise<WordRelations> {
+  const ctl = new AbortController();
+  const timer = window.setTimeout(() => ctl.abort(), 2200);
+  try {
+    const [dmSynRes, dmAntRes, dictRes] = await Promise.allSettled([
+      fetch(`https://api.datamuse.com/words?rel_syn=${encodeURIComponent(word)}&max=8`, {
+        signal: ctl.signal,
+      }).then((r) => (r.ok ? r.json() : [])),
+      fetch(`https://api.datamuse.com/words?rel_ant=${encodeURIComponent(word)}&max=8`, {
+        signal: ctl.signal,
+      }).then((r) => (r.ok ? r.json() : [])),
+      fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`, {
+        signal: ctl.signal,
+      }).then((r) => (r.ok ? r.json() : [])),
+    ]);
+
+    let syns: string[] = [];
+    let ants: string[] = [];
+
+    if (dictRes.status === 'fulfilled' && Array.isArray(dictRes.value)) {
+      const dSyns: string[] = [];
+      const dAnts: string[] = [];
+      for (const entry of dictRes.value) {
+        for (const m of entry?.meanings || []) {
+          if (Array.isArray(m?.synonyms)) dSyns.push(...m.synonyms);
+          if (Array.isArray(m?.antonyms)) dAnts.push(...m.antonyms);
+          for (const def of m?.definitions || []) {
+            if (Array.isArray(def?.synonyms)) dSyns.push(...def.synonyms);
+            if (Array.isArray(def?.antonyms)) dAnts.push(...def.antonyms);
+          }
+        }
+      }
+      syns = mergeUniqueWords(syns, dSyns, word, 4);
+      ants = mergeUniqueWords(ants, dAnts, word, 4);
+    }
+
+    if (dmSynRes.status === 'fulfilled' && Array.isArray(dmSynRes.value)) {
+      syns = mergeUniqueWords(syns, dmSynRes.value.map((x: any) => x?.word), word, 4);
+    }
+    if (dmAntRes.status === 'fulfilled' && Array.isArray(dmAntRes.value)) {
+      ants = mergeUniqueWords(ants, dmAntRes.value.map((x: any) => x?.word), word, 4);
+    }
+
+    return { synonyms: syns, antonyms: ants };
   } finally {
     window.clearTimeout(timer);
   }
@@ -90,12 +202,80 @@ export default function FloatingTranslator() {
   const [inputText, setInputText] = useState('');
   const [outputText, setOutputText] = useState('');
   const [alternatives, setAlternatives] = useState<string[]>([]);
+  const [synonyms, setSynonyms] = useState<string[]>([]);
+  const [antonyms, setAntonyms] = useState<string[]>([]);
+  const [relationsBusy, setRelationsBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [copied, setCopied] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const reqSeqRef = useRef(0);
+
+  const loadRelationsForWord = useCallback(
+    async (word: string, seedSyns: string[], seq: number) => {
+      const cached = relationsCache.get(word);
+      if (cached) {
+        if (seq === reqSeqRef.current) {
+          setSynonyms(cached.synonyms);
+          setAntonyms(cached.antonyms);
+          setRelationsBusy(false);
+        }
+        return;
+      }
+
+      let curSyns = mergeUniqueWords([], seedSyns, word, 4);
+      let curAnts: string[] = [];
+      if (seq === reqSeqRef.current) {
+        setSynonyms(curSyns);
+        setAntonyms([]);
+        setRelationsBusy(true);
+      }
+
+      try {
+        const direct = await fetchDirectRelations(word);
+        if (seq !== reqSeqRef.current) return;
+        curSyns = mergeUniqueWords(curSyns, direct.synonyms, word, 4);
+        curAnts = mergeUniqueWords(curAnts, direct.antonyms, word, 4);
+        setSynonyms(curSyns);
+        setAntonyms(curAnts);
+      } catch {}
+
+      if (curSyns.length < 4 || curAnts.length < 4) {
+        try {
+          const serverRel = await apiFetch<{ synonyms?: string[]; antonyms?: string[] }>(
+            '/translate/relations',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ word }),
+            },
+          );
+          if (seq !== reqSeqRef.current) return;
+          if (Array.isArray(serverRel?.synonyms)) {
+            curSyns = mergeUniqueWords(curSyns, serverRel.synonyms, word, 4);
+          }
+          if (Array.isArray(serverRel?.antonyms)) {
+            curAnts = mergeUniqueWords(curAnts, serverRel.antonyms, word, 4);
+          }
+          setSynonyms(curSyns);
+          setAntonyms(curAnts);
+        } catch {}
+      }
+
+      if (curSyns.length > 0 || curAnts.length > 0) {
+        if (relationsCache.size >= 300) {
+          const oldest = relationsCache.keys().next().value;
+          if (oldest) relationsCache.delete(oldest);
+        }
+        relationsCache.set(word, { synonyms: curSyns, antonyms: curAnts });
+      }
+      if (seq === reqSeqRef.current) {
+        setRelationsBusy(false);
+      }
+    },
+    [],
+  );
 
   const runTranslate = useCallback(
     async (rawText: string, sl: LangCode | 'auto', tl: LangCode) => {
@@ -104,6 +284,9 @@ export default function FloatingTranslator() {
         reqSeqRef.current += 1;
         setOutputText('');
         setAlternatives([]);
+        setSynonyms([]);
+        setAntonyms([]);
+        setRelationsBusy(false);
         setErrorMsg('');
         setBusy(false);
         return;
@@ -113,18 +296,33 @@ export default function FloatingTranslator() {
         sl === 'auto' ? (BENGALI_CHAR_RE.test(clean) ? 'bn' : 'en') : sl;
       const resolvedTl: LangCode = resolvedSl === tl ? (resolvedSl === 'bn' ? 'en' : 'bn') : tl;
       const cacheKey = `${resolvedSl}:${resolvedTl}:${clean}`;
+      const seq = ++reqSeqRef.current;
+
+      const applyFinalResult = (res: TranslateResult) => {
+        setOutputText(res.translatedText);
+        setAlternatives(res.alternatives);
+        setBusy(false);
+        const lookupWord = extractLookupEnglishWord(clean, res.translatedText, res.sourceLang);
+        if (lookupWord) {
+          void loadRelationsForWord(lookupWord, res.googleSynonyms || [], seq);
+        } else {
+          setSynonyms([]);
+          setAntonyms([]);
+          setRelationsBusy(false);
+        }
+      };
+
       const cached = clientCache.get(cacheKey);
       if (cached) {
-        setOutputText(cached.translatedText);
-        setAlternatives(cached.alternatives);
         setErrorMsg('');
-        setBusy(false);
+        applyFinalResult(cached);
         return;
       }
 
-      const seq = ++reqSeqRef.current;
       setBusy(true);
       setErrorMsg('');
+      setSynonyms([]);
+      setAntonyms([]);
 
       const remember = (res: TranslateResult) => {
         if (clientCache.size >= 300) {
@@ -138,9 +336,7 @@ export default function FloatingTranslator() {
         const direct = await translateDirectGoogle(clean, sl === 'auto' ? 'auto' : resolvedSl, resolvedTl);
         if (seq !== reqSeqRef.current) return;
         remember(direct);
-        setOutputText(direct.translatedText);
-        setAlternatives(direct.alternatives);
-        setBusy(false);
+        applyFinalResult(direct);
         return;
       } catch {
         // Fallback to backend API if browser blocks direct Google Translate endpoint
@@ -164,18 +360,14 @@ export default function FloatingTranslator() {
           alternatives: Array.isArray(res.alternatives) ? res.alternatives : [],
         };
         remember(normalized);
-        setOutputText(normalized.translatedText);
-        setAlternatives(normalized.alternatives);
+        applyFinalResult(normalized);
       } catch (err: any) {
         if (seq !== reqSeqRef.current) return;
         setErrorMsg(err?.message || 'Could not translate right now.');
-      } finally {
-        if (seq === reqSeqRef.current) {
-          setBusy(false);
-        }
+        setBusy(false);
       }
     },
-    [],
+    [loadRelationsForWord],
   );
 
   // Instant 150ms debounced translation while typing
@@ -186,6 +378,9 @@ export default function FloatingTranslator() {
       reqSeqRef.current += 1;
       setOutputText('');
       setAlternatives([]);
+      setSynonyms([]);
+      setAntonyms([]);
+      setRelationsBusy(false);
       setErrorMsg('');
       setBusy(false);
       return;
@@ -266,10 +461,22 @@ export default function FloatingTranslator() {
     setInputText('');
     setOutputText('');
     setAlternatives([]);
+    setSynonyms([]);
+    setAntonyms([]);
+    setRelationsBusy(false);
     setErrorMsg('');
     setBusy(false);
     textareaRef.current?.focus();
   }
+
+  function handlePickWord(word: string) {
+    setAutoDetect(false);
+    setSourceLang('en');
+    setTargetLang('bn');
+    setInputText(word);
+  }
+
+  const hasWordRelations = synonyms.length > 0 || antonyms.length > 0 || relationsBusy;
 
   return (
     <div className="floating-translator-root" aria-live="polite">
@@ -355,9 +562,9 @@ export default function FloatingTranslator() {
                   }
                 }}
                 placeholder={
-                  sourceLang === 'bn' ? 'বাংলা লিখুন...' : 'Enter text'
+                  sourceLang === 'bn' ? 'বাংলা লিখুন...' : 'Enter word or sentence'
                 }
-                rows={3}
+                rows={2}
                 maxLength={5000}
               />
             </div>
@@ -429,6 +636,54 @@ export default function FloatingTranslator() {
                       {alt}
                     </span>
                   ))}
+                </div>
+              )}
+
+              {hasWordRelations && outputText && (
+                <div className="apple-tr-rel-box">
+                  <div className="apple-tr-rel-row">
+                    <span className="apple-tr-rel-lbl syn">Synonyms</span>
+                    <div className="apple-tr-rel-pills">
+                      {synonyms.length > 0 ? (
+                        synonyms.map((w) => (
+                          <button
+                            key={w}
+                            type="button"
+                            className="apple-tr-rel-pill syn"
+                            onClick={() => handlePickWord(w)}
+                            title={`Look up "${w}"`}
+                          >
+                            {w}
+                          </button>
+                        ))
+                      ) : (
+                        <span className="apple-tr-rel-loading">Loading...</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="apple-tr-rel-row">
+                    <span className="apple-tr-rel-lbl ant">Antonyms</span>
+                    <div className="apple-tr-rel-pills">
+                      {antonyms.length > 0 ? (
+                        antonyms.map((w) => (
+                          <button
+                            key={w}
+                            type="button"
+                            className="apple-tr-rel-pill ant"
+                            onClick={() => handlePickWord(w)}
+                            title={`Look up "${w}"`}
+                          >
+                            {w}
+                          </button>
+                        ))
+                      ) : relationsBusy ? (
+                        <span className="apple-tr-rel-loading">Loading...</span>
+                      ) : (
+                        <span className="apple-tr-rel-loading">—</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

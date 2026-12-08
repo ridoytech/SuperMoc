@@ -2356,6 +2356,75 @@ body:has(.bottom-dock) .floating-translator-root {
   font-weight: 500;
 }
 
+.apple-tr-rel-box {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 0.5px solid rgba(0, 0, 0, 0.07);
+  display: grid;
+  gap: 7px;
+}
+
+.apple-tr-rel-row {
+  display: grid;
+  gap: 4px;
+}
+
+.apple-tr-rel-lbl {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.apple-tr-rel-lbl.syn {
+  color: #0e7490;
+}
+
+.apple-tr-rel-lbl.ant {
+  color: #b91c1c;
+}
+
+.apple-tr-rel-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.apple-tr-rel-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: transform 0.12s var(--ease), background-color 0.14s var(--ease);
+}
+
+.apple-tr-rel-pill:hover {
+  transform: translateY(-1px);
+}
+
+.apple-tr-rel-pill.syn {
+  background: rgba(14, 116, 144, 0.09);
+  color: #0e7490;
+}
+
+.apple-tr-rel-pill.syn:hover {
+  background: rgba(14, 116, 144, 0.16);
+}
+
+.apple-tr-rel-pill.ant {
+  background: rgba(185, 28, 28, 0.08);
+  color: #b91c1c;
+}
+
+.apple-tr-rel-pill.ant:hover {
+  background: rgba(185, 28, 28, 0.15);
+}
+
+.apple-tr-rel-loading {
+  font-size: 11.5px;
+  color: #aeaeb2;
+}
+
 @media (max-width: 859px) {
   .floating-translator-root {
     right: 14px;

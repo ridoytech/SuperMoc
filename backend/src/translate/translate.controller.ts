@@ -20,4 +20,9 @@ export class TranslateController {
       targetLang: body?.targetLang,
     });
   }
+
+  @Post('relations')
+  wordRelations(@Body() body: { word?: string }) {
+    return this.translateService.getWordRelations(body?.word || '');
+  }
 }

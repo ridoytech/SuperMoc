@@ -11,12 +11,19 @@ export interface TranslateResult {
   provider: 'google' | 'mymemory' | 'ai';
 }
 
+export interface WordRelationsResult {
+  word: string;
+  synonyms: string[];
+  antonyms: string[];
+}
+
 const BENGALI_SCRIPT_RE = /[\u0980-\u09FF]/;
 
 @Injectable()
 export class TranslateService {
   private readonly logger = new Logger(TranslateService.name);
   private readonly cache = new Map<string, TranslateResult>();
+  private readonly relationsCache = new Map<string, WordRelationsResult>();
 
   constructor(private readonly ai: AiService) {}
 
@@ -216,5 +223,100 @@ export class TranslateService {
       alternatives: [],
       provider: 'ai',
     };
+  }
+
+  async getWordRelations(rawWord: string): Promise<WordRelationsResult> {
+    const clean = String(rawWord || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^[^a-z]+|[^a-z-]+$/g, '');
+    if (!clean || clean.length > 48 || /\s{2,}/.test(clean)) {
+      return { word: clean, synonyms: [], antonyms: [] };
+    }
+
+    const cached = this.relationsCache.get(clean);
+    if (cached) return cached;
+
+    const synSet = new Set<string>();
+    const antSet = new Set<string>();
+    const addTerms = (target: Set<string>, items: unknown[]) => {
+      for (const item of items) {
+        const w = String(item || '').trim().toLowerCase();
+        if (!w || w === clean || w.includes('(') || w.length > 28) continue;
+        target.add(w);
+        if (target.size >= 4) break;
+      }
+    };
+
+    const [dmSynRes, dmAntRes, dictRes] = await Promise.allSettled([
+      this.fetchWithTimeout(
+        `https://api.datamuse.com/words?rel_syn=${encodeURIComponent(clean)}&max=8`,
+        2600,
+      ).then((r) => (r.ok ? r.json() : [])),
+      this.fetchWithTimeout(
+        `https://api.datamuse.com/words?rel_ant=${encodeURIComponent(clean)}&max=8`,
+        2600,
+      ).then((r) => (r.ok ? r.json() : [])),
+      this.fetchWithTimeout(
+        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean)}`,
+        2600,
+      ).then((r) => (r.ok ? r.json() : [])),
+    ]);
+
+    if (dictRes.status === 'fulfilled' && Array.isArray(dictRes.value)) {
+      const dSyns: string[] = [];
+      const dAnts: string[] = [];
+      for (const entry of dictRes.value) {
+        for (const m of entry?.meanings || []) {
+          if (Array.isArray(m?.synonyms)) dSyns.push(...m.synonyms);
+          if (Array.isArray(m?.antonyms)) dAnts.push(...m.antonyms);
+          for (const def of m?.definitions || []) {
+            if (Array.isArray(def?.synonyms)) dSyns.push(...def.synonyms);
+            if (Array.isArray(def?.antonyms)) dAnts.push(...def.antonyms);
+          }
+        }
+      }
+      addTerms(synSet, dSyns);
+      addTerms(antSet, dAnts);
+    }
+
+    if (dmSynRes.status === 'fulfilled' && Array.isArray(dmSynRes.value)) {
+      addTerms(synSet, dmSynRes.value.map((x: any) => x?.word));
+    }
+    if (dmAntRes.status === 'fulfilled' && Array.isArray(dmAntRes.value)) {
+      addTerms(antSet, dmAntRes.value.map((x: any) => x?.word));
+    }
+
+    if (synSet.size < 4 || antSet.size < 4) {
+      try {
+        const parsed = await this.ai.callAi(
+          [
+            {
+              type: 'text',
+              text:
+                `For the English word "${clean}", provide 4 accurate, common English synonyms and 4 accurate, common English antonyms (prefer IELTS academic/clear words). ` +
+                `Return ONLY valid JSON: {"synonyms":["w1","w2","w3","w4"],"antonyms":["a1","a2","a3","a4"]}.`,
+            },
+          ],
+          true,
+        );
+        if (Array.isArray(parsed?.synonyms)) addTerms(synSet, parsed.synonyms);
+        if (Array.isArray(parsed?.antonyms)) addTerms(antSet, parsed.antonyms);
+      } catch (err: any) {
+        this.logger.warn(`AI word relations top-up failed for "${clean}": ${err?.message || err}`);
+      }
+    }
+
+    const result: WordRelationsResult = {
+      word: clean,
+      synonyms: [...synSet].slice(0, 4),
+      antonyms: [...antSet].slice(0, 4),
+    };
+    if (this.relationsCache.size >= 400) {
+      const oldest = this.relationsCache.keys().next().value;
+      if (oldest) this.relationsCache.delete(oldest);
+    }
+    this.relationsCache.set(clean, result);
+    return result;
   }
 }
