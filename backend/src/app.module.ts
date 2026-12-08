@@ -9,6 +9,7 @@ import { TestsModule } from './tests/tests.module';
 import { AttemptsModule } from './attempts/attempts.module';
 import { PracticeModule } from './practice/practice.module';
 import { VoiceModule } from './voice/voice.module';
+import { TranslateModule } from './translate/translate.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -23,6 +24,7 @@ import { HealthController } from './health.controller';
     AttemptsModule,
     PracticeModule,
     VoiceModule,
+    TranslateModule,
   ],
   controllers: [HealthController],
 })

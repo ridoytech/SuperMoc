@@ -21,6 +21,11 @@ import { countWords } from '@/lib/blankUtils';
 import { extractPassageBlocks } from '@/lib/passageFormatter';
 import QuestionRenderer, { collectPartQuestions, getPartQuestionRange } from '@/components/QuestionRenderer';
 import SpeakingRunner from '@/components/SpeakingRunner';
+import {
+  ExamMarkFloatingPopover,
+  ExamMarkToolbar,
+  useExamMarks,
+} from '@/components/ExamMarkTools';
 
 export default function ExamPage() {
   const { id } = useParams<{ id: string }>();
@@ -51,8 +56,23 @@ export default function ExamPage() {
   const [autoSwitch, setAutoSwitch] = useState(true);
   const [volume, setVolume] = useState(1);
   const startMsRef = useRef<number>(0);
+  const passageRef = useRef<HTMLDivElement | null>(null);
+  const questionsRef = useRef<HTMLDivElement | null>(null);
 
   const draftLoadedRef = useRef(false);
+
+  const marksEnabled = Boolean(
+    started && (test?.module === 'LISTENING' || test?.module === 'READING'),
+  );
+  const markTools = useExamMarks({
+    testId: String(id || ''),
+    enabled: marksEnabled,
+    partIdx,
+    readingLeft,
+    viewMode,
+    passageRef,
+    questionsRef,
+  });
 
   useEffect(() => {
     apiFetch(`/tests/${id}`)
@@ -352,7 +372,7 @@ export default function ExamPage() {
         : 'Questions';
 
   return (
-    <div className="exam-shell">
+    <div className="exam-shell" data-mark-tool={marksEnabled ? markTools.toolMode : undefined}>
       <audio ref={audioRef} />
 
       <div className="exam-sticky-head">
@@ -453,6 +473,17 @@ export default function ExamPage() {
             </button>
           </div>
         </header>
+
+        {marksEnabled && (
+          <ExamMarkToolbar
+            toolMode={markTools.toolMode}
+            setToolMode={markTools.setToolMode}
+            hlColor={markTools.hlColor}
+            setHlColor={markTools.setHlColor}
+            partMarksCount={markTools.partMarksCount}
+            onClearPart={markTools.clearPartMarks}
+          />
+        )}
 
         {hasSplitPane && (
           <div className="mobile-pane-bar">
@@ -572,7 +603,12 @@ export default function ExamPage() {
                   />
                 ))
               ) : (
-                <div className="passage-prose">
+                <div
+                  key={`mark-passage-${partIdx}-${readingLeft}`}
+                  ref={passageRef}
+                  data-mark-pane="passage"
+                  className="passage-prose"
+                >
                   {activePartData.passage_title && <h3>{activePartData.passage_title}</h3>}
                   {Array.isArray(activePartData.passage_paragraphs) && activePartData.passage_paragraphs.length > 0 ? (
                     activePartData.passage_paragraphs.map((p: any, idx: number) =>
@@ -637,6 +673,23 @@ export default function ExamPage() {
             </div>
 
             <div className={`pane ${mobilePane === 'left' ? 'mobile-hidden-pane' : ''}`}>
+              <div key={`mark-q-${partIdx}-${viewMode}`} ref={questionsRef} data-mark-pane="questions">
+                <QuestionRenderer
+                  module={test.module}
+                  partIdx={partIdx}
+                  partData={activePartData}
+                  assets={assets}
+                  answers={answers}
+                  flagged={flagged}
+                  onAnswer={setAnswer}
+                  onToggleFlag={toggleFlag}
+                />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="exam-single">
+            <div key={`mark-q-single-${partIdx}-${viewMode}`} ref={questionsRef} data-mark-pane="questions">
               <QuestionRenderer
                 module={test.module}
                 partIdx={partIdx}
@@ -649,21 +702,17 @@ export default function ExamPage() {
               />
             </div>
           </div>
-        ) : (
-          <div className="exam-single">
-            <QuestionRenderer
-              module={test.module}
-              partIdx={partIdx}
-              partData={activePartData}
-              assets={assets}
-              answers={answers}
-              flagged={flagged}
-              onAnswer={setAnswer}
-              onToggleFlag={toggleFlag}
-            />
-          </div>
         )}
       </main>
+
+      {marksEnabled && (
+        <ExamMarkFloatingPopover
+          popover={markTools.popover}
+          onApplyMark={markTools.addMark}
+          onRemoveIds={markTools.removeMarkIds}
+          onClose={() => markTools.setPopover(null)}
+        />
+      )}
 
       <footer className="bottom-dock">
         <div className="scroll-strip exam-dock-parts" style={{ gap: 6, maxWidth: '100%' }}>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import Navbar from '@/components/Navbar';
+import FloatingTranslator from '@/components/FloatingTranslator';
 import { UiFeedbackProvider } from '@/components/UiFeedback';
 import { MotionRoot, PageTransition } from '@/components/MotionPrimitives';
 
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <UiFeedbackProvider>
             <Navbar />
             <PageTransition>{children}</PageTransition>
+            <FloatingTranslator />
           </UiFeedbackProvider>
         </MotionRoot>
       </body>
