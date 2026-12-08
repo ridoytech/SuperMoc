@@ -48,15 +48,14 @@ export class TranslateService {
     };
 
     try {
-      return remember(await this.translateWithGoogle(cleanText, sl, tl));
-    } catch (err: any) {
-      this.logger.warn(`Google GTX translate failed: ${err?.message || err}`);
-    }
-
-    try {
-      return remember(await this.translateWithGoogleClients5(cleanText, sl, tl));
-    } catch (err: any) {
-      this.logger.warn(`Google clients5 translate failed: ${err?.message || err}`);
+      return remember(
+        await Promise.any([
+          this.translateWithGoogle(cleanText, sl, tl),
+          this.translateWithGoogleClients5(cleanText, sl, tl),
+        ]),
+      );
+    } catch {
+      this.logger.warn('Google translate mirrors failed, trying MyMemory...');
     }
 
     try {
@@ -84,7 +83,7 @@ export class TranslateService {
     return { sl, tl };
   }
 
-  private async fetchWithTimeout(url: string, timeoutMs = 7000): Promise<Response> {
+  private async fetchWithTimeout(url: string, timeoutMs = 2800): Promise<Response> {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
     try {
