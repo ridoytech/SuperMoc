@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AudioLines,
+  Check,
+  ChevronDown,
+  Gauge,
   Keyboard,
   Loader2,
   Mic,
@@ -12,6 +15,7 @@ import {
   PhoneOff,
   RotateCcw,
   Send,
+  Volume2,
   Zap,
 } from 'lucide-react';
 import { API_BASE, getAuthUser } from '@/lib/api';
@@ -76,16 +80,31 @@ const MODE_OPTIONS: Array<{ id: VoiceMode; label: string; desc: string; opener: 
   },
 ];
 
-function splitSpeechClauses(buffer: string, flushAll: boolean): { ready: string[]; rest: string } {
+function splitSpeechClauses(
+  buffer: string,
+  flushAll: boolean,
+  allowEarlyComma = false,
+): { ready: string[]; rest: string } {
   const ready: string[] = [];
   let work = buffer;
+  let firstChunk = allowEarlyComma;
 
   while (work.length > 0) {
     const endMatch = work.match(/^([\s\S]*?[.!?])(?:\s+|$)/);
-    if (endMatch && endMatch[1].trim().length >= 10) {
+    if (endMatch && endMatch[1].trim().length >= 8) {
       ready.push(endMatch[1].trim());
       work = work.slice(endMatch[0].length);
+      firstChunk = false;
       continue;
+    }
+    if (firstChunk) {
+      const pauseMatch = work.match(/^([\s\S]{20,}?[,;:\u2014])\s+/);
+      if (pauseMatch && pauseMatch[1].trim().length >= 20) {
+        ready.push(pauseMatch[1].trim());
+        work = work.slice(pauseMatch[0].length);
+        firstChunk = false;
+        continue;
+      }
     }
     break;
   }
@@ -145,14 +164,117 @@ function endsWithHesitationOrIncomplete(text: string): boolean {
   return Boolean(last && (FILLER_WORD_RE.test(last) || TRAILING_CONNECTORS.has(last)));
 }
 
-function getAdaptiveWaitMs(text: string, fastMode: boolean): number {
+function getAdaptiveWaitMs(text: string, fastMode: boolean, hasFinal = false): number {
   if (isOnlyFiller(text)) {
-    return fastMode ? 1700 : 2100;
+    return fastMode ? 1300 : 1700;
   }
   if (endsWithHesitationOrIncomplete(text)) {
-    return fastMode ? 1100 : 1450;
+    return fastMode ? 650 : 950;
   }
-  return fastMode ? 450 : 700;
+  if (hasFinal) {
+    return fastMode ? 80 : 160;
+  }
+  return fastMode ? 190 : 340;
+}
+
+interface SelectOption<T extends string | number> {
+  value: T;
+  label: string;
+  hint?: string;
+}
+
+function PrettyVoiceSelect<T extends string | number>({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  icon,
+}: {
+  value: T;
+  options: Array<SelectOption<T>>;
+  onChange: (val: T) => void;
+  ariaLabel: string;
+  icon: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const activeOption = options.find((o) => o.value === value) || options[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="vdd-wrap">
+      <button
+        type="button"
+        className={`vdd-trigger ${open ? 'open' : ''}`}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="vdd-icon" aria-hidden="true">
+          {icon}
+        </span>
+        <span className="vdd-label">{activeOption?.label}</span>
+        <ChevronDown size={14} className={`vdd-chev ${open ? 'open' : ''}`} aria-hidden="true" />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="listbox"
+            aria-label={ariaLabel}
+            className="vdd-menu"
+            initial={{ opacity: 0, y: -6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+            transition={SPRING_SNAPPY}
+          >
+            {options.map((opt) => {
+              const selected = opt.value === value;
+              return (
+                <button
+                  key={String(opt.value)}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  className={`vdd-item ${selected ? 'selected' : ''}`}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="vdd-item-text">
+                    <span className="vdd-item-title">{opt.label}</span>
+                    {opt.hint && <span className="vdd-item-hint">{opt.hint}</span>}
+                  </span>
+                  <span className="vdd-check" aria-hidden="true">
+                    {selected && <Check size={14} strokeWidth={2.5} />}
+                  </span>
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
 }
 
 export default function VoiceAssistantWorkspace() {
@@ -163,7 +285,7 @@ export default function VoiceAssistantWorkspace() {
   const [phase, setPhase] = useState<CallPhase>('idle');
   const [muted, setMuted] = useState(false);
   const [autoInterrupt, setAutoInterrupt] = useState(true);
-  const [fastEndpoint, setFastEndpoint] = useState(false);
+  const [fastEndpoint, setFastEndpoint] = useState(true);
   const [speechRate, setSpeechRate] = useState(1.04);
 
   const [neuralVoices, setNeuralVoices] = useState<NeuralVoiceOption[]>([
@@ -193,7 +315,7 @@ export default function VoiceAssistantWorkspace() {
   const phaseRef = useRef<CallPhase>('idle');
   const mutedRef = useRef(false);
   const autoInterruptRef = useRef(true);
-  const fastEndpointRef = useRef(false);
+  const fastEndpointRef = useRef(true);
   const speechRateRef = useRef(1.04);
   const selectedVoiceIdRef = useRef('us-female');
   const modeRef = useRef<VoiceMode>('ielts');
@@ -349,9 +471,13 @@ export default function VoiceAssistantWorkspace() {
         if (!callActiveRef.current || mutedRef.current) return;
 
         let fullCombined = '';
+        let lastResultFinal = false;
         for (let i = 0; i < ev.results.length; i++) {
           fullCombined += ev.results[i][0]?.transcript || '';
-          if (ev.results[i].isFinal) fullCombined += ' ';
+          if (ev.results[i].isFinal) {
+            fullCombined += ' ';
+            if (i === ev.results.length - 1) lastResultFinal = true;
+          }
         }
         const cleaned = fullCombined.replace(/\s+/g, ' ').trim();
         if (!cleaned) return;
@@ -378,7 +504,11 @@ export default function VoiceAssistantWorkspace() {
 
         const scheduleWait = (delayOverride?: number) => {
           if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-          const targetWaitMs = getAdaptiveWaitMs(draftTranscriptRef.current, fastEndpointRef.current);
+          const targetWaitMs = getAdaptiveWaitMs(
+            draftTranscriptRef.current,
+            fastEndpointRef.current,
+            lastResultFinal,
+          );
           const nextDelay = delayOverride ?? targetWaitMs;
           silenceTimerRef.current = setTimeout(() => {
             if (!callActiveRef.current || mutedRef.current) return;
@@ -729,6 +859,7 @@ export default function VoiceAssistantWorkspace() {
 
       let clauseBuffer = '';
       let fullReply = '';
+      let firstClauseQueued = false;
 
       try {
         const res = await fetch(`${API_BASE}/api/voice/stream`, {
@@ -781,9 +912,10 @@ export default function VoiceAssistantWorkspace() {
                 aiTurn.text = fullReply;
                 setLiveAiText(fullReply);
 
-                const { ready, rest } = splitSpeechClauses(clauseBuffer, false);
+                const { ready, rest } = splitSpeechClauses(clauseBuffer, false, !firstClauseQueued);
                 clauseBuffer = rest;
                 for (const cl of ready) {
+                  firstClauseQueued = true;
                   enqueueClause(cl);
                 }
               } else if (evName === 'error') {
@@ -1165,30 +1297,27 @@ export default function VoiceAssistantWorkspace() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <select
-              className="inp"
-              aria-label="Voice speed"
-              style={{ width: 'auto', padding: '5px 10px', fontSize: 12.5 }}
+            <PrettyVoiceSelect
+              ariaLabel="Voice speed"
+              icon={<Gauge size={14} />}
               value={speechRate}
-              onChange={(e) => setSpeechRate(Number(e.target.value))}
-            >
-              <option value={0.95}>0.95x</option>
-              <option value={1.04}>1.04x (Natural)</option>
-              <option value={1.15}>1.15x (Fast)</option>
-            </select>
-            <select
-              className="inp"
-              aria-label="Voice engine"
-              style={{ width: 'auto', padding: '5px 10px', fontSize: 12.5 }}
+              onChange={(val) => setSpeechRate(Number(val))}
+              options={[
+                { value: 0.95, label: '0.95x', hint: 'Relaxed pace' },
+                { value: 1.04, label: '1.04x (Natural)', hint: 'Balanced human flow' },
+                { value: 1.15, label: '1.15x (Fast)', hint: 'Brisk response' },
+              ]}
+            />
+            <PrettyVoiceSelect
+              ariaLabel="Voice engine"
+              icon={<Volume2 size={14} />}
               value={selectedVoiceId}
-              onChange={(e) => setSelectedVoiceId(e.target.value)}
-            >
-              {neuralVoices.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedVoiceId(String(val))}
+              options={neuralVoices.map((v) => ({
+                value: v.id,
+                label: v.label,
+              }))}
+            />
           </div>
         </div>
 

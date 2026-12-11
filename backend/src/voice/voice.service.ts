@@ -11,6 +11,7 @@ export interface VoiceHistoryTurn {
 @Injectable()
 export class VoiceService {
   private readonly logger = new Logger(VoiceService.name);
+  private lastFastestModel: string | null = null;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -57,15 +58,114 @@ export class VoiceService {
   private getFastModelPool(): string[] {
     const preferred = [
       'nvidia/nemotron-3.5-lightning:free',
-      'openrouter/free',
       'google/gemma-4-26b-a4b-it:free',
       'google/gemma-4-31b-it:free',
+      'openrouter/free',
     ];
     const configured = (this.config.get<string>('AI_TEXT_MODELS') || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    return Array.from(new Set([...preferred, ...configured]));
+    const pool = Array.from(new Set([...preferred, ...configured]));
+    if (this.lastFastestModel && pool.includes(this.lastFastestModel)) {
+      return [this.lastFastestModel, ...pool.filter((m) => m !== this.lastFastestModel)];
+    }
+    return pool;
+  }
+
+  /**
+   * Streams a single model attempt. Calls `onFirstToken` right before the first
+   * non-empty delta is forwarded so parallel hedged requests can cancel losers.
+   */
+  private async streamSingleModel(
+    model: string,
+    apiKey: string,
+    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+    signal: AbortSignal,
+    timeoutMs: number,
+    onFirstToken: () => boolean,
+    onDelta: (chunk: string) => void,
+  ): Promise<string> {
+    const reqCtl = new AbortController();
+    const onOuterAbort = () => reqCtl.abort();
+    if (signal.aborted) {
+      throw new Error('Aborted');
+    }
+    signal.addEventListener('abort', onOuterAbort, { once: true });
+    const timeout = setTimeout(() => reqCtl.abort(), timeoutMs);
+
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        signal: reqCtl.signal,
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://ielts-mock-studio.local',
+          'X-Title': 'SuperMoc Live Voice',
+        },
+        body: JSON.stringify({
+          model,
+          stream: true,
+          temperature: 0.65,
+          max_tokens: 110,
+          reasoning: { enabled: false },
+          messages,
+        }),
+      });
+
+      if (!res.ok || !res.body) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`Model ${model} HTTP ${res.status}: ${errText.slice(0, 140)}`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let fullText = '';
+      let won = false;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const dataStr = trimmed.slice(5).trim();
+          if (!dataStr || dataStr === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(dataStr);
+            const delta = parsed?.choices?.[0]?.delta?.content;
+            if (typeof delta === 'string' && delta.length > 0) {
+              if (!won) {
+                won = onFirstToken();
+                if (!won) {
+                  reqCtl.abort();
+                  return '';
+                }
+              }
+              fullText += delta;
+              onDelta(delta);
+            }
+          } catch {
+            // ignore partial JSON chunks
+          }
+        }
+      }
+
+      if (fullText.trim()) {
+        return fullText.trim();
+      }
+      throw new Error(`Model ${model} returned empty voice stream`);
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', onOuterAbort);
+    }
   }
 
   async streamReply(
@@ -93,7 +193,7 @@ export class VoiceService {
       { role: 'system', content: this.buildSystemPrompt(mode, params.userName) },
     ];
 
-    const recent = (Array.isArray(params.history) ? params.history : []).slice(-12);
+    const recent = (Array.isArray(params.history) ? params.history : []).slice(-10);
     recent.forEach((turn, idx) => {
       const txt = String(turn?.text || '').trim();
       if (!txt) return;
@@ -119,83 +219,110 @@ export class VoiceService {
     const models = this.getFastModelPool();
     let lastError: any = null;
 
-    for (const model of models) {
-      if (signal.aborted) break;
-
-      const reqCtl = new AbortController();
-      const onOuterAbort = () => reqCtl.abort();
+    // Hedged race on top 2 models: if primary doesn't emit a token within 650ms,
+    // launch secondary in parallel and let the first token win.
+    if (models.length >= 2 && !signal.aborted) {
+      const primary = models[0];
+      const secondary = models[1];
+      const primaryCtl = new AbortController();
+      const secondaryCtl = new AbortController();
+      const onOuterAbort = () => {
+        primaryCtl.abort();
+        secondaryCtl.abort();
+      };
       signal.addEventListener('abort', onOuterAbort, { once: true });
-      const timeout = setTimeout(() => reqCtl.abort(), 7000);
+
+      let winner: string | null = null;
+      let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const claimWin = (model: string, loserCtl: AbortController): boolean => {
+        if (winner && winner !== model) return false;
+        if (!winner) {
+          winner = model;
+          this.lastFastestModel = model;
+          if (hedgeTimer) {
+            clearTimeout(hedgeTimer);
+            hedgeTimer = null;
+          }
+          loserCtl.abort();
+        }
+        return true;
+      };
 
       try {
-        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST',
-          signal: reqCtl.signal,
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
-            'HTTP-Referer': 'https://ielts-mock-studio.local',
-            'X-Title': 'SuperMoc Live Voice',
-          },
-          body: JSON.stringify({
-            model,
-            stream: true,
-            temperature: 0.65,
-            max_tokens: 180,
-            reasoning: { enabled: false },
-            messages,
-          }),
+        const primaryPromise = this.streamSingleModel(
+          primary,
+          apiKey,
+          messages,
+          primaryCtl.signal,
+          4500,
+          () => claimWin(primary, secondaryCtl),
+          onDelta,
+        );
+
+        const secondaryPromise = new Promise<string>((resolve, reject) => {
+          const startSecondary = () => {
+            if (signal.aborted || winner) {
+              reject(new Error('Hedge cancelled'));
+              return;
+            }
+            this.streamSingleModel(
+              secondary,
+              apiKey,
+              messages,
+              secondaryCtl.signal,
+              4500,
+              () => claimWin(secondary, primaryCtl),
+              onDelta,
+            ).then(resolve, reject);
+          };
+
+          hedgeTimer = setTimeout(startSecondary, 650);
+          primaryPromise.catch(() => {
+            if (hedgeTimer) {
+              clearTimeout(hedgeTimer);
+              hedgeTimer = null;
+            }
+            startSecondary();
+          });
         });
 
-        if (!res.ok || !res.body) {
-          const errText = await res.text().catch(() => '');
-          throw new Error(`Model ${model} HTTP ${res.status}: ${errText.slice(0, 140)}`);
+        const result = await Promise.any([primaryPromise, secondaryPromise]);
+        if (result && result.trim()) {
+          return result.trim();
         }
+      } catch (aggErr: any) {
+        if (signal.aborted) return '';
+        const errs = Array.isArray(aggErr?.errors) ? aggErr.errors : [aggErr];
+        lastError = errs[errs.length - 1] || aggErr;
+        this.logger.warn(`Hedged voice models (${primary}, ${secondary}) failed: ${lastError?.message}`);
+      } finally {
+        if (hedgeTimer) clearTimeout(hedgeTimer);
+        signal.removeEventListener('abort', onOuterAbort);
+      }
+    }
 
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        let fullText = '';
-
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed.startsWith('data:')) continue;
-            const dataStr = trimmed.slice(5).trim();
-            if (!dataStr || dataStr === '[DONE]') continue;
-            try {
-              const parsed = JSON.parse(dataStr);
-              const delta = parsed?.choices?.[0]?.delta?.content;
-              if (typeof delta === 'string' && delta.length > 0) {
-                fullText += delta;
-                onDelta(delta);
-              }
-            } catch {
-              // ignore partial JSON chunks
-            }
-          }
-        }
-
-        if (fullText.trim()) {
-          return fullText.trim();
-        }
-        throw new Error(`Model ${model} returned empty voice stream`);
+    const remaining = models.length >= 2 ? models.slice(2) : models;
+    for (const model of remaining) {
+      if (signal.aborted) break;
+      try {
+        const text = await this.streamSingleModel(
+          model,
+          apiKey,
+          messages,
+          signal,
+          4500,
+          () => {
+            this.lastFastestModel = model;
+            return true;
+          },
+          onDelta,
+        );
+        if (text) return text;
       } catch (err: any) {
-        if (signal.aborted) {
-          return '';
-        }
+        if (signal.aborted) return '';
         lastError = err;
         this.logger.warn(`Voice model ${model} fallback: ${err?.message}`);
-      } finally {
-        clearTimeout(timeout);
-        signal.removeEventListener('abort', onOuterAbort);
       }
     }
 

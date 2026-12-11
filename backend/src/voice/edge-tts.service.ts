@@ -67,7 +67,7 @@ export class EdgeTtsService {
       lang: opt.lang,
       outputFormat: 'audio-24khz-48kbitrate-mono-mp3',
       rate: '+4%',
-      timeout: 6500,
+      timeout: 4500,
     });
 
     const chunks: Buffer[] = [];
