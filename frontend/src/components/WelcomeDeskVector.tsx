@@ -64,18 +64,21 @@ export default function WelcomeDeskVector() {
         animate={{ y: [0, -5, 0] }}
         transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
       >
-        <rect x="200" y="54" width="60" height="60" rx="16" fill="url(#orangeSquircle)" />
-        <rect x="215" y="70" width="11" height="28" rx="2.5" fill="#FFFFFF" />
-        <rect x="232" y="70" width="13" height="28" rx="2.5" stroke="#FFFFFF" strokeWidth="2.4" />
-        <line x1="236" y1="78" x2="241" y2="78" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
-        <line x1="236" y1="84" x2="241" y2="84" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+        <image
+          href="/supermoc-logo.jpg"
+          x="200"
+          y="54"
+          width="60"
+          height="60"
+          clipPath="url(#logoSquircleClip)"
+          preserveAspectRatio="xMidYMid slice"
+        />
       </motion.g>
 
       <defs>
-        <linearGradient id="orangeSquircle" x1="230" y1="54" x2="230" y2="114" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#FF7A1A" />
-          <stop offset="1" stopColor="#E25303" />
-        </linearGradient>
+        <clipPath id="logoSquircleClip">
+          <rect x="200" y="54" width="60" height="60" rx="16" />
+        </clipPath>
       </defs>
     </motion.svg>
   );

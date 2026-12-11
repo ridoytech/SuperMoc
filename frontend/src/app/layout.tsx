@@ -8,6 +8,10 @@ import { MotionRoot, PageTransition } from '@/components/MotionPrimitives';
 export const metadata: Metadata = {
   title: 'SuperMoc — IELTS Studio',
   description: 'IELTS Listening, Reading, Writing, and Speaking practice studio.',
+  icons: {
+    icon: '/supermoc-logo.jpg',
+    apple: '/supermoc-logo.jpg',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',

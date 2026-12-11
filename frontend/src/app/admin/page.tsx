@@ -47,6 +47,7 @@ import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
 import { useConfirm, useToast } from '@/components/UiFeedback';
 import FileDropInput from '@/components/FileDropInput';
 import AttemptReportModal from '@/components/AttemptReportModal';
+import BrandLogo from '@/components/BrandLogo';
 
 const MODULE_ICONS: Record<ModuleKey, any> = {
   LISTENING: Headphones,
@@ -498,12 +499,11 @@ export default function AdminPortalPage() {
       <main className="welcome-wrap">
         <div className="welcome-sheet">
           <div style={{ textAlign: 'center', marginBottom: 24 }}>
-            <div
-              className="squircle-icon filled"
-              style={{ width: 60, height: 60, borderRadius: 16, margin: '0 auto 14px' }}
-            >
-              <ShieldCheck size={28} strokeWidth={2} />
-            </div>
+            <BrandLogo
+              size={64}
+              radius={18}
+              style={{ margin: '0 auto 14px', boxShadow: '0 10px 24px rgba(226, 83, 3, 0.24)' }}
+            />
             <h1 className="app-title" style={{ fontSize: 28 }}>
               Admin Console
             </h1>
@@ -630,9 +630,7 @@ export default function AdminPortalPage() {
             className="brand"
             style={{ padding: 0, textAlign: 'left' }}
           >
-            <div className="logo-squircle" aria-hidden="true">
-              <ShieldCheck size={18} strokeWidth={2} />
-            </div>
+            <BrandLogo size={34} radius={10} />
             <div>
               <h1>SuperMoc</h1>
               <small>Admin Console</small>
@@ -725,9 +723,7 @@ export default function AdminPortalPage() {
       {/* Mobile Compact Header */}
       <header className="mobile-nav">
         <div className="brand" style={{ padding: 0, gap: 8 }}>
-          <div className="logo-squircle" style={{ width: 28, height: 28, borderRadius: 8 }}>
-            <ShieldCheck size={15} />
-          </div>
+          <BrandLogo size={28} radius={8} />
           <h1 style={{ fontSize: 15.5 }}>Admin</h1>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>

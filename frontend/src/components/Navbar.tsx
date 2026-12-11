@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { AuthUser, clearAuthUser, getAuthUser, MODULE_CATALOG, trackTraffic } from '@/lib/api';
 import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
+import BrandLogo from '@/components/BrandLogo';
 
 const MODULE_LINKS = [
   { href: '/modules/listening', label: 'Listening', icon: Headphones },
@@ -117,18 +118,13 @@ export default function Navbar() {
         <div className="sidebar-header">
           <Link href="/hub" className="brand" style={{ padding: 0 }}>
             <motion.div
-              className="logo-squircle"
               aria-hidden="true"
               whileHover={{ rotate: -6, scale: 1.06 }}
               whileTap={{ scale: 0.94 }}
               transition={SPRING_SNAPPY}
+              style={{ flex: 'none' }}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <rect x="4" y="5" width="7" height="14" rx="1.6" fill="currentColor" />
-                <rect x="13" y="5" width="7" height="14" rx="1.6" stroke="currentColor" strokeWidth="2" />
-                <line x1="15.5" y1="9.5" x2="17.5" y2="9.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                <line x1="15.5" y1="13" x2="17.5" y2="13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-              </svg>
+              <BrandLogo size={34} radius={10} />
             </motion.div>
             <div>
               <h1>SuperMoc</h1>
@@ -237,12 +233,7 @@ export default function Navbar() {
       {/* Compact Mobile Header (< 860px) */}
       <header className="mobile-nav">
         <Link href="/hub" className="brand" style={{ padding: 0, gap: 8, flex: 'none' }}>
-          <div className="logo-squircle" style={{ width: 28, height: 28, borderRadius: 8 }} aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-              <rect x="4" y="5" width="7" height="14" rx="1.6" fill="currentColor" />
-              <rect x="13" y="5" width="7" height="14" rx="1.6" stroke="currentColor" strokeWidth="2" />
-            </svg>
-          </div>
+          <BrandLogo size={28} radius={8} />
         </Link>
 
         <div className="mobile-nav-center">{sectionTitle}</div>
