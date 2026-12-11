@@ -83,6 +83,16 @@ export class PiperTtsService implements OnModuleInit, OnModuleDestroy {
       throw new Error(`Local Piper voice "${opt.label}" is not installed on disk.`);
     }
 
+    // Keep at most 1 ONNX worker loaded in memory so 512MB Render Free instances never OOM
+    for (const [otherId, otherWorker] of this.workers.entries()) {
+      if (otherId !== opt.id) {
+        try {
+          otherWorker.proc.kill();
+        } catch {}
+        this.workers.delete(otherId);
+      }
+    }
+
     const exeDir = path.dirname(exe);
     const proc = spawn(exe, ['--model', model, '--json-input', '--length_scale', '0.95'], {
       cwd: exeDir,
@@ -164,8 +174,13 @@ export class PiperTtsService implements OnModuleInit, OnModuleDestroy {
           try {
             if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
           } catch {}
+          // Kill stalled Piper process so delayed stdout never desyncs subsequent jobs
+          try {
+            this.workers.delete(opt.id);
+            worker.proc.kill();
+          } catch {}
           reject(new Error('Piper synthesis timed out'));
-        }, 12000);
+        }, 28000);
 
         worker.pendingResolve = () => {
           clearTimeout(timer);

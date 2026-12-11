@@ -4,12 +4,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AudioLines,
+  Keyboard,
   Loader2,
   Mic,
   MicOff,
   Phone,
   PhoneOff,
   RotateCcw,
+  Send,
   Zap,
 } from 'lucide-react';
 import { API_BASE, getAuthUser } from '@/lib/api';
@@ -32,35 +34,45 @@ interface NeuralVoiceOption {
   available: boolean;
 }
 
+type DecodedAudioPayload =
+  | { kind: 'buffer'; buf: AudioBuffer }
+  | { kind: 'browser'; text: string };
+
 interface QueuedAudioChunk {
   text: string;
-  promise: Promise<AudioBuffer | null>;
+  promise: Promise<DecodedAudioPayload | null>;
 }
+
+const BROWSER_VOICE_OPTION: NeuralVoiceOption = {
+  id: 'browser-instant',
+  label: 'Fast System Voice (Zero Delay)',
+  available: true,
+};
 
 const MODE_OPTIONS: Array<{ id: VoiceMode; label: string; desc: string; opener: string }> = [
   {
     id: 'free',
     label: 'Free Talk',
-    desc: 'Natural English conversation with Piper Neural Voice',
+    desc: 'Natural English conversation with live AI voice',
     opener: "Hey! Ready whenever you are. What's on your mind today?",
   },
   {
     id: 'ielts',
     label: 'IELTS Speaking',
     desc: 'Live IELTS examiner asking Part 1–3 follow-ups',
-    opener: "Hello! Welcome to your speaking practice. Let's begin. Do you work or are you a student right now?",
+    opener: "Hello! Welcome to your speaking practice. Do you work or are you a student right now?",
   },
   {
     id: 'coach',
     label: 'Grammar Coach',
     desc: 'Gentle live corrections and natural Band 8 phrasing',
-    opener: "Hi! Speak freely with me, and I'll gently polish any grammar slips as we talk. How was your day?",
+    opener: "Hi! Speak freely with me, and I'll gently polish any grammar slips. How was your day?",
   },
   {
     id: 'debate',
     label: 'Topic Debate',
     desc: 'Lively 2-way discussion to sharpen fluency and ideas',
-    opener: 'Hi! Quick debate topic: do you think remote work makes people happier or lonelier?',
+    opener: 'Hi! Quick debate: does remote work make people happier or lonelier?',
   },
 ];
 
@@ -70,13 +82,13 @@ function splitSpeechClauses(buffer: string, flushAll: boolean): { ready: string[
 
   while (work.length > 0) {
     const endMatch = work.match(/^([\s\S]*?[.!?])(?:\s+|$)/);
-    if (endMatch && endMatch[1].trim().length >= 6) {
+    if (endMatch && endMatch[1].trim().length >= 4) {
       ready.push(endMatch[1].trim());
       work = work.slice(endMatch[0].length);
       continue;
     }
-    if (work.length >= 65) {
-      const pauseMatch = work.match(/^([\s\S]{35,}?[,;:])\s+/);
+    if (work.length >= 44) {
+      const pauseMatch = work.match(/^([\s\S]{24,}?[,;:])\s+/);
       if (pauseMatch) {
         ready.push(pauseMatch[1].trim());
         work = work.slice(pauseMatch[0].length);
@@ -95,27 +107,22 @@ function splitSpeechClauses(buffer: string, flushAll: boolean): { ready: string[
 }
 
 function isLikelyEcho(candidate: string, aiRecentText: string): boolean {
-  const cWords = candidate
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 3);
-  if (cWords.length === 0) return false;
+  const candNorm = candidate.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const aiNorm = aiRecentText.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!candNorm || !aiNorm) return false;
 
-  const aiWords = new Set(
-    aiRecentText
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, ' ')
-      .split(/\s+/)
-      .filter((w) => w.length >= 3),
-  );
+  if (aiNorm.includes(candNorm)) return true;
+
+  const cWords = candNorm.split(' ').filter((w) => w.length >= 3);
+  if (cWords.length === 0) return false;
+  const aiWords = new Set(aiNorm.split(' ').filter((w) => w.length >= 3));
   if (aiWords.size === 0) return false;
 
   let hits = 0;
   for (const w of cWords) {
     if (aiWords.has(w)) hits++;
   }
-  return hits / cWords.length >= 0.56;
+  return hits / cWords.length >= 0.52;
 }
 
 const FILLER_WORD_RE = /^(u+m+|u+h+|h+m+|m+h+m*|a+h+|o+h+|o+|e+r+m*|e+h+|a+m+|m+m+|huh)$/i;
@@ -148,18 +155,18 @@ function endsWithHesitationOrIncomplete(text: string): boolean {
 
 function getAdaptiveWaitMs(text: string, fastMode: boolean): number {
   if (isOnlyFiller(text)) {
-    return fastMode ? 2600 : 3200;
+    return fastMode ? 2400 : 3000;
   }
   if (endsWithHesitationOrIncomplete(text)) {
-    return fastMode ? 2100 : 2700;
+    return fastMode ? 1950 : 2500;
   }
-  return fastMode ? 1050 : 1450;
+  return fastMode ? 950 : 1350;
 }
 
 export default function VoiceAssistantWorkspace() {
   const toast = useToast();
 
-  const [mode, setMode] = useState<VoiceMode>('free');
+  const [mode, setMode] = useState<VoiceMode>('ielts');
   const [callActive, setCallActive] = useState(false);
   const [phase, setPhase] = useState<CallPhase>('idle');
   const [muted, setMuted] = useState(false);
@@ -169,9 +176,15 @@ export default function VoiceAssistantWorkspace() {
 
   const [neuralVoices, setNeuralVoices] = useState<NeuralVoiceOption[]>([
     { id: 'us-female', label: 'Aria (US Natural)', available: true },
+    BROWSER_VOICE_OPTION,
   ]);
   const [selectedVoiceId, setSelectedVoiceId] = useState('us-female');
   const [speechSupported, setSpeechSupported] = useState(true);
+  const [speechErrorNote, setSpeechErrorNote] = useState('');
+  const [serverWarming, setServerWarming] = useState(true);
+
+  const [showTextBar, setShowTextBar] = useState(false);
+  const [typedDraft, setTypedDraft] = useState('');
 
   const [turnCount, setTurnCount] = useState(0);
   const [liveUserText, setLiveUserText] = useState('');
@@ -188,9 +201,11 @@ export default function VoiceAssistantWorkspace() {
   const fastEndpointRef = useRef(false);
   const speechRateRef = useRef(1.04);
   const selectedVoiceIdRef = useRef('us-female');
-  const modeRef = useRef<VoiceMode>('free');
+  const modeRef = useRef<VoiceMode>('ielts');
   const userNameRef = useRef('');
   const turnsRef = useRef<ChatTurn[]>([]);
+  const speechBlockedRef = useRef(false);
+  const speechErrCountRef = useRef(0);
 
   const recognitionRef = useRef<any>(null);
   const restartingRecRef = useRef(false);
@@ -205,9 +220,9 @@ export default function VoiceAssistantWorkspace() {
   const rafIdRef = useRef<number | null>(null);
   const vadHotFramesRef = useRef(0);
 
-  // Web Audio playback pipeline for low-latency Piper neural WAV audio
   const playCtxRef = useRef<AudioContext | null>(null);
   const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const activeBrowserResolveRef = useRef<(() => void) | null>(null);
   const audioQueueRef = useRef<QueuedAudioChunk[]>([]);
   const drainingQueueRef = useRef(false);
   const ttsAbortRef = useRef<AbortController | null>(null);
@@ -231,21 +246,31 @@ export default function VoiceAssistantWorkspace() {
     }
     if (typeof window !== 'undefined') {
       const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      setSpeechSupported(Boolean(SR));
+      const ok = Boolean(SR);
+      setSpeechSupported(ok);
+      if (!ok) {
+        speechBlockedRef.current = true;
+        setShowTextBar(true);
+      }
     }
+
+    // Wake Render backend + load available voices right away
     fetch(`${API_BASE}/api/voice/voices`)
       .then((r) => (r.ok ? r.json() : []))
       .then((list) => {
-        if (Array.isArray(list)) {
-          const avail = list.filter((v) => v?.available);
-          if (avail.length > 0) {
-            setNeuralVoices(avail);
-            setSelectedVoiceId(avail[0].id);
-            selectedVoiceIdRef.current = avail[0].id;
-          }
+        const avail = Array.isArray(list) ? list.filter((v) => v?.available) : [];
+        if (avail.length > 0) {
+          setNeuralVoices([...avail, BROWSER_VOICE_OPTION]);
+          setSelectedVoiceId(avail[0].id);
+          selectedVoiceIdRef.current = avail[0].id;
+        } else {
+          setNeuralVoices([BROWSER_VOICE_OPTION]);
+          setSelectedVoiceId(BROWSER_VOICE_OPTION.id);
+          selectedVoiceIdRef.current = BROWSER_VOICE_OPTION.id;
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setServerWarming(false));
   }, []);
 
   useEffect(() => {
@@ -299,6 +324,11 @@ export default function VoiceAssistantWorkspace() {
       } catch {}
       activeSourceRef.current = null;
     }
+    if (activeBrowserResolveRef.current) {
+      const resolve = activeBrowserResolveRef.current;
+      activeBrowserResolveRef.current = null;
+      resolve();
+    }
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
@@ -306,7 +336,7 @@ export default function VoiceAssistantWorkspace() {
 
   const startRecognitionLoop = useCallback(() => {
     if (typeof window === 'undefined') return;
-    if (!callActiveRef.current || mutedRef.current) return;
+    if (!callActiveRef.current || mutedRef.current || speechBlockedRef.current) return;
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) return;
     if (recognitionRef.current || restartingRecRef.current) return;
@@ -320,6 +350,7 @@ export default function VoiceAssistantWorkspace() {
       rec.maxAlternatives = 1;
 
       rec.onresult = (ev: any) => {
+        speechErrCountRef.current = 0;
         if (!callActiveRef.current || mutedRef.current) return;
 
         let fullCombined = '';
@@ -334,6 +365,9 @@ export default function VoiceAssistantWorkspace() {
           if (!autoInterruptRef.current) return;
           const aiContext = `${spokenTextRef.current} ${activeUtteranceTextRef.current} ${liveAiText}`;
           if (isLikelyEcho(cleaned, aiContext) || isOnlyFiller(cleaned)) {
+            return;
+          }
+          if (performance.now() - ttsStartedAtRef.current < 850 && cleaned.split(/\s+/).length <= 2) {
             return;
           }
           triggerBargeInRef.current();
@@ -357,7 +391,6 @@ export default function VoiceAssistantWorkspace() {
             if (!textToSend) return;
 
             const now = performance.now();
-            // Extend silence deadline while sustained hums ("ummm"/"ooo"/"hmm") trigger mic RMS
             const validVocalAt =
               lastVocalAtRef.current > lastTranscriptAtRef.current &&
               now - lastTranscriptAtRef.current < 4500
@@ -390,9 +423,25 @@ export default function VoiceAssistantWorkspace() {
       };
 
       rec.onerror = (ev: any) => {
-        if (ev?.error === 'not-allowed' || ev?.error === 'service-not-allowed') {
-          toast.error('Microphone permission is blocked. Enable mic access in your browser.');
-          endCallRef.current();
+        const code = String(ev?.error || '');
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          speechBlockedRef.current = true;
+          setShowTextBar(true);
+          setSpeechErrorNote('Microphone permission is blocked. Allow mic access or type below to talk with the AI.');
+          toast.error('Microphone blocked — you can still type below to talk.');
+          return;
+        }
+        if (code === 'network' || code === 'audio-capture') {
+          speechErrCountRef.current += 1;
+          if (code === 'network' || speechErrCountRef.current >= 2) {
+            speechBlockedRef.current = true;
+            setShowTextBar(true);
+            setSpeechErrorNote(
+              code === 'network'
+                ? 'Live voice auto-recognition is blocked in this browser (common in Brave). Use Chrome/Edge for hands-free mic, or type your answer below.'
+                : 'Microphone audio capture unavailable. Type your answer below to talk with the AI.',
+            );
+          }
         }
       };
 
@@ -402,11 +451,12 @@ export default function VoiceAssistantWorkspace() {
         if (
           callActiveRef.current &&
           !mutedRef.current &&
+          !speechBlockedRef.current &&
           (phaseRef.current === 'listening' || autoInterruptRef.current)
         ) {
           setTimeout(() => {
             startRecognitionLoop();
-          }, 80);
+          }, 140);
         }
       };
 
@@ -462,6 +512,53 @@ export default function VoiceAssistantWorkspace() {
     [],
   );
 
+  const speakWithBrowserTts = useCallback(
+    (text: string) =>
+      new Promise<void>((resolve) => {
+        if (
+          !callActiveRef.current ||
+          typeof window === 'undefined' ||
+          !('speechSynthesis' in window)
+        ) {
+          resolve();
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          const voices = window.speechSynthesis.getVoices();
+          const preferred =
+            voices.find((v) => /en[-_]US/i.test(v.lang) && /aria|jenny|natural|google/i.test(v.name)) ||
+            voices.find((v) => /en[-_](US|GB)/i.test(v.lang)) ||
+            voices.find((v) => /^en/i.test(v.lang));
+          if (preferred) utter.voice = preferred;
+          utter.lang = 'en-US';
+          utter.rate = speechRateRef.current;
+
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            if (activeBrowserResolveRef.current === finish) {
+              activeBrowserResolveRef.current = null;
+            }
+            resolve();
+          };
+          activeBrowserResolveRef.current = finish;
+          utter.onend = finish;
+          utter.onerror = finish;
+          ttsStartedAtRef.current = performance.now();
+          window.speechSynthesis.speak(utter);
+
+          // Safety timeout in case Chromium pauses speechSynthesis events
+          window.setTimeout(finish, Math.max(4000, Math.min(18000, text.length * 110)));
+        } catch {
+          resolve();
+        }
+      }),
+    [],
+  );
+
   const drainAudioQueue = useCallback(async () => {
     if (drainingQueueRef.current) return;
     drainingQueueRef.current = true;
@@ -473,15 +570,18 @@ export default function VoiceAssistantWorkspace() {
         if (!nextItem) break;
 
         activeUtteranceTextRef.current = nextItem.text;
-        const audioBuf = await nextItem.promise;
-        if (!callActiveRef.current || !audioBuf) continue;
+        const payload = await nextItem.promise;
+        if (!callActiveRef.current || !payload) continue;
 
         setPhaseSync('speaking');
         setStatusHint('Speaking — speak or tap orb to interrupt');
 
-        if (ctx) {
-          await playBuffer(ctx, audioBuf);
+        if (payload.kind === 'buffer' && ctx) {
+          await playBuffer(ctx, payload.buf);
+        } else if (payload.kind === 'browser') {
+          await speakWithBrowserTts(payload.text);
         }
+
         spokenTextRef.current = `${spokenTextRef.current} ${nextItem.text}`.trim();
         activeUtteranceTextRef.current = '';
       }
@@ -490,13 +590,19 @@ export default function VoiceAssistantWorkspace() {
       activeUtteranceTextRef.current = '';
       if (streamDoneRef.current && callActiveRef.current && audioQueueRef.current.length === 0) {
         setPhaseSync(mutedRef.current ? 'muted' : 'listening');
-        setStatusHint(mutedRef.current ? 'Microphone muted' : 'Listening... speak anytime');
-        if (!mutedRef.current && !recognitionRef.current) {
+        setStatusHint(
+          speechBlockedRef.current
+            ? 'Type your reply below — AI will answer in voice'
+            : mutedRef.current
+              ? 'Microphone muted'
+              : 'Listening... speak anytime',
+        );
+        if (!mutedRef.current && !recognitionRef.current && !speechBlockedRef.current) {
           startRecognitionLoop();
         }
       }
     }
-  }, [ensurePlaybackCtx, playBuffer, setPhaseSync, startRecognitionLoop]);
+  }, [ensurePlaybackCtx, playBuffer, setPhaseSync, speakWithBrowserTts, startRecognitionLoop]);
 
   const enqueueClause = useCallback(
     (clause: string) => {
@@ -505,27 +611,43 @@ export default function VoiceAssistantWorkspace() {
       if (!ttsAbortRef.current || ttsAbortRef.current.signal.aborted) {
         ttsAbortRef.current = new AbortController();
       }
-      const signal = ttsAbortRef.current.signal;
+      const outerSignal = ttsAbortRef.current.signal;
 
-      // Immediately start synthesizing WAV on backend Piper worker while previous chunk plays
-      const promise = (async (): Promise<AudioBuffer | null> => {
+      const promise = (async (): Promise<DecodedAudioPayload | null> => {
+        if (outerSignal.aborted) return null;
+        if (selectedVoiceIdRef.current === BROWSER_VOICE_OPTION.id) {
+          return { kind: 'browser', text: clean };
+        }
+
+        const reqCtl = new AbortController();
+        const onOuterAbort = () => reqCtl.abort();
+        outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+        // Fall back seamlessly to instant browser voice if Render Free CPU takes > 7.5s
+        const timeout = window.setTimeout(() => reqCtl.abort(), 7500);
+
         try {
           const res = await fetch(`${API_BASE}/api/voice/tts`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            signal,
+            signal: reqCtl.signal,
             body: JSON.stringify({
               text: clean,
               voiceId: selectedVoiceIdRef.current,
             }),
           });
-          if (!res.ok) return null;
+          if (!res.ok) {
+            return outerSignal.aborted ? null : { kind: 'browser', text: clean };
+          }
           const arrBuf = await res.arrayBuffer();
           const ctx = await ensurePlaybackCtx();
-          if (!ctx || signal.aborted) return null;
-          return await ctx.decodeAudioData(arrBuf.slice(0));
+          if (!ctx || outerSignal.aborted) return null;
+          const buf = await ctx.decodeAudioData(arrBuf.slice(0));
+          return { kind: 'buffer', buf };
         } catch {
-          return null;
+          return outerSignal.aborted ? null : { kind: 'browser', text: clean };
+        } finally {
+          window.clearTimeout(timeout);
+          outerSignal.removeEventListener('abort', onOuterAbort);
         }
       })();
 
@@ -558,8 +680,8 @@ export default function VoiceAssistantWorkspace() {
 
     if (callActiveRef.current) {
       setPhaseSync(mutedRef.current ? 'muted' : 'listening');
-      setStatusHint('Interrupted — listening to you...');
-      if (!mutedRef.current && !recognitionRef.current) {
+      setStatusHint(speechBlockedRef.current ? 'Interrupted — type your reply below' : 'Interrupted — listening to you...');
+      if (!mutedRef.current && !recognitionRef.current && !speechBlockedRef.current) {
         startRecognitionLoop();
       }
     }
@@ -569,6 +691,12 @@ export default function VoiceAssistantWorkspace() {
     async (text: string) => {
       const userClean = text.trim();
       if (!userClean) return;
+
+      if (!callActiveRef.current) {
+        callActiveRef.current = true;
+        setCallActive(true);
+        await ensurePlaybackCtx();
+      }
 
       if (phaseRef.current === 'speaking' || phaseRef.current === 'thinking') {
         triggerBargeIn();
@@ -599,7 +727,7 @@ export default function VoiceAssistantWorkspace() {
       spokenTextRef.current = '';
       streamDoneRef.current = false;
       setPhaseSync('thinking');
-      setStatusHint('Thinking...');
+      setStatusHint(serverWarming ? 'Connecting to voice server...' : 'Thinking...');
 
       const ctl = new AbortController();
       streamAbortRef.current = ctl;
@@ -621,6 +749,7 @@ export default function VoiceAssistantWorkspace() {
           }),
         });
 
+        setServerWarming(false);
         if (!res.ok || !res.body) {
           throw new Error(`Server error (${res.status})`);
         }
@@ -634,13 +763,13 @@ export default function VoiceAssistantWorkspace() {
           if (done) break;
           sseBuffer += decoder.decode(value, { stream: true });
 
-          const frames = sseBuffer.split('\n\n');
+          const frames = sseBuffer.split(/\r?\n\r?\n/);
           sseBuffer = frames.pop() || '';
 
           for (const frame of frames) {
             let evName = 'message';
             let dataLine = '';
-            for (const line of frame.split('\n')) {
+            for (const line of frame.split(/\r?\n/)) {
               if (line.startsWith('event:')) evName = line.slice(6).trim();
               else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
             }
@@ -683,7 +812,7 @@ export default function VoiceAssistantWorkspace() {
           }
         } else if (!drainingQueueRef.current && audioQueueRef.current.length === 0 && callActiveRef.current) {
           setPhaseSync(mutedRef.current ? 'muted' : 'listening');
-          setStatusHint('Listening... speak anytime');
+          setStatusHint(speechBlockedRef.current ? 'Type your reply below' : 'Listening... speak anytime');
         }
       } catch (err: any) {
         if (ctl.signal.aborted) return;
@@ -693,7 +822,7 @@ export default function VoiceAssistantWorkspace() {
         toast.error(err?.message || 'Voice connection error');
         if (callActiveRef.current) {
           setPhaseSync(mutedRef.current ? 'muted' : 'listening');
-          setStatusHint('Listening... try speaking again');
+          setStatusHint('Connection hiccup — try speaking or typing below');
         } else {
           setPhaseSync('idle');
           setStatusHint('Tap Start Live Voice to begin talking');
@@ -704,7 +833,7 @@ export default function VoiceAssistantWorkspace() {
         }
       }
     },
-    [enqueueClause, setPhaseSync, toast, triggerBargeIn],
+    [enqueueClause, ensurePlaybackCtx, serverWarming, setPhaseSync, toast, triggerBargeIn],
   );
 
   const commitSpokenTurn = useCallback(
@@ -828,11 +957,11 @@ export default function VoiceAssistantWorkspace() {
         autoInterruptRef.current &&
         !mutedRef.current &&
         phaseRef.current === 'speaking' &&
-        performance.now() - ttsStartedAtRef.current > 380
+        performance.now() - ttsStartedAtRef.current > 900
       ) {
-        if (rms > 0.085) {
+        if (rms > 0.13) {
           vadHotFramesRef.current += 1;
-          if (vadHotFramesRef.current >= 9) {
+          if (vadHotFramesRef.current >= 12) {
             vadHotFramesRef.current = 0;
             triggerBargeInRef.current();
           }
@@ -855,11 +984,12 @@ export default function VoiceAssistantWorkspace() {
       setCallActive(true);
       setMuted(false);
       mutedRef.current = false;
+      speechBlockedRef.current = !speechSupported;
+      speechErrCountRef.current = 0;
+      setSpeechErrorNote('');
 
       await ensurePlaybackCtx();
-      await startMicVadMonitor().catch(() => {
-        toast.info('Microphone monitor unavailable — using browser speech recognition.');
-      });
+      await startMicVadMonitor().catch(() => {});
 
       const modeInfo = MODE_OPTIONS.find((m) => m.id === mode) || MODE_OPTIONS[0];
       if (turnsRef.current.length === 0) {
@@ -871,7 +1001,7 @@ export default function VoiceAssistantWorkspace() {
         enqueueClause(modeInfo.opener);
       } else {
         setPhaseSync('listening');
-        setStatusHint('Listening... speak anytime');
+        setStatusHint(speechBlockedRef.current ? 'Type your reply below' : 'Listening... speak anytime');
       }
       startRecognitionLoop();
     } catch (err: any) {
@@ -935,6 +1065,15 @@ export default function VoiceAssistantWorkspace() {
     setLiveUserText('');
     interruptedPrefixRef.current = '';
     toast.info('Fresh voice session ready');
+  }
+
+  function handleSendTyped(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = typedDraft.trim();
+    if (!clean) return;
+    setTypedDraft('');
+    stopRecognition();
+    sendUserMessage(clean);
   }
 
   const activeModeInfo = useMemo(
@@ -1001,7 +1140,7 @@ export default function VoiceAssistantWorkspace() {
             type="button"
             className={`btn btn-sm btn-pill ${fastEndpoint ? 'btn-soft' : 'btn-ghost'}`}
             onClick={() => setFastEndpoint((v) => !v)}
-            title="Natural ~1.45s (2.7s on uh/um pauses) vs Fast ~1.05s"
+            title="Natural ~1.35s vs Fast ~0.95s pause wait"
           >
             <span>Pace: {fastEndpoint ? 'Fast' : 'Natural'}</span>
           </button>
@@ -1012,11 +1151,17 @@ export default function VoiceAssistantWorkspace() {
       <section className="voice-stage" aria-label="Live Voice Practice Stage">
         <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span className={`badge ${callActive ? (phase === 'speaking' ? '' : phase === 'listening' ? 'ok' : 'warn') : 'neutral'}`}>
                 {callActive ? (phase === 'speaking' ? 'Speaking' : phase === 'thinking' ? 'Thinking' : phase === 'muted' ? 'Muted' : 'Live Mic') : 'Ready'}
               </span>
               <strong style={{ fontSize: 15 }}>{activeModeInfo.label}</strong>
+              {serverWarming && (
+                <span className="badge warn" style={{ fontSize: 11 }}>
+                  <Loader2 size={11} className="spin" />
+                  <span>Warming voice engine...</span>
+                </span>
+              )}
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--mut)', marginTop: 2 }}>{activeModeInfo.desc}</div>
           </div>
@@ -1035,7 +1180,7 @@ export default function VoiceAssistantWorkspace() {
             </select>
             <select
               className="inp"
-              aria-label="Neural voice"
+              aria-label="Voice engine"
               style={{ width: 'auto', padding: '5px 10px', fontSize: 12.5 }}
               value={selectedVoiceId}
               onChange={(e) => setSelectedVoiceId(e.target.value)}
@@ -1167,7 +1312,7 @@ export default function VoiceAssistantWorkspace() {
         </div>
 
         {/* Bottom Call Dock */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', width: '100%' }}>
           {!callActive ? (
             <motion.button
               type="button"
@@ -1214,6 +1359,16 @@ export default function VoiceAssistantWorkspace() {
             </>
           )}
 
+          <button
+            type="button"
+            className={`btn btn-sm btn-pill ${showTextBar ? 'btn-soft' : 'btn-ghost'}`}
+            onClick={() => setShowTextBar((v) => !v)}
+            title="Type message to AI Speaking partner"
+          >
+            <Keyboard size={14} />
+            <span>Type</span>
+          </button>
+
           {turnCount > 0 && (
             <button
               type="button"
@@ -1225,11 +1380,44 @@ export default function VoiceAssistantWorkspace() {
             </button>
           )}
         </div>
+
+        {(showTextBar || speechErrorNote || !speechSupported) && (
+          <form
+            onSubmit={handleSendTyped}
+            style={{
+              width: '100%',
+              maxWidth: 520,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              marginTop: 4,
+            }}
+          >
+            <input
+              type="text"
+              className="inp"
+              value={typedDraft}
+              onChange={(e) => setTypedDraft(e.target.value)}
+              placeholder="Type your English response here (AI replies in voice)..."
+              style={{ flex: 1, borderRadius: 999, padding: '9px 14px', fontSize: 13.5 }}
+            />
+            <button
+              type="submit"
+              className="btn btn-primary btn-pill"
+              disabled={!typedDraft.trim() || phase === 'thinking'}
+              style={{ padding: '9px 16px' }}
+            >
+              <Send size={14} />
+              <span>Send</span>
+            </button>
+          </form>
+        )}
       </section>
 
-      {!speechSupported && (
+      {(speechErrorNote || !speechSupported) && (
         <div className="card" style={{ padding: 12, background: 'var(--warn-bg)', borderColor: 'var(--warn-bd)', fontSize: 13 }}>
-          Your browser doesn&apos;t support Web Speech voice recognition. Please open in Chrome or Edge with microphone access for live voice practice.
+          {speechErrorNote ||
+            "Your browser doesn't support hands-free Web Speech recognition. You can use the Type bar above or open this page in Chrome / Edge for hands-free mic."}
         </div>
       )}
     </main>

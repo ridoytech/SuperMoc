@@ -35,6 +35,8 @@ export default function SpeakingRunner({
   const mediaRecRef = useRef<MediaRecorder | null>(null);
   const speechRef = useRef<any>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const latestTextRef = useRef(currentText);
+  latestTextRef.current = currentText;
 
   useEffect(() => {
     setCuePhase('idle');
@@ -104,11 +106,20 @@ export default function SpeakingRunner({
             if (ev.results[i].isFinal) added += ev.results[i][0].transcript + ' ';
           }
           if (added.trim()) {
-            const sep = currentText.trim() ? ' ' : '';
-            onChangeText(answerKey, currentText + sep + added.trim());
+            const base = latestTextRef.current;
+            const sep = base.trim() ? ' ' : '';
+            const next = base + sep + added.trim();
+            latestTextRef.current = next;
+            onChangeText(answerKey, next);
           }
         };
-        rec.onerror = () => {};
+        rec.onerror = (ev: any) => {
+          if (ev?.error === 'network') {
+            setMicNote('Audio recorded, but browser speech-to-text is blocked (common in Brave/offline); type your transcript below.');
+          } else if (ev?.error === 'not-allowed' || ev?.error === 'service-not-allowed') {
+            setMicNote('Microphone access blocked; type your spoken transcript below.');
+          }
+        };
         rec.start();
         speechRef.current = rec;
       }

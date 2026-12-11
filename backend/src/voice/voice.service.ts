@@ -126,7 +126,7 @@ export class VoiceService {
       const reqCtl = new AbortController();
       const onOuterAbort = () => reqCtl.abort();
       signal.addEventListener('abort', onOuterAbort, { once: true });
-      const timeout = setTimeout(() => reqCtl.abort(), 14000);
+      const timeout = setTimeout(() => reqCtl.abort(), 10000);
 
       try {
         const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
