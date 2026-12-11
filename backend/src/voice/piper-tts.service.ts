@@ -50,15 +50,7 @@ export class PiperTtsService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
-    // Warm up default US Female voice in background so first sentence responds in ~160ms
-    try {
-      if (fs.existsSync(this.getExePath()) && fs.existsSync(this.getModelPath(LOCAL_VOICES[0].fileName))) {
-        this.ensureWorker('us-female');
-        this.logger.log('Pre-warmed Piper local neural TTS worker (us-female)');
-      }
-    } catch (err: any) {
-      this.logger.warn(`Could not pre-warm Piper TTS: ${err?.message}`);
-    }
+    // Lazy-start Piper fallback only when needed so Edge Neural TTS keeps Render RAM lean
   }
 
   onModuleDestroy() {

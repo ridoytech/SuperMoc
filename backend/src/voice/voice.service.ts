@@ -56,11 +56,10 @@ export class VoiceService {
 
   private getFastModelPool(): string[] {
     const preferred = [
-      'baidu/ernie-5.5-flash-preview:free',
       'nvidia/nemotron-3.5-lightning:free',
+      'openrouter/free',
       'google/gemma-4-26b-a4b-it:free',
       'google/gemma-4-31b-it:free',
-      'openrouter/free',
     ];
     const configured = (this.config.get<string>('AI_TEXT_MODELS') || '')
       .split(',')
@@ -126,7 +125,7 @@ export class VoiceService {
       const reqCtl = new AbortController();
       const onOuterAbort = () => reqCtl.abort();
       signal.addEventListener('abort', onOuterAbort, { once: true });
-      const timeout = setTimeout(() => reqCtl.abort(), 10000);
+      const timeout = setTimeout(() => reqCtl.abort(), 7000);
 
       try {
         const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {

@@ -82,18 +82,10 @@ function splitSpeechClauses(buffer: string, flushAll: boolean): { ready: string[
 
   while (work.length > 0) {
     const endMatch = work.match(/^([\s\S]*?[.!?])(?:\s+|$)/);
-    if (endMatch && endMatch[1].trim().length >= 4) {
+    if (endMatch && endMatch[1].trim().length >= 10) {
       ready.push(endMatch[1].trim());
       work = work.slice(endMatch[0].length);
       continue;
-    }
-    if (work.length >= 44) {
-      const pauseMatch = work.match(/^([\s\S]{24,}?[,;:])\s+/);
-      if (pauseMatch) {
-        ready.push(pauseMatch[1].trim());
-        work = work.slice(pauseMatch[0].length);
-        continue;
-      }
     }
     break;
   }
@@ -155,12 +147,12 @@ function endsWithHesitationOrIncomplete(text: string): boolean {
 
 function getAdaptiveWaitMs(text: string, fastMode: boolean): number {
   if (isOnlyFiller(text)) {
-    return fastMode ? 2400 : 3000;
+    return fastMode ? 1700 : 2100;
   }
   if (endsWithHesitationOrIncomplete(text)) {
-    return fastMode ? 1950 : 2500;
+    return fastMode ? 1100 : 1450;
   }
-  return fastMode ? 950 : 1350;
+  return fastMode ? 450 : 700;
 }
 
 export default function VoiceAssistantWorkspace() {
@@ -175,7 +167,10 @@ export default function VoiceAssistantWorkspace() {
   const [speechRate, setSpeechRate] = useState(1.04);
 
   const [neuralVoices, setNeuralVoices] = useState<NeuralVoiceOption[]>([
-    { id: 'us-female', label: 'Aria (US Natural)', available: true },
+    { id: 'us-female', label: 'Ava (US Natural Human)', available: true },
+    { id: 'uk-female', label: 'Sonia (UK IELTS Examiner)', available: true },
+    { id: 'us-male', label: 'Andrew (US Warm Male)', available: true },
+    { id: 'uk-male', label: 'Ryan (UK British Male)', available: true },
     BROWSER_VOICE_OPTION,
   ]);
   const [selectedVoiceId, setSelectedVoiceId] = useState('us-female');
@@ -622,8 +617,8 @@ export default function VoiceAssistantWorkspace() {
         const reqCtl = new AbortController();
         const onOuterAbort = () => reqCtl.abort();
         outerSignal.addEventListener('abort', onOuterAbort, { once: true });
-        // Fall back seamlessly to instant browser voice if Render Free CPU takes > 7.5s
-        const timeout = window.setTimeout(() => reqCtl.abort(), 7500);
+        // Edge Neural TTS responds in ~0.8s; 8.5s guard safely triggers browser voice if network stalls
+        const timeout = window.setTimeout(() => reqCtl.abort(), 8500);
 
         try {
           const res = await fetch(`${API_BASE}/api/voice/tts`, {
@@ -778,6 +773,9 @@ export default function VoiceAssistantWorkspace() {
             try {
               const payload = JSON.parse(dataLine);
               if (evName === 'delta' && typeof payload.text === 'string') {
+                if (!fullReply && callActiveRef.current) {
+                  setStatusHint('Preparing voice...');
+                }
                 fullReply += payload.text;
                 clauseBuffer += payload.text;
                 aiTurn.text = fullReply;
@@ -1140,7 +1138,7 @@ export default function VoiceAssistantWorkspace() {
             type="button"
             className={`btn btn-sm btn-pill ${fastEndpoint ? 'btn-soft' : 'btn-ghost'}`}
             onClick={() => setFastEndpoint((v) => !v)}
-            title="Natural ~1.35s vs Fast ~0.95s pause wait"
+            title="Natural ~0.7s vs Fast ~0.45s pause wait"
           >
             <span>Pace: {fastEndpoint ? 'Fast' : 'Natural'}</span>
           </button>
