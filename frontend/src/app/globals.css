@@ -2604,57 +2604,47 @@ mark.exam-mark-underline {
 }
 
 /* =========================================================
-   Site Footer
+   Subtle Site Credit (Welcome & Hub Only)
    ========================================================= */
 .site-footer {
-  padding: 6px 0 22px;
+  padding: 2px 0 22px;
 }
 
 .site-footer-in {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 14px 36px 0;
-  border-top: 0.5px solid var(--line);
+  padding: 6px 36px 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 13px;
+  gap: 5px;
+  font-size: 12px;
   color: var(--mut);
-}
-
-.site-footer-brand {
-  font-weight: 500;
-  color: var(--fg-2);
-}
-
-.site-footer-sep {
-  opacity: 0.45;
+  opacity: 0.82;
 }
 
 .site-footer-link {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-weight: 600;
-  color: var(--ad);
+  font-weight: 500;
+  color: var(--fg-2);
   text-decoration: none;
-  transition: color 0.15s var(--ease), transform 0.15s var(--ease);
+  transition: color 0.15s var(--ease);
 }
 
 .site-footer-link:hover {
-  color: var(--a-vivid);
+  color: var(--ad);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 @media (max-width: 859px) {
   .site-footer {
-    padding: 4px 0 18px;
+    padding: 0 0 18px;
   }
   .site-footer-in {
-    padding: 12px 16px 0;
-    font-size: 12.5px;
+    padding: 4px 16px 0;
+    font-size: 11.5px;
   }
 }
