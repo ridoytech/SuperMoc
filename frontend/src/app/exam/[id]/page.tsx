@@ -79,7 +79,11 @@ export default function ExamPage() {
       .then((d) => {
         setTest(d);
         setRemainingSec(d.durationSec || 3600);
-        if (d.module === 'READING' && !d.partsJson?.[0]?.passage_paragraphs?.length) {
+        if (
+          d.module === 'READING' &&
+          !d.partsJson?.[0]?.passage_paragraphs?.length &&
+          !String(d.sourceText || '').trim()
+        ) {
           setReadingLeft('pdf');
         }
         if (typeof window !== 'undefined') {

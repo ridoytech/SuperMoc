@@ -26,6 +26,9 @@ frontend/.env.*
 backend/uploads/
 backend/piper/
 IELTS Mock Studio (2).html
+Cambridge-Books-MD/
+Cambridge-Books-PDF/
+Cambridge-listening-Audio/
 
 # OS & editor files
 .DS_Store

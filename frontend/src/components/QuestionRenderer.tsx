@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Flag, Image as ImageIcon } from 'lucide-react';
+import { Flag, Image as ImageIcon, X, ZoomIn } from 'lucide-react';
 import InlineText from './InlineText';
 import { normalizeBlankPlaceholders, shouldMergeSub } from '@/lib/blankUtils';
 import { assetUrl } from '@/lib/api';
@@ -109,11 +109,17 @@ export default function QuestionRenderer({
   };
 
   const partAssets = assets.filter((a) => +a.partNumber === partIdx + 1);
-  const [showAssets, setShowAssets] = React.useState(!!partData?.has_visual);
+  const [showAssets, setShowAssets] = React.useState(
+    partAssets.length > 0 || !!partData?.has_visual,
+  );
+  const [zoomedAsset, setZoomedAsset] = React.useState<{
+    fileUrl: string;
+    caption?: string;
+  } | null>(null);
 
   React.useEffect(() => {
-    setShowAssets(!!partData?.has_visual);
-  }, [partIdx, partData?.has_visual]);
+    setShowAssets(partAssets.length > 0 || !!partData?.has_visual);
+  }, [partIdx, partData?.has_visual, partAssets.length]);
 
   const groups: any[] = Array.isArray(partData?.groups) ? partData.groups : [];
 
@@ -214,15 +220,98 @@ export default function QuestionRenderer({
       </div>
 
       {showAssets && partAssets.length > 0 && (
-        <div className="card" style={{ marginBottom: 16, padding: 14 }}>
+        <div className="card" data-mark-skip="true" style={{ marginBottom: 16, padding: 14 }}>
           {partAssets.map((a, idx) => (
-            <img
-              key={idx}
-              src={assetUrl(a.fileUrl)}
-              alt={a.caption || `Visual ${idx + 1}`}
-              style={{ width: '100%', borderRadius: 10, border: '1px solid var(--line)', marginBottom: 8 }}
-            />
+            <div key={idx} style={{ marginBottom: idx < partAssets.length - 1 ? 14 : 0 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginBottom: 8,
+                }}
+              >
+                <span className="badge neutral" style={{ fontSize: 11.5 }}>
+                  {a.caption || `Part ${partIdx + 1} Visual ${idx + 1}`}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ padding: '3px 8px', fontSize: 11.5 }}
+                  onClick={() => setZoomedAsset({ fileUrl: a.fileUrl, caption: a.caption })}
+                >
+                  <ZoomIn size={13} />
+                  <span>Zoom</span>
+                </button>
+              </div>
+              <img
+                src={assetUrl(a.fileUrl)}
+                alt={a.caption || `Visual ${idx + 1}`}
+                onClick={() => setZoomedAsset({ fileUrl: a.fileUrl, caption: a.caption })}
+                style={{
+                  width: '100%',
+                  maxHeight: 540,
+                  objectFit: 'contain',
+                  background: '#ffffff',
+                  borderRadius: 10,
+                  border: '1px solid var(--line)',
+                  cursor: 'zoom-in',
+                }}
+              />
+            </div>
           ))}
+        </div>
+      )}
+
+      {zoomedAsset && (
+        <div
+          data-mark-skip="true"
+          onClick={() => setZoomedAsset(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 95,
+            background: 'rgba(18, 16, 14, 0.78)',
+            display: 'grid',
+            placeItems: 'center',
+            padding: 20,
+          }}
+        >
+          <div
+            className="card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '94vw',
+              maxHeight: '92vh',
+              padding: 14,
+              display: 'grid',
+              gap: 10,
+              background: '#ffffff',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <strong style={{ fontSize: 14 }}>{zoomedAsset.caption || 'Exam Diagram / Map'}</strong>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setZoomedAsset(null)}
+              >
+                <X size={15} />
+                <span>Close</span>
+              </button>
+            </div>
+            <img
+              src={assetUrl(zoomedAsset.fileUrl)}
+              alt={zoomedAsset.caption || 'Zoomed visual'}
+              style={{
+                maxWidth: '88vw',
+                maxHeight: '80vh',
+                objectFit: 'contain',
+                borderRadius: 8,
+              }}
+            />
+          </div>
         </div>
       )}
 
