@@ -355,19 +355,23 @@ export default function ExamPage() {
   const rangeEnd = partQNums.length > 0 ? Math.max(defaultRangeEnd, maxRangeEnd) : defaultRangeEnd;
   const partAssets = assets.filter((a) => +a.partNumber === partIdx + 1);
 
+  const isListeningVisualSplit = test.module === 'LISTENING' && partAssets.length > 0;
   const hasSplitPane =
     test.module === 'SPEAKING' ||
     test.module === 'WRITING' ||
     test.module === 'READING' ||
+    isListeningVisualSplit ||
     viewMode === 'split';
   const leftPaneLabel =
     test.module === 'READING'
       ? `Passage ${partIdx + 1}`
-      : test.module === 'WRITING'
-        ? `Task ${partIdx + 1} Prompt`
-        : test.module === 'SPEAKING'
-          ? 'Cue Card'
-          : 'Reference';
+      : test.module === 'LISTENING'
+        ? `Map / Visual`
+        : test.module === 'WRITING'
+          ? `Task ${partIdx + 1} Prompt`
+          : test.module === 'SPEAKING'
+            ? 'Cue Card'
+            : 'Reference';
   const rightPaneLabel =
     test.module === 'WRITING'
       ? 'Write Essay'
@@ -579,12 +583,14 @@ export default function ExamPage() {
               />
             </div>
           </div>
-        ) : test.module === 'READING' || viewMode === 'split' ? (
+        ) : test.module === 'READING' || isListeningVisualSplit || viewMode === 'split' ? (
           <div className="exam-split">
             <div className={`pane ${mobilePane === 'right' ? 'mobile-hidden-pane' : ''}`}>
               <div className="pane-hd">
                 <strong style={{ fontWeight: 500 }}>
-                  {test.module === 'READING' ? `Reading Passage ${partIdx + 1}` : `Reference (Part ${partIdx + 1})`}
+                  {test.module === 'READING'
+                    ? `Reading Passage ${partIdx + 1}`
+                    : `Part ${partIdx + 1} Map / Visual`}
                 </strong>
                 {test.module === 'READING' && partAssets.length > 0 && (
                   <div className="seg">
@@ -597,14 +603,26 @@ export default function ExamPage() {
                   </div>
                 )}
               </div>
-              {readingLeft === 'pdf' && partAssets.length > 0 ? (
+              {(test.module === 'LISTENING' || readingLeft === 'pdf') && partAssets.length > 0 ? (
                 partAssets.map((a, idx) => (
-                  <img
-                    key={idx}
-                    src={assetUrl(a.fileUrl)}
-                    alt="Page"
-                    style={{ width: '100%', borderRadius: 10, border: '1px solid var(--line)', marginBottom: 12 }}
-                  />
+                  <div key={idx} style={{ marginBottom: idx < partAssets.length - 1 ? 14 : 0 }}>
+                    {a.caption && (
+                      <div style={{ marginBottom: 8 }}>
+                        <span className="badge neutral" style={{ fontSize: 11.5 }}>{a.caption}</span>
+                      </div>
+                    )}
+                    <img
+                      src={assetUrl(a.fileUrl)}
+                      alt={a.caption || `Part ${partIdx + 1} Map`}
+                      style={{
+                        width: '100%',
+                        background: '#ffffff',
+                        borderRadius: 10,
+                        border: '1px solid var(--line)',
+                        objectFit: 'contain',
+                      }}
+                    />
+                  </div>
                 ))
               ) : (
                 <div
@@ -687,6 +705,7 @@ export default function ExamPage() {
                   flagged={flagged}
                   onAnswer={setAnswer}
                   onToggleFlag={toggleFlag}
+                  hideInlineAssets={isListeningVisualSplit}
                 />
               </div>
             </div>

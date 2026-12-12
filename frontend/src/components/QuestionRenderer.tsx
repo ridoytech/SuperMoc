@@ -15,6 +15,7 @@ interface QuestionRendererProps {
   flagged: Set<number>;
   onAnswer: (n: number, value: string) => void;
   onToggleFlag: (n: number) => void;
+  hideInlineAssets?: boolean;
 }
 
 export function getPartQuestionRange(module: string, partIdx: number, partData?: any): [number, number] {
@@ -99,6 +100,7 @@ export default function QuestionRenderer({
   flagged,
   onAnswer,
   onToggleFlag,
+  hideInlineAssets = false,
 }: QuestionRendererProps) {
   const [startQ, endQ] = getPartQuestionRange(module, partIdx, partData);
   const { nums: preRenderedNums, maxRangeEnd } = collectPartQuestions(partData, [startQ, endQ]);
@@ -211,7 +213,7 @@ export default function QuestionRenderer({
             {partData?.passage_title || `Questions ${startQ} to ${Math.min(endQ, maxRangeEnd)}`}
           </div>
         </div>
-        {partAssets.length > 0 && (
+        {!hideInlineAssets && partAssets.length > 0 && (
           <button type="button" className="btn btn-soft btn-sm" onClick={() => setShowAssets((v) => !v)}>
             <ImageIcon size={14} strokeWidth={1.6} />
             <span>{showAssets ? 'Hide visual / PDF' : 'Show visual / PDF'}</span>
@@ -219,7 +221,7 @@ export default function QuestionRenderer({
         )}
       </div>
 
-      {showAssets && partAssets.length > 0 && (
+      {!hideInlineAssets && showAssets && partAssets.length > 0 && (
         <div className="card" data-mark-skip="true" style={{ marginBottom: 16, padding: 14 }}>
           {partAssets.map((a, idx) => (
             <div key={idx} style={{ marginBottom: idx < partAssets.length - 1 ? 14 : 0 }}>
