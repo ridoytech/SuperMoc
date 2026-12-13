@@ -20,6 +20,11 @@ export class AuthController {
     return this.authService.enter(body);
   }
 
+  @Post('google')
+  googleLogin(@Body() body: { credential: string }) {
+    return this.authService.googleLogin(body);
+  }
+
   @Patch('profile')
   updateProfile(@Body() body: { userId: number; name: string }) {
     return this.authService.updateProfile(body);

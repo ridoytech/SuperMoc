@@ -182,8 +182,8 @@ export default function Navbar() {
                 <div style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {user.name}
                 </div>
-                <div className="mono" style={{ fontSize: 11.5, color: 'var(--mut)' }}>
-                  {user.phone}
+                <div className="mono" style={{ fontSize: 11.5, color: 'var(--mut)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {user.phone || user.email || 'Signed in'}
                 </div>
               </div>
             </div>

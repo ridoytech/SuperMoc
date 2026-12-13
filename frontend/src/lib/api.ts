@@ -5,7 +5,8 @@ export type ModuleKey = 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING';
 export interface AuthUser {
   id: number;
   name: string;
-  phone: string;
+  phone?: string | null;
+  email?: string | null;
 }
 
 export interface AdminUser {

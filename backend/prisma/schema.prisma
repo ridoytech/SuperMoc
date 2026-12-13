@@ -42,9 +42,10 @@ enum DeckOrigin {
 model User {
   id               Int                    @id @default(autoincrement())
   name             String                 @db.VarChar(120)
-  phone            String                 @unique @db.VarChar(32)
+  phone            String?                @unique @db.VarChar(32)
   email            String?                @unique @db.VarChar(180)
-  passwordHash     String                 @db.VarChar(255)
+  googleId         String?                @unique @db.VarChar(120)
+  passwordHash     String?                @db.VarChar(255)
   dailyVocabTarget Int                    @default(10)
   dailyParaTarget  Int                    @default(10)
   createdAt        DateTime               @default(now())
