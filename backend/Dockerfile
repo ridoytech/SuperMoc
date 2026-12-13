@@ -37,4 +37,4 @@ ENV NODE_ENV=production
 ENV PORT=7860
 EXPOSE 7860
 
-CMD ["sh", "-c", "npx prisma db push --skip-generate && node dist/prisma/seed.js && node dist/src/main.js"]
+CMD ["sh", "-c", "npx prisma db push --skip-generate --accept-data-loss && node dist/prisma/seed.js && node dist/src/main.js"]
