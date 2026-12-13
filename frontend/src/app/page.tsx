@@ -170,7 +170,7 @@ export default function WelcomePage() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Tariq Hasan"
+                placeholder="Irfan Hasan"
                 autoComplete="name"
               />
             </div>

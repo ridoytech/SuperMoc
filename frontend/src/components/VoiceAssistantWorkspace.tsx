@@ -458,10 +458,14 @@ export default function VoiceAssistantWorkspace() {
     if (!SR) return;
     if (recognitionRef.current || restartingRecRef.current) return;
 
+    const isMobileDevice =
+      typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
     restartingRecRef.current = true;
     try {
       const rec = new SR();
-      rec.continuous = true;
+      // Android Chrome & iOS Safari drop or stall continuous Web Speech streams; single-utterance + auto-restart is far more reliable on phones.
+      rec.continuous = !isMobileDevice;
       rec.interimResults = true;
       rec.lang = 'en-US';
       rec.maxAlternatives = 1;
@@ -556,16 +560,23 @@ export default function VoiceAssistantWorkspace() {
           toast.error('Microphone blocked — you can still type below to talk.');
           return;
         }
-        if (code === 'network' || code === 'audio-capture') {
+        if (code === 'network') {
           speechErrCountRef.current += 1;
-          if (code === 'network' || speechErrCountRef.current >= 2) {
+          if (speechErrCountRef.current >= 2) {
             speechBlockedRef.current = true;
             setShowTextBar(true);
             setSpeechErrorNote(
-              code === 'network'
-                ? 'Live voice auto-recognition is blocked in this browser (common in Brave). Use Chrome/Edge for hands-free mic, or type your answer below.'
-                : 'Microphone audio capture unavailable. Type your answer below to talk with the AI.',
+              'Live voice auto-recognition is blocked in this browser (common in Brave). Use Chrome/Edge for hands-free mic, or type your answer below.',
             );
+          }
+          return;
+        }
+        if (code === 'audio-capture') {
+          speechErrCountRef.current += 1;
+          if (speechErrCountRef.current >= 5) {
+            speechBlockedRef.current = true;
+            setShowTextBar(true);
+            setSpeechErrorNote('Microphone audio capture unavailable. Type your answer below to talk with the AI.');
           }
         }
       };
@@ -573,6 +584,22 @@ export default function VoiceAssistantWorkspace() {
       rec.onend = () => {
         recognitionRef.current = null;
         restartingRecRef.current = false;
+        // On mobile (continuous=false), if user paused and speech ended before silenceTimer fired, flush the captured draft immediately.
+        if (
+          isMobileDevice &&
+          callActiveRef.current &&
+          !mutedRef.current &&
+          phaseRef.current === 'listening' &&
+          draftTranscriptRef.current.trim().length >= 2 &&
+          !isOnlyFiller(draftTranscriptRef.current)
+        ) {
+          const pending = draftTranscriptRef.current.trim();
+          if (silenceTimerRef.current) {
+            clearTimeout(silenceTimerRef.current);
+            silenceTimerRef.current = null;
+          }
+          commitSpokenTurnRef.current(pending);
+        }
         if (
           callActiveRef.current &&
           !mutedRef.current &&
@@ -581,7 +608,7 @@ export default function VoiceAssistantWorkspace() {
         ) {
           setTimeout(() => {
             startRecognitionLoop();
-          }, 140);
+          }, isMobileDevice ? 220 : 140);
         }
       };
 
@@ -1118,8 +1145,14 @@ export default function VoiceAssistantWorkspace() {
       speechErrCountRef.current = 0;
       setSpeechErrorNote('');
 
+      const isMobileDevice =
+        typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
       await ensurePlaybackCtx();
-      await startMicVadMonitor().catch(() => {});
+      // On mobile browsers, opening getUserMedia alongside SpeechRecognition steals hardware mic focus so SpeechRecognition hears nothing.
+      if (!isMobileDevice || !speechSupported) {
+        await startMicVadMonitor().catch(() => {});
+      }
 
       const modeInfo = MODE_OPTIONS.find((m) => m.id === mode) || MODE_OPTIONS[0];
       if (turnsRef.current.length === 0) {
