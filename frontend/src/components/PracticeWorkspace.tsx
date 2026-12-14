@@ -162,6 +162,7 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
   const [uploadingMd, setUploadingMd] = useState(false);
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [targetDeckId, setTargetDeckId] = useState<number | null>(null);
   const [manDeckTitle, setManDeckTitle] = useState('');
   const [manPrompt, setManPrompt] = useState('');
   const [manTarget, setManTarget] = useState('');
@@ -402,18 +403,26 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
     }
   }
 
+  function openAddModal(deck?: PracticeDeckSummary) {
+    setTargetDeckId(deck ? deck.id : null);
+    setManDeckTitle(deck ? deck.title : '');
+    setShowAddModal(true);
+  }
+
   async function handleManualAdd(e: React.FormEvent) {
     e.preventDefault();
     if (!userId || savingManual) return;
     setSavingManual(true);
     try {
+      const targetDeck = targetDeckId ? decks.find((d) => d.id === targetDeckId) : null;
       await apiFetch('/practice/decks/manual', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId,
           kind,
-          deckTitle: manDeckTitle.trim() || undefined,
+          deckId: targetDeckId ?? undefined,
+          deckTitle: targetDeckId ? undefined : manDeckTitle.trim() || undefined,
           promptText: manPrompt.trim(),
           targetText: isVocab ? manPrompt.trim() : manTarget.trim(),
           banglaMeaning: manBangla.trim(),
@@ -422,8 +431,13 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
           exampleNote: manExample.trim() || undefined,
         }),
       });
-      toast.success(`Added custom ${isVocab ? 'word' : 'paraphrase'} to your serial list.`);
+      toast.success(
+        targetDeck
+          ? `Added ${isVocab ? 'word' : 'paraphrase'} to "${targetDeck.title}".`
+          : `Added custom ${isVocab ? 'word' : 'paraphrase'} to your serial list.`,
+      );
       setShowAddModal(false);
+      setTargetDeckId(null);
       setManPrompt('');
       setManTarget('');
       setManBangla('');
@@ -516,7 +530,7 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
               <button
                 type="button"
                 className="btn btn-soft btn-sm btn-pill"
-                onClick={() => setShowAddModal(true)}
+                onClick={() => openAddModal()}
               >
                 <Plus size={14} />
                 <span>Custom Add</span>
@@ -635,7 +649,7 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                   <Upload size={14} />
                   <span>Upload .md File</span>
                 </button>
-                <button type="button" className="btn btn-soft btn-pill" onClick={() => setShowAddModal(true)}>
+                <button type="button" className="btn btn-soft btn-pill" onClick={() => openAddModal()}>
                   <Plus size={14} />
                   <span>Add Manually</span>
                 </button>
@@ -693,15 +707,35 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                               {d.completedCount} / {d.itemCount} cleared
                             </span>
                             {d.origin === 'CUSTOM' && (
-                              <button
-                                type="button"
-                                disabled={isDeleting}
-                                aria-label={`Delete ${d.title}`}
-                                onClick={() => handleDeleteDeck(d)}
-                                style={{ color: 'var(--err)', padding: 4, display: 'inline-flex', opacity: isDeleting ? 0.65 : 1 }}
-                              >
-                                {isDeleting ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  aria-label={`Add ${isVocab ? 'word' : 'paraphrase'} to ${d.title}`}
+                                  title={`Add ${isVocab ? 'word' : 'paraphrase'} to ${d.title}`}
+                                  onClick={() => openAddModal(d)}
+                                  style={{
+                                    color: 'var(--accent)',
+                                    background: 'rgba(234, 88, 12, 0.1)',
+                                    borderRadius: 999,
+                                    width: 26,
+                                    height: 26,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
+                                >
+                                  <Plus size={15} />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  aria-label={`Delete ${d.title}`}
+                                  onClick={() => handleDeleteDeck(d)}
+                                  style={{ color: 'var(--err)', padding: 4, display: 'inline-flex', opacity: isDeleting ? 0.65 : 1 }}
+                                >
+                                  {isDeleting ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
+                                </button>
+                              </>
                             )}
                           </div>
                         </div>
@@ -1380,22 +1414,50 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
-                Add Custom {isVocab ? 'Vocabulary Word' : 'Paraphrase'}
+                {targetDeckId
+                  ? `Add to ${decks.find((d) => d.id === targetDeckId)?.title || 'Deck'}`
+                  : `Add Custom ${isVocab ? 'Vocabulary Word' : 'Paraphrase'}`}
               </h2>
               <button type="button" onClick={() => setShowAddModal(false)} style={{ color: 'var(--mut)' }}>
                 <X size={18} />
               </button>
             </div>
 
-            <div>
-              <label className="field-label">Deck Name (optional)</label>
-              <input
-                className="input"
-                value={manDeckTitle}
-                onChange={(e) => setManDeckTitle(e.target.value)}
-                placeholder={isVocab ? 'My Custom Vocabulary' : 'My Custom Paraphrase'}
-              />
-            </div>
+            {decks.some((d) => d.origin === 'CUSTOM') && (
+              <div>
+                <label className="field-label">Target Deck</label>
+                <select
+                  className="input"
+                  value={targetDeckId ?? ''}
+                  onChange={(e) => {
+                    const val = e.target.value ? Number(e.target.value) : null;
+                    setTargetDeckId(val);
+                    if (!val) setManDeckTitle('');
+                  }}
+                >
+                  <option value="">+ Create / Use New Deck</option>
+                  {decks
+                    .filter((d) => d.origin === 'CUSTOM')
+                    .map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.title} ({d.itemCount} items)
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+
+            {!targetDeckId && (
+              <div>
+                <label className="field-label">Deck Name (optional)</label>
+                <input
+                  className="input"
+                  value={manDeckTitle}
+                  onChange={(e) => setManDeckTitle(e.target.value)}
+                  placeholder={isVocab ? 'My Custom Vocabulary' : 'My Custom Paraphrase'}
+                />
+              </div>
+            )}
 
             <div>
               <label className="field-label">
