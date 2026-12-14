@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -8,6 +8,7 @@ import {
   BookA,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileText,
@@ -163,6 +164,8 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [targetDeckId, setTargetDeckId] = useState<number | null>(null);
+  const [deckMenuOpen, setDeckMenuOpen] = useState(false);
+  const deckDropdownRef = useRef<HTMLDivElement | null>(null);
   const [manDeckTitle, setManDeckTitle] = useState('');
   const [manPrompt, setManPrompt] = useState('');
   const [manTarget, setManTarget] = useState('');
@@ -403,9 +406,21 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
     }
   }
 
+  useEffect(() => {
+    if (!deckMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (deckDropdownRef.current && !deckDropdownRef.current.contains(e.target as Node)) {
+        setDeckMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [deckMenuOpen]);
+
   function openAddModal(deck?: PracticeDeckSummary) {
     setTargetDeckId(deck ? deck.id : null);
     setManDeckTitle(deck ? deck.title : '');
+    setDeckMenuOpen(false);
     setShowAddModal(true);
   }
 
@@ -1423,29 +1438,211 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
               </button>
             </div>
 
-            {decks.some((d) => d.origin === 'CUSTOM') && (
-              <div>
-                <label className="field-label">Target Deck</label>
-                <select
-                  className="input"
-                  value={targetDeckId ?? ''}
-                  onChange={(e) => {
-                    const val = e.target.value ? Number(e.target.value) : null;
-                    setTargetDeckId(val);
-                    if (!val) setManDeckTitle('');
-                  }}
-                >
-                  <option value="">+ Create / Use New Deck</option>
-                  {decks
-                    .filter((d) => d.origin === 'CUSTOM')
-                    .map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.title} ({d.itemCount} items)
-                      </option>
-                    ))}
-                </select>
-              </div>
-            )}
+            {decks.some((d) => d.origin === 'CUSTOM') && (() => {
+              const customDecks = decks.filter((d) => d.origin === 'CUSTOM');
+              const selectedDeck = targetDeckId ? customDecks.find((d) => d.id === targetDeckId) : null;
+              return (
+                <div ref={deckDropdownRef} style={{ position: 'relative' }}>
+                  <label className="field-label">Target Deck</label>
+                  <button
+                    type="button"
+                    className="input"
+                    aria-haspopup="listbox"
+                    aria-expanded={deckMenuOpen}
+                    onClick={() => setDeckMenuOpen((v) => !v)}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      background: 'var(--surface)',
+                      borderColor: deckMenuOpen ? 'var(--accent)' : undefined,
+                      boxShadow: deckMenuOpen ? '0 0 0 3px rgba(234, 88, 12, 0.14)' : undefined,
+                      transition: 'border-color 0.18s ease, box-shadow 0.18s ease',
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      {!selectedDeck && (
+                        <span
+                          style={{
+                            width: 20,
+                            height: 20,
+                            borderRadius: 999,
+                            background: 'rgba(234, 88, 12, 0.12)',
+                            color: 'var(--accent)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Plus size={12} />
+                        </span>
+                      )}
+                      <span
+                        style={{
+                          fontWeight: 500,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {selectedDeck ? selectedDeck.title : 'Create / Use New Deck'}
+                      </span>
+                      {selectedDeck && (
+                        <span
+                          className="tnum"
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            background: 'rgba(234, 88, 12, 0.10)',
+                            color: 'var(--accent)',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {selectedDeck.itemCount} items
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown
+                      size={16}
+                      style={{
+                        color: deckMenuOpen ? 'var(--accent)' : 'var(--mut)',
+                        transform: deckMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.2s ease, color 0.18s ease',
+                        flexShrink: 0,
+                      }}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {deckMenuOpen && (
+                      <motion.div
+                        role="listbox"
+                        initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                        transition={{ duration: 0.16, ease: EASE_APPLE }}
+                        style={{
+                          position: 'absolute',
+                          top: 'calc(100% + 6px)',
+                          left: 0,
+                          right: 0,
+                          zIndex: 30,
+                          background: 'var(--surface, #ffffff)',
+                          border: '1px solid rgba(17, 24, 39, 0.08)',
+                          borderRadius: 14,
+                          boxShadow: '0 14px 36px rgba(20, 16, 12, 0.14), 0 2px 8px rgba(0, 0, 0, 0.05)',
+                          padding: 6,
+                          maxHeight: 220,
+                          overflowY: 'auto',
+                          display: 'grid',
+                          gap: 3,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={!targetDeckId}
+                          onClick={() => {
+                            setTargetDeckId(null);
+                            setManDeckTitle('');
+                            setDeckMenuOpen(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            padding: '9px 11px',
+                            borderRadius: 10,
+                            textAlign: 'left',
+                            fontSize: 13.5,
+                            fontWeight: !targetDeckId ? 600 : 500,
+                            color: !targetDeckId ? 'var(--accent)' : 'var(--ink)',
+                            background: !targetDeckId ? 'rgba(234, 88, 12, 0.10)' : 'transparent',
+                            transition: 'background 0.14s ease',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <Plus size={14} style={{ color: 'var(--accent)' }} />
+                            <span>Create / Use New Deck</span>
+                          </span>
+                          {!targetDeckId && <Check size={15} style={{ color: 'var(--accent)' }} />}
+                        </button>
+
+                        <div style={{ height: 1, background: 'rgba(17, 24, 39, 0.07)', margin: '2px 6px' }} />
+
+                        {customDecks.map((d) => {
+                          const isSelected = targetDeckId === d.id;
+                          return (
+                            <button
+                              key={d.id}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                setTargetDeckId(d.id);
+                                setDeckMenuOpen(false);
+                              }}
+                              style={{
+                                width: '100%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 10,
+                                padding: '9px 11px',
+                                borderRadius: 10,
+                                textAlign: 'left',
+                                fontSize: 13.5,
+                                fontWeight: isSelected ? 600 : 500,
+                                color: isSelected ? 'var(--accent)' : 'var(--ink)',
+                                background: isSelected ? 'rgba(234, 88, 12, 0.10)' : 'transparent',
+                                transition: 'background 0.14s ease',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <span
+                                style={{
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {d.title}
+                              </span>
+                              <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                                <span
+                                  className="tnum"
+                                  style={{
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                    padding: '2px 8px',
+                                    borderRadius: 999,
+                                    background: isSelected ? 'rgba(234, 88, 12, 0.14)' : 'rgba(17, 24, 39, 0.06)',
+                                    color: isSelected ? 'var(--accent)' : 'var(--mut)',
+                                  }}
+                                >
+                                  {d.itemCount} items
+                                </span>
+                                {isSelected && <Check size={15} style={{ color: 'var(--accent)' }} />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })()}
 
             {!targetDeckId && (
               <div>
