@@ -172,7 +172,30 @@ export default function QuestionRenderer({
         }
         return (
           <React.Fragment key={idx}>
-            {it?.sub && <div style={{ fontWeight: 500, color: 'var(--fg-2)', marginTop: 8 }}>{it.sub}</div>}
+            {it?.sub && (
+              /^Example\b/i.test(String(it.sub).trim()) ? (
+                <div
+                  style={{
+                    fontStyle: 'italic',
+                    fontWeight: 600,
+                    fontSize: 13.5,
+                    color: 'var(--accent)',
+                    background: 'rgba(234, 88, 12, 0.08)',
+                    borderLeft: '3px solid var(--accent)',
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    marginTop: 8,
+                    marginBottom: 4,
+                  }}
+                >
+                  {it.sub}
+                </div>
+              ) : (
+                <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginTop: 14, marginBottom: 4 }}>
+                  {it.sub}
+                </div>
+              )
+            )}
             {it?.text && (
               <div className="note-item">
                 <InlineText
@@ -354,7 +377,7 @@ export default function QuestionRenderer({
               }}
             >
               <span className="badge mono tnum">Questions {grp.range || ''}</span>
-              {grp.heading && <strong style={{ fontWeight: 500 }}>{grp.heading}</strong>}
+              {grp.heading && <strong style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)' }}>{grp.heading}</strong>}
             </div>
 
             {grp.instruction && <div className="q-instr">{grp.instruction}</div>}
