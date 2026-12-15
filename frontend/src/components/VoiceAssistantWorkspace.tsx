@@ -142,9 +142,9 @@ const MODE_OPTIONS: Array<{
 ];
 
 const PACE_OPTIONS: Array<{ value: PaceMode; label: string; hint: string }> = [
-  { value: 'patient', label: 'Patient (IELTS)', hint: 'Waits longer for uh/um & pauses' },
-  { value: 'natural', label: 'Natural', hint: 'Balanced conversational timing' },
-  { value: 'fast', label: 'Fast', hint: 'Quick replies for fluent speakers' },
+  { value: 'natural', label: 'Gemini Live (Smart)', hint: 'Fast replies · merges if you keep talking' },
+  { value: 'patient', label: 'Patient (IELTS)', hint: 'Extra pause time for uh/um' },
+  { value: 'fast', label: 'Instant', hint: 'Snappiest replies with short wait' },
 ];
 
 const FILLER_WORD_RE =
@@ -209,10 +209,10 @@ function hasCompleteEndingPunct(text: string): boolean {
 function getAdaptiveWaitMs(text: string, pace: PaceMode, hasFinal = false): number {
   const table =
     pace === 'patient'
-      ? { filler: 4500, incomplete: 3600, mid: 2450, complete: 1750, finalMid: 2050 }
+      ? { filler: 3400, incomplete: 2300, mid: 1450, complete: 950, finalMid: 1150 }
       : pace === 'natural'
-        ? { filler: 3200, incomplete: 2500, mid: 1650, complete: 1100, finalMid: 1350 }
-        : { filler: 2000, incomplete: 1500, mid: 900, complete: 600, finalMid: 720 };
+        ? { filler: 2600, incomplete: 1650, mid: 820, complete: 550, finalMid: 650 }
+        : { filler: 1800, incomplete: 1050, mid: 440, complete: 300, finalMid: 360 };
 
   if (isOnlyFiller(text)) return table.filler;
   if (endsWithHesitationOrIncomplete(text)) return table.incomplete;
@@ -437,7 +437,7 @@ export default function VoiceAssistantWorkspace() {
   const toast = useToast();
 
   const [mode, setMode] = useState<VoiceMode>('ielts');
-  const [paceMode, setPaceMode] = useState<PaceMode>('patient');
+  const [paceMode, setPaceMode] = useState<PaceMode>('natural');
   const [callActive, setCallActive] = useState(false);
   const [phase, setPhase] = useState<CallPhase>('idle');
   const [muted, setMuted] = useState(false);
@@ -476,14 +476,13 @@ export default function VoiceAssistantWorkspace() {
   const [hasDraftPending, setHasDraftPending] = useState(false);
 
   const haloDomRef = useRef<HTMLDivElement | null>(null);
-  const ringDomRef = useRef<HTMLDivElement | null>(null);
-  const waveBarRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const dotRefs = useRef<Array<HTMLSpanElement | null>>([]);
 
   const callActiveRef = useRef(false);
   const phaseRef = useRef<CallPhase>('idle');
   const mutedRef = useRef(false);
   const autoInterruptRef = useRef(true);
-  const paceModeRef = useRef<PaceMode>('patient');
+  const paceModeRef = useRef<PaceMode>('natural');
   const speechRateRef = useRef(1.0);
   const selectedVoiceIdRef = useRef('us-female');
   const modeRef = useRef<VoiceMode>('ielts');
@@ -583,11 +582,10 @@ export default function VoiceAssistantWorkspace() {
   useEffect(() => { liveAiTextRef.current = liveAiText; }, [liveAiText]);
   useEffect(() => {
     if (phase !== 'listening') {
-      waveBarRefs.current.forEach((el) => {
+      dotRefs.current.forEach((el) => {
         if (el) el.style.transform = '';
       });
       if (haloDomRef.current) haloDomRef.current.style.transform = '';
-      if (ringDomRef.current) ringDomRef.current.style.transform = '';
     }
   }, [phase]);
   useEffect(() => {
@@ -678,14 +676,14 @@ export default function VoiceAssistantWorkspace() {
       const now = performance.now();
       const validVocalAt =
         lastVocalAtRef.current > lastTranscriptAtRef.current &&
-        now - lastTranscriptAtRef.current < 5500
+        now - lastTranscriptAtRef.current < 1600
           ? lastVocalAtRef.current
           : 0;
       const lastActivity = Math.max(lastTranscriptAtRef.current, validVocalAt);
       const elapsed = now - lastActivity;
 
-      if (elapsed < targetWaitMs - 80) {
-        const remaining = Math.max(180, Math.round(targetWaitMs - elapsed));
+      if (elapsed < targetWaitMs - 70) {
+        const remaining = Math.max(120, Math.round(targetWaitMs - elapsed));
         scheduleDraftCommit(remaining, hasFinal);
         return;
       }
@@ -806,13 +804,13 @@ export default function VoiceAssistantWorkspace() {
         setLiveUserText(combined);
 
         if (isOnlyFiller(combined)) {
-          setStatusHint('Take your time — I am listening...');
+          setStatusHint('Take your time...');
         } else if (endsWithHesitationOrIncomplete(combined)) {
-          setStatusHint('Still listening — finish your thought...');
+          setStatusHint('Listening — keep going...');
         } else {
           setStatusHint(
             paceModeRef.current === 'patient'
-              ? 'Listening patiently — pause anytime or tap Done'
+              ? 'Listening patiently...'
               : 'Listening...',
           );
         }
@@ -1373,8 +1371,7 @@ export default function VoiceAssistantWorkspace() {
     }
     analyserRef.current = null;
     if (haloDomRef.current) haloDomRef.current.style.transform = '';
-    if (ringDomRef.current) ringDomRef.current.style.transform = '';
-    waveBarRefs.current.forEach((el) => {
+    dotRefs.current.forEach((el) => {
       if (el) el.style.transform = '';
     });
     setPhaseSync('idle');
@@ -1417,7 +1414,7 @@ export default function VoiceAssistantWorkspace() {
 
     const data = new Uint8Array(analyser.fftSize);
     const freqData = new Uint8Array(analyser.frequencyBinCount);
-    const binOffsets = [16, 12, 9, 6, 4, 2, 4, 6, 9, 12, 16];
+    const binOffsets = [13, 7, 3, 7, 13];
     const tick = () => {
       if (!callActiveRef.current || !analyserRef.current) return;
       analyserRef.current.getByteTimeDomainData(data);
@@ -1438,28 +1435,25 @@ export default function VoiceAssistantWorkspace() {
         analyserRef.current.getByteFrequencyData(freqData);
         const now = performance.now() / 1000;
         if (haloDomRef.current) {
-          haloDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.22).toFixed(3)}, ${(1 + scaled * 0.34).toFixed(3)}, 1)`;
-        }
-        if (ringDomRef.current) {
-          ringDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.045).toFixed(3)}, ${(1 + scaled * 0.09).toFixed(3)}, 1)`;
+          haloDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.45).toFixed(3)}, ${(1 + scaled * 0.45).toFixed(3)}, 1)`;
         }
         for (let i = 0; i < binOffsets.length; i++) {
-          const bar = waveBarRefs.current[i];
-          if (!bar) continue;
+          const dot = dotRefs.current[i];
+          if (!dot) continue;
           const b = binOffsets[i];
           const rawEnergy = mutedRef.current
             ? 0
             : (freqData[b] + freqData[Math.min(freqData.length - 1, b + 1)]) / 510;
-          const centerWeight = 1 - Math.abs(i - 5) * 0.07;
-          const idleRipple = mutedRef.current ? 0.14 : 0.2 + 0.06 * Math.sin(now * 3.4 + i * 0.72);
-          const level = mutedRef.current
-            ? 0.14
-            : Math.min(1, Math.max(idleRipple, (rawEnergy * 0.92 + scaled * 0.58) * centerWeight + 0.1));
-          bar.style.transform = `scaleY(${level.toFixed(3)})`;
+          const centerWeight = i === 2 ? 1.12 : i === 1 || i === 3 ? 0.98 : 0.84;
+          const energy = Math.min(1, (rawEnergy * 0.9 + scaled * 0.65) * centerWeight);
+          const idleDrift = mutedRef.current ? 0 : Math.sin(now * 3.8 + i * 0.9) * 3.2;
+          const scale = mutedRef.current ? 0.62 : 0.88 + energy * 0.72;
+          const lift = mutedRef.current ? 0 : idleDrift - energy * 10;
+          dot.style.transform = `translate3d(0, ${lift.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
         }
       }
 
-      if (!mutedRef.current && phaseRef.current === 'listening' && rms > Math.max(0.022, ambientRmsRef.current * 1.8)) {
+      if (!mutedRef.current && phaseRef.current === 'listening' && rms > Math.max(0.048, ambientRmsRef.current * 2.6)) {
         lastVocalAtRef.current = performance.now();
       }
 
@@ -1984,14 +1978,14 @@ export default function VoiceAssistantWorkspace() {
           )}
         </AnimatePresence>
 
-        {/* Center Reactive Acoustic Waveform */}
-        <div style={{ display: 'grid', justifyItems: 'center', gap: 16, margin: '8px 0' }}>
+        {/* Center Borderless Gemini-Style Live Dots */}
+        <div style={{ display: 'grid', justifyItems: 'center', gap: 18, margin: '10px 0' }}>
           <motion.div
-            className={`voice-wave-wrap ${phase}`}
+            className={`voice-dots-wrap ${phase}`}
             role="button"
             tabIndex={0}
-            whileHover={{ scale: 1.025 }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.96 }}
             transition={SPRING_SNAPPY}
             onClick={handleOrbClick}
             onKeyDown={(e) => {
@@ -2004,40 +1998,30 @@ export default function VoiceAssistantWorkspace() {
           >
             <motion.div
               ref={haloDomRef}
-              className="voice-wave-glow"
+              className="voice-dots-glow"
               animate={
                 phase === 'listening'
                   ? { opacity: 0.95 }
                   : phase === 'speaking'
-                    ? { scale: [1, 1.12, 1], opacity: [0.65, 1, 0.65] }
+                    ? { scale: [1, 1.18, 1], opacity: [0.65, 1, 0.65] }
                     : phase === 'thinking'
-                      ? { scale: [1, 1.06, 1], opacity: [0.45, 0.8, 0.45] }
-                      : { scale: [1, 1.04, 1], opacity: callActive ? 0.55 : [0.28, 0.46, 0.28] }
+                      ? { scale: [0.96, 1.12, 0.96], opacity: [0.45, 0.85, 0.45] }
+                      : { scale: [1, 1.06, 1], opacity: callActive ? 0.5 : [0.24, 0.42, 0.24] }
               }
               transition={
                 phase === 'listening'
                   ? { duration: 0.14 }
-                  : { duration: phase === 'speaking' ? 1.1 : 2.8, repeat: Infinity, ease: 'easeInOut' }
+                  : { duration: phase === 'speaking' ? 1.0 : 2.6, repeat: Infinity, ease: 'easeInOut' }
               }
             />
-            <div ref={ringDomRef} className="voice-wave-aura" aria-hidden="true" />
-            {(phase === 'listening' || phase === 'speaking') && (
-              <motion.div
-                className="voice-wave-ripple"
-                initial={{ scale: 0.96, opacity: 0.42 }}
-                animate={{ scaleX: [0.98, 1.16], scaleY: [0.98, 1.32], opacity: [0.36, 0] }}
-                transition={{ duration: phase === 'speaking' ? 1.15 : 1.9, repeat: Infinity, ease: 'easeOut' }}
-                aria-hidden="true"
-              />
-            )}
-            <div className="voice-wave-bars" aria-hidden="true">
-              {Array.from({ length: 11 }).map((_, idx) => (
+            <div className="voice-dots-row" aria-hidden="true">
+              {Array.from({ length: 5 }).map((_, idx) => (
                 <span
                   key={idx}
                   ref={(el) => {
-                    waveBarRefs.current[idx] = el;
+                    dotRefs.current[idx] = el;
                   }}
-                  className="voice-wave-bar"
+                  className="voice-dot"
                 />
               ))}
             </div>
