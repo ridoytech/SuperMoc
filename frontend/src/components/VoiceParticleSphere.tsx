@@ -244,16 +244,6 @@ export default function VoiceParticleSphere({
       ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Delicate outer acoustic orbit whisper during active listening / speaking
-      if (curPhase === 'listening' || curPhase === 'speaking') {
-        const ringPulse = baseR * (1.16 + smoothEnergy * 0.22 + 0.03 * Math.sin(t * 4));
-        ctx.strokeStyle = `rgba(${Math.round(curA[0])}, ${Math.round(curA[1])}, ${Math.round(curA[2])}, ${(0.1 + smoothEnergy * 0.22).toFixed(3)})`;
-        ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        ctx.arc(cx, cy, ringPulse, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
       // Project all 3D points with phase-specific harmonic morphing
       for (let i = 0; i < PARTICLE_COUNT; i++) {
         const p = SPHERE_POINTS[i];
