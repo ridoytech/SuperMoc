@@ -26,6 +26,7 @@ import {
 import { API_BASE, getAuthUser } from '@/lib/api';
 import { useToast } from '@/components/UiFeedback';
 import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
+import VoiceParticleSphere from '@/components/VoiceParticleSphere';
 
 type VoiceMode = 'free' | 'ielts' | 'coach' | 'debate';
 type PaceMode = 'patient' | 'natural' | 'fast';
@@ -475,9 +476,6 @@ export default function VoiceAssistantWorkspace() {
   const [statusHint, setStatusHint] = useState('Tap Start Live Voice to begin talking');
   const [hasDraftPending, setHasDraftPending] = useState(false);
 
-  const haloDomRef = useRef<HTMLDivElement | null>(null);
-  const dotRefs = useRef<Array<HTMLSpanElement | null>>([]);
-
   const callActiveRef = useRef(false);
   const phaseRef = useRef<CallPhase>('idle');
   const mutedRef = useRef(false);
@@ -580,14 +578,6 @@ export default function VoiceAssistantWorkspace() {
   useEffect(() => { selectedVoiceIdRef.current = selectedVoiceId; }, [selectedVoiceId]);
   useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => { liveAiTextRef.current = liveAiText; }, [liveAiText]);
-  useEffect(() => {
-    if (phase !== 'listening') {
-      dotRefs.current.forEach((el) => {
-        if (el) el.style.transform = '';
-      });
-      if (haloDomRef.current) haloDomRef.current.style.transform = '';
-    }
-  }, [phase]);
   useEffect(() => {
     modeContextRef.current = {
       ieltsPart,
@@ -1370,10 +1360,6 @@ export default function VoiceAssistantWorkspace() {
       micStreamRef.current = null;
     }
     analyserRef.current = null;
-    if (haloDomRef.current) haloDomRef.current.style.transform = '';
-    dotRefs.current.forEach((el) => {
-      if (el) el.style.transform = '';
-    });
     setPhaseSync('idle');
     setStatusHint('Tap Start Live Voice to begin talking');
   }, [setPhaseSync, stopRecognition, stopSpeechOutput]);
@@ -1413,8 +1399,6 @@ export default function VoiceAssistantWorkspace() {
     analyserRef.current = analyser;
 
     const data = new Uint8Array(analyser.fftSize);
-    const freqData = new Uint8Array(analyser.frequencyBinCount);
-    const binOffsets = [13, 7, 3, 7, 13];
     const tick = () => {
       if (!callActiveRef.current || !analyserRef.current) return;
       analyserRef.current.getByteTimeDomainData(data);
@@ -1424,33 +1408,10 @@ export default function VoiceAssistantWorkspace() {
         sum += v * v;
       }
       const rms = Math.sqrt(sum / data.length);
-      const scaled = mutedRef.current ? 0 : Math.min(1, rms * 5.2);
 
       // Track quiet room ambient floor slowly
       if (rms < ambientRmsRef.current * 1.8) {
         ambientRmsRef.current = ambientRmsRef.current * 0.96 + rms * 0.04;
-      }
-
-      if (phaseRef.current === 'listening') {
-        analyserRef.current.getByteFrequencyData(freqData);
-        const now = performance.now() / 1000;
-        if (haloDomRef.current) {
-          haloDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.45).toFixed(3)}, ${(1 + scaled * 0.45).toFixed(3)}, 1)`;
-        }
-        for (let i = 0; i < binOffsets.length; i++) {
-          const dot = dotRefs.current[i];
-          if (!dot) continue;
-          const b = binOffsets[i];
-          const rawEnergy = mutedRef.current
-            ? 0
-            : (freqData[b] + freqData[Math.min(freqData.length - 1, b + 1)]) / 510;
-          const centerWeight = i === 2 ? 1.12 : i === 1 || i === 3 ? 0.98 : 0.84;
-          const energy = Math.min(1, (rawEnergy * 0.9 + scaled * 0.65) * centerWeight);
-          const idleDrift = mutedRef.current ? 0 : Math.sin(now * 3.8 + i * 0.9) * 3.2;
-          const scale = mutedRef.current ? 0.62 : 0.88 + energy * 0.72;
-          const lift = mutedRef.current ? 0 : idleDrift - energy * 10;
-          dot.style.transform = `translate3d(0, ${lift.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
-        }
       }
 
       if (!mutedRef.current && phaseRef.current === 'listening' && rms > Math.max(0.048, ambientRmsRef.current * 2.6)) {
@@ -1978,54 +1939,16 @@ export default function VoiceAssistantWorkspace() {
           )}
         </AnimatePresence>
 
-        {/* Center Borderless Gemini-Style Live Dots */}
-        <div style={{ display: 'grid', justifyItems: 'center', gap: 18, margin: '10px 0' }}>
-          <motion.div
-            className={`voice-dots-wrap ${phase}`}
-            role="button"
-            tabIndex={0}
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.96 }}
-            transition={SPRING_SNAPPY}
-            onClick={handleOrbClick}
-            onKeyDown={(e) => {
-              if (e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault();
-                handleOrbClick();
-              }
-            }}
-            aria-label={callActive ? (phase === 'speaking' ? 'Tap to interrupt AI' : 'Tap to send or mute') : 'Start live voice'}
-          >
-            <motion.div
-              ref={haloDomRef}
-              className="voice-dots-glow"
-              animate={
-                phase === 'listening'
-                  ? { opacity: 0.95 }
-                  : phase === 'speaking'
-                    ? { scale: [1, 1.18, 1], opacity: [0.65, 1, 0.65] }
-                    : phase === 'thinking'
-                      ? { scale: [0.96, 1.12, 0.96], opacity: [0.45, 0.85, 0.45] }
-                      : { scale: [1, 1.06, 1], opacity: callActive ? 0.5 : [0.24, 0.42, 0.24] }
-              }
-              transition={
-                phase === 'listening'
-                  ? { duration: 0.14 }
-                  : { duration: phase === 'speaking' ? 1.0 : 2.6, repeat: Infinity, ease: 'easeInOut' }
-              }
-            />
-            <div className="voice-dots-row" aria-hidden="true">
-              {Array.from({ length: 5 }).map((_, idx) => (
-                <span
-                  key={idx}
-                  ref={(el) => {
-                    dotRefs.current[idx] = el;
-                  }}
-                  className="voice-dot"
-                />
-              ))}
-            </div>
-          </motion.div>
+        {/* Center 3D Fibonacci Particle Dot Sphere */}
+        <div style={{ display: 'grid', justifyItems: 'center', gap: 10, margin: '2px 0' }}>
+          <VoiceParticleSphere
+            mode={mode}
+            phase={phase}
+            analyserRef={analyserRef}
+            mutedRef={mutedRef}
+            onActivate={handleOrbClick}
+            ariaLabel={callActive ? (phase === 'speaking' ? 'Tap to interrupt AI' : 'Tap to send or mute') : 'Start live voice'}
+          />
 
           <div style={{ textAlign: 'center', maxWidth: 540, minHeight: 46, display: 'grid', gap: 4 }}>
             <motion.div
