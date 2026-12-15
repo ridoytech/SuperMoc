@@ -13,7 +13,6 @@ import {
   Gauge,
   Keyboard,
   Loader2,
-  MessageCircle,
   Mic,
   MicOff,
   Phone,
@@ -74,14 +73,6 @@ const BROWSER_VOICE_OPTION: NeuralVoiceOption = {
   available: true,
 };
 
-const FREE_TOPICS = [
-  'Daily Life & Routines',
-  'Movies, Series & Music',
-  'Travel & Dream Places',
-  'Tech, AI & Social Media',
-  'Career & Future Goals',
-];
-
 const IELTS_CUE_CARDS = [
   {
     topic: 'A memorable place you visited',
@@ -122,7 +113,7 @@ const MODE_OPTIONS: Array<{
     label: 'Free Talk',
     badge: 'Casual Friend',
     desc: 'Relaxed everyday chat — no corrections, no exam stress',
-    opener: "Hey! Good to talk with you. Pick any topic above or just tell me how your day's going!",
+    opener: "Hey! Good to talk with you. Talk about anything you like — how's your day going?",
     accent: '#0284c7',
   },
   {
@@ -385,7 +376,7 @@ function PrettyVoiceSelect<T extends string | number>({
   }, [open]);
 
   return (
-    <div ref={rootRef} className="vdd-wrap">
+    <div ref={rootRef} className={`vdd-wrap ${open ? 'open' : ''}`}>
       <button
         type="button"
         className={`vdd-trigger ${open ? 'open' : ''}`}
@@ -455,7 +446,6 @@ export default function VoiceAssistantWorkspace() {
   const [speechRate, setSpeechRate] = useState(1.0);
 
   // Mode-specific interactive state
-  const [freeTopic, setFreeTopic] = useState(FREE_TOPICS[0]);
   const [ieltsPart, setIeltsPart] = useState<1 | 2 | 3>(1);
   const [cueIdx, setCueIdx] = useState(0);
   const [cuePhase, setCuePhase] = useState<'idle' | 'prep' | 'talk'>('idle');
@@ -499,7 +489,6 @@ export default function VoiceAssistantWorkspace() {
   const selectedVoiceIdRef = useRef('us-female');
   const modeRef = useRef<VoiceMode>('ielts');
   const modeContextRef = useRef({
-    freeTopic: FREE_TOPICS[0],
     ieltsPart: 1 as 1 | 2 | 3,
     cueCard: IELTS_CUE_CARDS[0].prompt,
     debateMotion: DEBATE_MOTIONS[0],
@@ -595,13 +584,12 @@ export default function VoiceAssistantWorkspace() {
   useEffect(() => { liveAiTextRef.current = liveAiText; }, [liveAiText]);
   useEffect(() => {
     modeContextRef.current = {
-      freeTopic,
       ieltsPart,
       cueCard: IELTS_CUE_CARDS[cueIdx].prompt,
       debateMotion: DEBATE_MOTIONS[debateIdx],
       userStance,
     };
-  }, [freeTopic, ieltsPart, cueIdx, debateIdx, userStance]);
+  }, [ieltsPart, cueIdx, debateIdx, userStance]);
 
   // IELTS Part 2 Cue Card countdown timer
   useEffect(() => {
@@ -1600,14 +1588,6 @@ export default function VoiceAssistantWorkspace() {
     }
   }
 
-  function handlePickFreeTopic(topic: string) {
-    setFreeTopic(topic);
-    modeContextRef.current.freeTopic = topic;
-    if (callActiveRef.current) {
-      sendUserMessage(`Let's chat casually about ${topic}.`);
-    }
-  }
-
   function handleIeltsPart(part: 1 | 2 | 3) {
     setIeltsPart(part);
     modeContextRef.current.ieltsPart = part;
@@ -1663,15 +1643,7 @@ export default function VoiceAssistantWorkspace() {
   return (
     <main className="voice-shell">
       {/* Mode & Controls Header */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 10,
-          flexWrap: 'wrap',
-        }}
-      >
+      <div className="voice-topbar">
         <div className="seg scroll-strip" style={{ maxWidth: '100%' }}>
           {MODE_OPTIONS.map((m) => {
             const active = mode === m.id;
@@ -1802,37 +1774,6 @@ export default function VoiceAssistantWorkspace() {
 
         {/* DISTINCT MODE-SPECIFIC INTERACTIVE PANEL */}
         <AnimatePresence mode="wait">
-          {mode === 'free' && (
-            <motion.div
-              key="panel-free"
-              className="voice-mode-panel"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: EASE_APPLE }}
-            >
-              <div className="voice-mode-row">
-                <span className="voice-mode-tag">
-                  <MessageCircle size={13} />
-                  Pick a casual topic
-                </span>
-                <span style={{ fontSize: 11.5, color: 'var(--mut)' }}>No grammar grading · Just natural flow</span>
-              </div>
-              <div className="voice-chip-row">
-                {FREE_TOPICS.map((topic) => (
-                  <button
-                    key={topic}
-                    type="button"
-                    className={`voice-chip ${freeTopic === topic ? 'on' : ''}`}
-                    onClick={() => handlePickFreeTopic(topic)}
-                  >
-                    {topic}
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
           {mode === 'ielts' && (
             <motion.div
               key="panel-ielts"

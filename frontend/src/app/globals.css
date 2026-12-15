@@ -1948,8 +1948,19 @@ textarea.textarea {
   gap: 14px;
 }
 
+.voice-topbar {
+  position: relative;
+  z-index: 24;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .voice-stage {
   position: relative;
+  z-index: 10;
   flex: 1;
   min-height: 410px;
   --mode-accent: #e25303;
@@ -2124,6 +2135,10 @@ textarea.textarea {
   position: relative;
   display: inline-flex;
   z-index: 30;
+}
+
+.vdd-wrap.open {
+  z-index: 80;
 }
 
 .vdd-trigger {

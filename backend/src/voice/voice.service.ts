@@ -98,11 +98,13 @@ export class VoiceService {
       );
     }
 
-    const topic = ctx?.freeTopic || 'everyday life';
+    const topicLine = ctx?.freeTopic
+      ? `- Topic vibe: ${ctx.freeTopic}.\n`
+      : `- Open conversation: follow whatever ${first} wants to talk about naturally — never force a fixed topic.\n`;
     return (
       base +
       `MODE: CASUAL FREE TALK FRIEND.\n` +
-      `- Topic vibe: ${topic}.\n` +
+      topicLine +
       `- Chat like a relaxed, curious native-speaking friend using natural contractions ("that's", "you'd", "pretty cool").\n` +
       `- NO grammar corrections, NO IELTS examiner tone, NO debate pushback — just fun, warm 2-way conversation ending with a light question.`
     );
