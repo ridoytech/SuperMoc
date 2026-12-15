@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Logger, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { VoiceHistoryTurn, VoiceMode, VoiceService } from './voice.service';
+import { VoiceHistoryTurn, VoiceMode, VoiceModeContext, VoiceService } from './voice.service';
 import { PiperTtsService } from './piper-tts.service';
 import { EdgeTtsService } from './edge-tts.service';
 
@@ -55,6 +55,7 @@ export class VoiceController {
     @Body()
     body: {
       mode?: VoiceMode;
+      modeContext?: VoiceModeContext;
       userName?: string;
       history?: VoiceHistoryTurn[];
       message?: string;
@@ -88,6 +89,7 @@ export class VoiceController {
       const fullText = await this.voiceService.streamReply(
         {
           mode: body.mode,
+          modeContext: body.modeContext,
           userName: body.userName,
           history: body.history,
           message,

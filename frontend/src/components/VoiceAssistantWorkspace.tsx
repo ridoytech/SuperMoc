@@ -4,17 +4,24 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AudioLines,
+  Award,
   Check,
+  CheckCircle2,
   ChevronDown,
+  Clock,
+  Flame,
   Gauge,
   Keyboard,
   Loader2,
+  MessageCircle,
   Mic,
   MicOff,
   Phone,
   PhoneOff,
+  RefreshCw,
   RotateCcw,
   Send,
+  Sparkles,
   Volume2,
   Zap,
 } from 'lucide-react';
@@ -23,6 +30,7 @@ import { useToast } from '@/components/UiFeedback';
 import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
 
 type VoiceMode = 'free' | 'ielts' | 'coach' | 'debate';
+type PaceMode = 'patient' | 'natural' | 'fast';
 type CallPhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'muted';
 
 interface ChatTurn {
@@ -36,6 +44,19 @@ interface NeuralVoiceOption {
   id: string;
   label: string;
   available: boolean;
+}
+
+interface CoachFeedback {
+  kind: 'fix' | 'clean';
+  original?: string;
+  corrected?: string;
+  tip: string;
+}
+
+interface BandEstimate {
+  score: string;
+  breakdown: string;
+  tip: string;
 }
 
 type DecodedAudioPayload =
@@ -53,32 +74,161 @@ const BROWSER_VOICE_OPTION: NeuralVoiceOption = {
   available: true,
 };
 
-const MODE_OPTIONS: Array<{ id: VoiceMode; label: string; desc: string; opener: string }> = [
+const FREE_TOPICS = [
+  'Daily Life & Routines',
+  'Movies, Series & Music',
+  'Travel & Dream Places',
+  'Tech, AI & Social Media',
+  'Career & Future Goals',
+];
+
+const IELTS_CUE_CARDS = [
+  {
+    topic: 'A memorable place you visited',
+    prompt: 'Describe a memorable place you visited recently. Say where it is, who you went with, what you did there, and why you remember it.',
+  },
+  {
+    topic: 'A skill you want to learn',
+    prompt: 'Describe a practical skill you would like to learn. Say what it is, how you would learn it, how long it might take, and why it matters to you.',
+  },
+  {
+    topic: 'A person who inspired you',
+    prompt: 'Describe someone who has inspired you. Say who they are, how you know them, what they did, and why they influenced you.',
+  },
+  {
+    topic: 'A piece of technology you rely on',
+    prompt: 'Describe a piece of technology you use every day. Say what it is, when you got it, how you use it, and how life would be without it.',
+  },
+];
+
+const DEBATE_MOTIONS = [
+  'Remote work is better than working in an office.',
+  'AI will replace most teachers within ten years.',
+  'Social media does more harm than good for young people.',
+  'University degrees are no longer necessary for a great career.',
+  'Cities should ban private cars from downtown areas.',
+];
+
+const MODE_OPTIONS: Array<{
+  id: VoiceMode;
+  label: string;
+  badge: string;
+  desc: string;
+  opener: string;
+  accent: string;
+}> = [
   {
     id: 'free',
     label: 'Free Talk',
-    desc: 'Natural English conversation with live AI voice',
-    opener: "Hey! Ready whenever you are. What's on your mind today?",
+    badge: 'Casual Friend',
+    desc: 'Relaxed everyday chat — no corrections, no exam stress',
+    opener: "Hey! Good to talk with you. Pick any topic above or just tell me how your day's going!",
+    accent: '#0284c7',
   },
   {
     id: 'ielts',
     label: 'IELTS Speaking',
-    desc: 'Live IELTS examiner asking Part 1–3 follow-ups',
-    opener: "Hello! Welcome to your speaking practice. Do you work or are you a student right now?",
+    badge: 'Examiner Mode',
+    desc: 'Real Part 1, Part 2 Cue Card & Part 3 interview + Band score',
+    opener: "Hello! Welcome to your IELTS Speaking test. First, do you work or are you a student right now?",
+    accent: '#e25303',
   },
   {
     id: 'coach',
     label: 'Grammar Coach',
-    desc: 'Gentle live corrections and natural Band 8 phrasing',
-    opener: "Hi! Speak freely with me, and I'll gently polish any grammar slips. How was your day?",
+    badge: 'Band 8 Upgrade',
+    desc: 'Speaks back naturally and shows live grammar fix cards below',
+    opener: "Hi! Speak freely and take your time. After each sentence, I'll show a crisp Band 8 upgrade right below.",
+    accent: '#15803d',
   },
   {
     id: 'debate',
     label: 'Topic Debate',
-    desc: 'Lively 2-way discussion to sharpen fluency and ideas',
-    opener: 'Hi! Quick debate: does remote work make people happier or lonelier?',
+    badge: '2-Way Clash',
+    desc: 'Takes the opposite stance and pushes you to defend your ideas',
+    opener: "Ready to debate? I'll take the opposite side of the motion above. Give me your strongest opening argument!",
+    accent: '#be123c',
   },
 ];
+
+const PACE_OPTIONS: Array<{ value: PaceMode; label: string; hint: string }> = [
+  { value: 'patient', label: 'Patient (IELTS)', hint: 'Waits longer for uh/um & pauses' },
+  { value: 'natural', label: 'Natural', hint: 'Balanced conversational timing' },
+  { value: 'fast', label: 'Fast', hint: 'Quick replies for fluent speakers' },
+];
+
+const FILLER_WORD_RE =
+  /^(u+m+|u+h+|a+h+|a+a+|u+u+|h+m+|m+h+m*|m+m+|o+h+|o+|e+r+m*|e+r+|e+h+|h+u+h+|uh-?huh|mm-?hmm)$/i;
+
+const FILLER_PHRASES = [
+  'you know',
+  'i mean',
+  'let me think',
+  'how do i say',
+  'what is the word',
+  'one second',
+  'just a second',
+  'wait a second',
+  'let me see',
+];
+
+const TRAILING_CONNECTORS = new Set([
+  'and', 'or', 'but', 'so', 'because', 'since', 'though', 'although',
+  'if', 'when', 'while', 'where', 'which', 'who', 'whom', 'whose',
+  'that', 'to', 'for', 'of', 'in', 'on', 'at', 'with', 'from', 'by',
+  'as', 'like', 'just', 'well', 'maybe', 'actually', 'basically',
+  'really', 'very', 'then', 'also', 'even', 'still', 'about',
+  'the', 'a', 'an', 'my', 'your', 'his', 'her', 'our', 'their',
+  'this', 'these', 'those', 'i', 'we', 'they', 'he', 'she', 'it',
+  'is', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has',
+  'had', 'do', 'does', 'did', 'will', 'would', 'can', 'could',
+  'should', 'must', 'might', 'may', 'want', 'need', 'think',
+]);
+
+const BARGE_IN_TRIGGER_RE = /^(wait|stop|hold on|sorry|actually|excuse me|no|hey|pause|listen|okay|ok|but|hang on)\b/i;
+
+function normalizeToken(word: string): string {
+  return word.toLowerCase().replace(/[^a-z'-]/g, '');
+}
+
+function isOnlyFiller(text: string): boolean {
+  const lowered = text.toLowerCase().replace(/[.,!?;:\u2014]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!lowered) return true;
+  if (FILLER_PHRASES.some((p) => lowered === p)) return true;
+  const words = lowered.split(/\s+/).map(normalizeToken).filter(Boolean);
+  return words.length > 0 && words.every((w) => FILLER_WORD_RE.test(w) || w === 'well' || w === 'like' || w === 'so');
+}
+
+function endsWithHesitationOrIncomplete(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (/(\.\.\.|[,;:\-\u2014])$/.test(trimmed)) return true;
+  const lower = trimmed.toLowerCase();
+  if (FILLER_PHRASES.some((p) => lower.endsWith(p))) return true;
+  const parts = trimmed.split(/\s+/);
+  const last = normalizeToken(parts[parts.length - 1] || '');
+  return Boolean(last && (FILLER_WORD_RE.test(last) || TRAILING_CONNECTORS.has(last)));
+}
+
+function hasCompleteEndingPunct(text: string): boolean {
+  const trimmed = text.trim();
+  const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
+  return wordCount >= 4 && /[.?!]$/.test(trimmed) && !endsWithHesitationOrIncomplete(trimmed.slice(0, -1));
+}
+
+function getAdaptiveWaitMs(text: string, pace: PaceMode, hasFinal = false): number {
+  const table =
+    pace === 'patient'
+      ? { filler: 4500, incomplete: 3600, mid: 2450, complete: 1750, finalMid: 2050 }
+      : pace === 'natural'
+        ? { filler: 3200, incomplete: 2500, mid: 1650, complete: 1100, finalMid: 1350 }
+        : { filler: 2000, incomplete: 1500, mid: 900, complete: 600, finalMid: 720 };
+
+  if (isOnlyFiller(text)) return table.filler;
+  if (endsWithHesitationOrIncomplete(text)) return table.incomplete;
+  if (hasCompleteEndingPunct(text)) return table.complete;
+  return hasFinal ? table.finalMid : table.mid;
+}
 
 function splitSpeechClauses(
   buffer: string,
@@ -91,15 +241,15 @@ function splitSpeechClauses(
 
   while (work.length > 0) {
     const endMatch = work.match(/^([\s\S]*?[.!?])(?:\s+|$)/);
-    if (endMatch && endMatch[1].trim().length >= 8) {
+    if (endMatch && endMatch[1].trim().length >= 6) {
       ready.push(endMatch[1].trim());
       work = work.slice(endMatch[0].length);
       firstChunk = false;
       continue;
     }
     if (firstChunk) {
-      const pauseMatch = work.match(/^([\s\S]{20,}?[,;:\u2014])\s+/);
-      if (pauseMatch && pauseMatch[1].trim().length >= 20) {
+      const pauseMatch = work.match(/^([\s\S]{14,}?[,;:\u2014])\s+/);
+      if (pauseMatch && pauseMatch[1].trim().length >= 14) {
         ready.push(pauseMatch[1].trim());
         work = work.slice(pauseMatch[0].length);
         firstChunk = false;
@@ -117,12 +267,62 @@ function splitSpeechClauses(
   return { ready, rest: work };
 }
 
+function stripHiddenTagsForSpeech(raw: string): string {
+  const idx = raw.indexOf('[[');
+  const head = idx >= 0 ? raw.slice(0, idx) : raw;
+  return head.replace(/\s+\[$/, '').trimEnd();
+}
+
+function parseHiddenMetadata(raw: string): {
+  spokenText: string;
+  coachFeedback?: CoachFeedback;
+  bandEstimate?: BandEstimate;
+} {
+  let coachFeedback: CoachFeedback | undefined;
+  let bandEstimate: BandEstimate | undefined;
+
+  const fixMatch = raw.match(/\[\[FIX\|([^|\]]+)\|([^|\]]+)\|([^\]]+)\]\]/i);
+  if (fixMatch) {
+    coachFeedback = {
+      kind: 'fix',
+      original: fixMatch[1].trim(),
+      corrected: fixMatch[2].trim(),
+      tip: fixMatch[3].trim(),
+    };
+  } else {
+    const cleanMatch = raw.match(/\[\[CLEAN\|([^\]]+)\]\]/i);
+    if (cleanMatch) {
+      coachFeedback = {
+        kind: 'clean',
+        tip: cleanMatch[1].trim(),
+      };
+    }
+  }
+
+  const bandMatch = raw.match(/\[\[BAND\|([^|\]]+)\|([^|\]]+)\|([^\]]+)\]\]/i);
+  if (bandMatch) {
+    bandEstimate = {
+      score: bandMatch[1].trim(),
+      breakdown: bandMatch[2].trim(),
+      tip: bandMatch[3].trim(),
+    };
+  }
+
+  const spokenText = raw
+    .replace(/\[\[(?:FIX|CLEAN|BAND)[^\]]*\]\]/gi, '')
+    .replace(/\[\[.*$/s, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return { spokenText, coachFeedback, bandEstimate };
+}
+
 function isLikelyEcho(candidate: string, aiRecentText: string): boolean {
   const candNorm = candidate.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   const aiNorm = aiRecentText.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!candNorm || !aiNorm) return false;
 
-  if (aiNorm.includes(candNorm)) return true;
+  if (aiNorm.includes(candNorm) && candNorm.split(' ').length >= 2) return true;
 
   const cWords = candNorm.split(' ').filter((w) => w.length >= 3);
   if (cWords.length === 0) return false;
@@ -133,48 +333,14 @@ function isLikelyEcho(candidate: string, aiRecentText: string): boolean {
   for (const w of cWords) {
     if (aiWords.has(w)) hits++;
   }
-  return hits / cWords.length >= 0.52;
+  return hits / cWords.length >= 0.56;
 }
 
-const FILLER_WORD_RE = /^(u+m+|u+h+|h+m+|m+h+m*|a+h+|o+h+|o+|e+r+m*|e+h+|a+m+|m+m+|huh)$/i;
-
-const TRAILING_CONNECTORS = new Set([
-  'and', 'or', 'but', 'so', 'because', 'since', 'though', 'although',
-  'if', 'when', 'while', 'where', 'which', 'who', 'that', 'to', 'for',
-  'of', 'in', 'on', 'at', 'with', 'from', 'as', 'like', 'just', 'well',
-  'maybe', 'actually', 'basically', 'the', 'a', 'an', 'my', 'your',
-  'his', 'her', 'our', 'their', 'this', 'these', 'those', 'i',
-]);
-
-function normalizeToken(word: string): string {
-  return word.toLowerCase().replace(/[^a-z']/g, '');
-}
-
-function isOnlyFiller(text: string): boolean {
-  const words = text.trim().split(/\s+/).map(normalizeToken).filter(Boolean);
-  return words.length > 0 && words.every((w) => FILLER_WORD_RE.test(w));
-}
-
-function endsWithHesitationOrIncomplete(text: string): boolean {
-  const trimmed = text.trim();
-  if (!trimmed) return false;
-  if (/(\.\.\.|[,;:\-\u2014])$/.test(trimmed)) return true;
-  const parts = trimmed.split(/\s+/);
-  const last = normalizeToken(parts[parts.length - 1] || '');
-  return Boolean(last && (FILLER_WORD_RE.test(last) || TRAILING_CONNECTORS.has(last)));
-}
-
-function getAdaptiveWaitMs(text: string, fastMode: boolean, hasFinal = false): number {
-  if (isOnlyFiller(text)) {
-    return fastMode ? 1300 : 1700;
-  }
-  if (endsWithHesitationOrIncomplete(text)) {
-    return fastMode ? 650 : 950;
-  }
-  if (hasFinal) {
-    return fastMode ? 80 : 160;
-  }
-  return fastMode ? 190 : 340;
+function formatTimer(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, '0')}`;
 }
 
 interface SelectOption<T extends string | number> {
@@ -281,12 +447,23 @@ export default function VoiceAssistantWorkspace() {
   const toast = useToast();
 
   const [mode, setMode] = useState<VoiceMode>('ielts');
+  const [paceMode, setPaceMode] = useState<PaceMode>('patient');
   const [callActive, setCallActive] = useState(false);
   const [phase, setPhase] = useState<CallPhase>('idle');
   const [muted, setMuted] = useState(false);
   const [autoInterrupt, setAutoInterrupt] = useState(true);
-  const [fastEndpoint, setFastEndpoint] = useState(true);
-  const [speechRate, setSpeechRate] = useState(1.04);
+  const [speechRate, setSpeechRate] = useState(1.0);
+
+  // Mode-specific interactive state
+  const [freeTopic, setFreeTopic] = useState(FREE_TOPICS[0]);
+  const [ieltsPart, setIeltsPart] = useState<1 | 2 | 3>(1);
+  const [cueIdx, setCueIdx] = useState(0);
+  const [cuePhase, setCuePhase] = useState<'idle' | 'prep' | 'talk'>('idle');
+  const [cueSecLeft, setCueSecLeft] = useState(60);
+  const [bandEstimate, setBandEstimate] = useState<BandEstimate | null>(null);
+  const [coachFeedback, setCoachFeedback] = useState<CoachFeedback | null>(null);
+  const [debateIdx, setDebateIdx] = useState(0);
+  const [userStance, setUserStance] = useState<'for' | 'against'>('for');
 
   const [neuralVoices, setNeuralVoices] = useState<NeuralVoiceOption[]>([
     { id: 'us-female', label: 'Ava (US Natural Human)', available: true },
@@ -307,6 +484,8 @@ export default function VoiceAssistantWorkspace() {
   const [liveUserText, setLiveUserText] = useState('');
   const [liveAiText, setLiveAiText] = useState('');
   const [statusHint, setStatusHint] = useState('Tap Start Live Voice to begin talking');
+  const [hasDraftPending, setHasDraftPending] = useState(false);
+
   const haloDomRef = useRef<HTMLDivElement | null>(null);
   const ringDomRef = useRef<HTMLDivElement | null>(null);
   const orbDomRef = useRef<HTMLDivElement | null>(null);
@@ -315,10 +494,17 @@ export default function VoiceAssistantWorkspace() {
   const phaseRef = useRef<CallPhase>('idle');
   const mutedRef = useRef(false);
   const autoInterruptRef = useRef(true);
-  const fastEndpointRef = useRef(true);
-  const speechRateRef = useRef(1.04);
+  const paceModeRef = useRef<PaceMode>('patient');
+  const speechRateRef = useRef(1.0);
   const selectedVoiceIdRef = useRef('us-female');
   const modeRef = useRef<VoiceMode>('ielts');
+  const modeContextRef = useRef({
+    freeTopic: FREE_TOPICS[0],
+    ieltsPart: 1 as 1 | 2 | 3,
+    cueCard: IELTS_CUE_CARDS[0].prompt,
+    debateMotion: DEBATE_MOTIONS[0],
+    userStance: 'for' as 'for' | 'against',
+  });
   const userNameRef = useRef('');
   const turnsRef = useRef<ChatTurn[]>([]);
   const speechBlockedRef = useRef(false);
@@ -326,7 +512,11 @@ export default function VoiceAssistantWorkspace() {
 
   const recognitionRef = useRef<any>(null);
   const restartingRecRef = useRef(false);
+  const resultCursorRef = useRef(0);
+  const lastEvResultsLenRef = useRef(0);
+  const mobileAccumulatedRef = useRef('');
   const draftTranscriptRef = useRef('');
+  const lastCommittedUserRef = useRef<{ text: string; at: number } | null>(null);
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTranscriptAtRef = useRef(0);
   const lastVocalAtRef = useRef(0);
@@ -336,6 +526,7 @@ export default function VoiceAssistantWorkspace() {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const vadHotFramesRef = useRef(0);
+  const ambientRmsRef = useRef(0.015);
 
   const playCtxRef = useRef<AudioContext | null>(null);
   const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
@@ -348,6 +539,7 @@ export default function VoiceAssistantWorkspace() {
   const ttsStartedAtRef = useRef(0);
   const activeUtteranceTextRef = useRef('');
   const spokenTextRef = useRef('');
+  const liveAiTextRef = useRef('');
   const interruptedPrefixRef = useRef('');
   const streamDoneRef = useRef(true);
 
@@ -371,7 +563,6 @@ export default function VoiceAssistantWorkspace() {
       }
     }
 
-    // Wake Render backend + load available voices right away
     fetch(`${API_BASE}/api/voice/voices`)
       .then((r) => (r.ok ? r.json() : []))
       .then((list) => {
@@ -390,27 +581,48 @@ export default function VoiceAssistantWorkspace() {
       .finally(() => setServerWarming(false));
   }, []);
 
-  useEffect(() => {
-    mutedRef.current = muted;
-  }, [muted]);
-  useEffect(() => {
-    autoInterruptRef.current = autoInterrupt;
-  }, [autoInterrupt]);
-  useEffect(() => {
-    fastEndpointRef.current = fastEndpoint;
-  }, [fastEndpoint]);
+  useEffect(() => { mutedRef.current = muted; }, [muted]);
+  useEffect(() => { autoInterruptRef.current = autoInterrupt; }, [autoInterrupt]);
+  useEffect(() => { paceModeRef.current = paceMode; }, [paceMode]);
   useEffect(() => {
     speechRateRef.current = speechRate;
     if (activeSourceRef.current) {
       activeSourceRef.current.playbackRate.value = speechRate;
     }
   }, [speechRate]);
+  useEffect(() => { selectedVoiceIdRef.current = selectedVoiceId; }, [selectedVoiceId]);
+  useEffect(() => { modeRef.current = mode; }, [mode]);
+  useEffect(() => { liveAiTextRef.current = liveAiText; }, [liveAiText]);
   useEffect(() => {
-    selectedVoiceIdRef.current = selectedVoiceId;
-  }, [selectedVoiceId]);
+    modeContextRef.current = {
+      freeTopic,
+      ieltsPart,
+      cueCard: IELTS_CUE_CARDS[cueIdx].prompt,
+      debateMotion: DEBATE_MOTIONS[debateIdx],
+      userStance,
+    };
+  }, [freeTopic, ieltsPart, cueIdx, debateIdx, userStance]);
+
+  // IELTS Part 2 Cue Card countdown timer
   useEffect(() => {
-    modeRef.current = mode;
-  }, [mode]);
+    if (mode !== 'ielts' || ieltsPart !== 2 || cuePhase === 'idle') return;
+    const id = window.setInterval(() => {
+      setCueSecLeft((prev) => {
+        if (prev <= 1) {
+          if (cuePhase === 'prep') {
+            setCuePhase('talk');
+            toast.info('Prep time over — start speaking for 2 minutes!');
+            return 120;
+          }
+          setCuePhase('idle');
+          toast.success('2-minute Part 2 talk complete!');
+          return 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [mode, ieltsPart, cuePhase, toast]);
 
   const ensurePlaybackCtx = useCallback(async () => {
     if (typeof window === 'undefined') return null;
@@ -451,6 +663,53 @@ export default function VoiceAssistantWorkspace() {
     }
   }, []);
 
+  const scheduleDraftCommit = useCallback((delayOverride?: number, hasFinal = false) => {
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+    const targetWaitMs = getAdaptiveWaitMs(
+      draftTranscriptRef.current,
+      paceModeRef.current,
+      hasFinal,
+    );
+    const nextDelay = delayOverride ?? targetWaitMs;
+    silenceTimerRef.current = setTimeout(() => {
+      if (!callActiveRef.current || mutedRef.current) return;
+      const textToSend = draftTranscriptRef.current.trim();
+      if (!textToSend) {
+        setHasDraftPending(false);
+        return;
+      }
+
+      const now = performance.now();
+      const validVocalAt =
+        lastVocalAtRef.current > lastTranscriptAtRef.current &&
+        now - lastTranscriptAtRef.current < 5500
+          ? lastVocalAtRef.current
+          : 0;
+      const lastActivity = Math.max(lastTranscriptAtRef.current, validVocalAt);
+      const elapsed = now - lastActivity;
+
+      if (elapsed < targetWaitMs - 80) {
+        const remaining = Math.max(180, Math.round(targetWaitMs - elapsed));
+        scheduleDraftCommit(remaining, hasFinal);
+        return;
+      }
+
+      if (isOnlyFiller(textToSend)) {
+        draftTranscriptRef.current = '';
+        mobileAccumulatedRef.current = '';
+        lastTranscriptAtRef.current = 0;
+        setHasDraftPending(false);
+        setLiveUserText('');
+        setStatusHint('Listening — take your time, speak whenever ready');
+        return;
+      }
+
+      if (textToSend.length >= 2) {
+        commitSpokenTurnRef.current(textToSend);
+      }
+    }, nextDelay);
+  }, []);
+
   const startRecognitionLoop = useCallback(() => {
     if (typeof window === 'undefined') return;
     if (!callActiveRef.current || mutedRef.current || speechBlockedRef.current) return;
@@ -464,7 +723,6 @@ export default function VoiceAssistantWorkspace() {
     restartingRecRef.current = true;
     try {
       const rec = new SR();
-      // Android Chrome & iOS Safari drop or stall continuous Web Speech streams; single-utterance + auto-restart is far more reliable on phones.
       rec.continuous = !isMobileDevice;
       rec.interimResults = true;
       rec.lang = 'en-US';
@@ -474,81 +732,96 @@ export default function VoiceAssistantWorkspace() {
         speechErrCountRef.current = 0;
         if (!callActiveRef.current || mutedRef.current) return;
 
-        let fullCombined = '';
+        lastEvResultsLenRef.current = ev.results.length;
+        const startIdx = isMobileDevice ? 0 : Math.min(resultCursorRef.current, ev.results.length);
+
+        let sessionChunk = '';
         let lastResultFinal = false;
-        for (let i = 0; i < ev.results.length; i++) {
-          fullCombined += ev.results[i][0]?.transcript || '';
+        for (let i = startIdx; i < ev.results.length; i++) {
+          sessionChunk += ev.results[i][0]?.transcript || '';
           if (ev.results[i].isFinal) {
-            fullCombined += ' ';
+            sessionChunk += ' ';
             if (i === ev.results.length - 1) lastResultFinal = true;
           }
         }
-        const cleaned = fullCombined.replace(/\s+/g, ' ').trim();
-        if (!cleaned) return;
+        sessionChunk = sessionChunk.replace(/\s+/g, ' ').trim();
+        const combined = isMobileDevice
+          ? `${mobileAccumulatedRef.current} ${sessionChunk}`.replace(/\s+/g, ' ').trim()
+          : sessionChunk;
 
+        if (!combined) return;
+
+        // If AI is thinking or speaking, allow smooth Gemini-Live-style barge-in
         if (phaseRef.current === 'speaking' || phaseRef.current === 'thinking') {
           if (!autoInterruptRef.current) return;
-          const aiContext = `${spokenTextRef.current} ${activeUtteranceTextRef.current} ${liveAiText}`;
-          if (isLikelyEcho(cleaned, aiContext) || isOnlyFiller(cleaned)) {
+          const aiContext = `${spokenTextRef.current} ${activeUtteranceTextRef.current} ${liveAiTextRef.current}`;
+          if (isLikelyEcho(sessionChunk, aiContext) || isOnlyFiller(sessionChunk)) {
             return;
           }
-          if (performance.now() - ttsStartedAtRef.current < 850 && cleaned.split(/\s+/).length <= 2) {
+
+          const words = sessionChunk.split(/\s+/).filter(Boolean);
+          const msSinceTts = performance.now() - ttsStartedAtRef.current;
+          const isExplicitInterrupt = BARGE_IN_TRIGGER_RE.test(sessionChunk);
+
+          // If AI is STILL thinking and hasn't spoken a word yet, seamlessly extend the user's sentence!
+          if (
+            phaseRef.current === 'thinking' &&
+            !spokenTextRef.current &&
+            !activeUtteranceTextRef.current &&
+            lastCommittedUserRef.current &&
+            performance.now() - lastCommittedUserRef.current.at < 8000
+          ) {
+            const merged = `${lastCommittedUserRef.current.text} ${sessionChunk}`.replace(/\s+/g, ' ').trim();
+            lastCommittedUserRef.current = null;
+            // Remove the premature user+assistant turns so we re-send the full combined thought
+            if (turnsRef.current.length >= 2) {
+              turnsRef.current = turnsRef.current.slice(0, -2);
+              setTurnCount(turnsRef.current.length);
+            }
+            triggerBargeInRef.current(true);
+            lastTranscriptAtRef.current = performance.now();
+            draftTranscriptRef.current = merged;
+            setHasDraftPending(true);
+            setLiveUserText(merged);
+            setStatusHint('Got it — keep going, I am listening...');
+            scheduleDraftCommit(undefined, lastResultFinal);
             return;
           }
-          triggerBargeInRef.current();
+
+          // While AI is speaking: cut in swiftly on explicit barge-in words or 2+ real words
+          if (phaseRef.current === 'speaking') {
+            if (msSinceTts < 220 && !isExplicitInterrupt) return;
+            if (words.length < 2 && !isExplicitInterrupt) return;
+          }
+
+          triggerBargeInRef.current(true);
+          lastTranscriptAtRef.current = performance.now();
+          draftTranscriptRef.current = sessionChunk;
+          setHasDraftPending(true);
+          setLiveUserText(sessionChunk);
+          setStatusHint('Interrupted — go ahead, listening to you...');
+          scheduleDraftCommit(undefined, lastResultFinal);
+          return;
         }
 
         lastTranscriptAtRef.current = performance.now();
-        draftTranscriptRef.current = cleaned;
-        setLiveUserText(cleaned);
+        draftTranscriptRef.current = combined;
+        setHasDraftPending(!isOnlyFiller(combined) && combined.length >= 2);
+        setLiveUserText(combined);
 
-        if (isOnlyFiller(cleaned) || endsWithHesitationOrIncomplete(cleaned)) {
-          setStatusHint('Listening — take your time...');
+        if (isOnlyFiller(combined)) {
+          setStatusHint('Take your time — I am listening...');
+        } else if (endsWithHesitationOrIncomplete(combined)) {
+          setStatusHint('Still listening — finish your thought...');
+        } else {
+          setStatusHint(
+            paceModeRef.current === 'patient'
+              ? 'Listening patiently — pause anytime or tap Done'
+              : 'Listening...',
+          );
         }
 
-        const scheduleWait = (delayOverride?: number) => {
-          if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-          const targetWaitMs = getAdaptiveWaitMs(
-            draftTranscriptRef.current,
-            fastEndpointRef.current,
-            lastResultFinal,
-          );
-          const nextDelay = delayOverride ?? targetWaitMs;
-          silenceTimerRef.current = setTimeout(() => {
-            if (!callActiveRef.current || mutedRef.current) return;
-            const textToSend = draftTranscriptRef.current.trim();
-            if (!textToSend) return;
-
-            const now = performance.now();
-            const validVocalAt =
-              lastVocalAtRef.current > lastTranscriptAtRef.current &&
-              now - lastTranscriptAtRef.current < 4500
-                ? lastVocalAtRef.current
-                : 0;
-            const lastActivity = Math.max(lastTranscriptAtRef.current, validVocalAt);
-            const elapsed = now - lastActivity;
-
-            if (elapsed < targetWaitMs - 60) {
-              const remaining = Math.max(120, Math.round(targetWaitMs - elapsed));
-              scheduleWait(remaining);
-              return;
-            }
-
-            if (isOnlyFiller(textToSend)) {
-              draftTranscriptRef.current = '';
-              lastTranscriptAtRef.current = 0;
-              setLiveUserText('');
-              setStatusHint('Listening... take your time');
-              return;
-            }
-
-            if (textToSend.length >= 2) {
-              commitSpokenTurnRef.current(textToSend);
-            }
-          }, nextDelay);
-        };
-
-        scheduleWait();
+        scheduleDraftCommit(undefined, lastResultFinal);
       };
 
       rec.onerror = (ev: any) => {
@@ -584,22 +857,17 @@ export default function VoiceAssistantWorkspace() {
       rec.onend = () => {
         recognitionRef.current = null;
         restartingRecRef.current = false;
-        // On mobile (continuous=false), if user paused and speech ended before silenceTimer fired, flush the captured draft immediately.
-        if (
-          isMobileDevice &&
-          callActiveRef.current &&
-          !mutedRef.current &&
-          phaseRef.current === 'listening' &&
-          draftTranscriptRef.current.trim().length >= 2 &&
-          !isOnlyFiller(draftTranscriptRef.current)
-        ) {
-          const pending = draftTranscriptRef.current.trim();
-          if (silenceTimerRef.current) {
-            clearTimeout(silenceTimerRef.current);
-            silenceTimerRef.current = null;
+        resultCursorRef.current = 0;
+        lastEvResultsLenRef.current = 0;
+
+        // On mobile (continuous=false), preserve draft across automatic restarts so "uh/um" pauses never cut off the learner!
+        if (isMobileDevice && callActiveRef.current && !mutedRef.current && phaseRef.current === 'listening') {
+          if (draftTranscriptRef.current.trim()) {
+            mobileAccumulatedRef.current = draftTranscriptRef.current.trim();
+            scheduleDraftCommit(undefined, true);
           }
-          commitSpokenTurnRef.current(pending);
         }
+
         if (
           callActiveRef.current &&
           !mutedRef.current &&
@@ -608,7 +876,7 @@ export default function VoiceAssistantWorkspace() {
         ) {
           setTimeout(() => {
             startRecognitionLoop();
-          }, isMobileDevice ? 220 : 140);
+          }, isMobileDevice ? 180 : 120);
         }
       };
 
@@ -619,7 +887,7 @@ export default function VoiceAssistantWorkspace() {
     } finally {
       restartingRecRef.current = false;
     }
-  }, [liveAiText, toast]);
+  }, [scheduleDraftCommit, toast]);
 
   const stopRecognition = useCallback(() => {
     if (silenceTimerRef.current) {
@@ -628,6 +896,10 @@ export default function VoiceAssistantWorkspace() {
     }
     lastTranscriptAtRef.current = 0;
     lastVocalAtRef.current = 0;
+    resultCursorRef.current = 0;
+    lastEvResultsLenRef.current = 0;
+    mobileAccumulatedRef.current = '';
+    setHasDraftPending(false);
     const rec = recognitionRef.current;
     recognitionRef.current = null;
     restartingRecRef.current = false;
@@ -702,7 +974,6 @@ export default function VoiceAssistantWorkspace() {
           ttsStartedAtRef.current = performance.now();
           window.speechSynthesis.speak(utter);
 
-          // Safety timeout in case Chromium pauses speechSynthesis events
           window.setTimeout(finish, Math.max(4000, Math.min(18000, text.length * 110)));
         } catch {
           resolve();
@@ -726,7 +997,12 @@ export default function VoiceAssistantWorkspace() {
         if (!callActiveRef.current || !payload) continue;
 
         setPhaseSync('speaking');
-        setStatusHint('Speaking — speak or tap orb to interrupt');
+        setStatusHint(autoInterruptRef.current ? 'Speaking — just talk anytime to interrupt' : 'Speaking — tap orb to interrupt');
+
+        // Guarantee mic stays live while speaking for Gemini-Live barge-in
+        if (autoInterruptRef.current && !mutedRef.current && !recognitionRef.current && !speechBlockedRef.current) {
+          startRecognitionLoop();
+        }
 
         if (payload.kind === 'buffer' && ctx) {
           await playBuffer(ctx, payload.buf);
@@ -747,7 +1023,7 @@ export default function VoiceAssistantWorkspace() {
             ? 'Type your reply below — AI will answer in voice'
             : mutedRef.current
               ? 'Microphone muted'
-              : 'Listening... speak anytime',
+              : 'Listening — speak anytime',
         );
         if (!mutedRef.current && !recognitionRef.current && !speechBlockedRef.current) {
           startRecognitionLoop();
@@ -758,7 +1034,7 @@ export default function VoiceAssistantWorkspace() {
 
   const enqueueClause = useCallback(
     (clause: string) => {
-      const clean = clause.trim();
+      const clean = stripHiddenTagsForSpeech(clause).trim();
       if (!clean) return;
       if (!ttsAbortRef.current || ttsAbortRef.current.signal.aborted) {
         ttsAbortRef.current = new AbortController();
@@ -774,8 +1050,7 @@ export default function VoiceAssistantWorkspace() {
         const reqCtl = new AbortController();
         const onOuterAbort = () => reqCtl.abort();
         outerSignal.addEventListener('abort', onOuterAbort, { once: true });
-        // Edge Neural TTS responds in ~0.8s; 8.5s guard safely triggers browser voice if network stalls
-        const timeout = window.setTimeout(() => reqCtl.abort(), 8500);
+        const timeout = window.setTimeout(() => reqCtl.abort(), 7500);
 
         try {
           const res = await fetch(`${API_BASE}/api/voice/tts`, {
@@ -809,38 +1084,53 @@ export default function VoiceAssistantWorkspace() {
     [drainAudioQueue, ensurePlaybackCtx],
   );
 
-  const triggerBargeIn = useCallback(() => {
-    const partialSpoken = `${spokenTextRef.current} ${activeUtteranceTextRef.current ? activeUtteranceTextRef.current.split(/\s+/).slice(0, 6).join(' ') : ''}`.trim();
-    if (partialSpoken) {
-      interruptedPrefixRef.current = partialSpoken;
-    }
-
-    if (streamAbortRef.current) {
-      streamAbortRef.current.abort();
-      streamAbortRef.current = null;
-    }
-    streamDoneRef.current = true;
-    stopSpeechOutput();
-
-    const lastTurn = turnsRef.current[turnsRef.current.length - 1];
-    if (lastTurn?.role === 'assistant') {
-      lastTurn.interrupted = true;
-    }
-
-    setLiveAiText('');
-    vadHotFramesRef.current = 0;
-
-    if (callActiveRef.current) {
-      setPhaseSync(mutedRef.current ? 'muted' : 'listening');
-      setStatusHint(speechBlockedRef.current ? 'Interrupted — type your reply below' : 'Interrupted — listening to you...');
-      if (!mutedRef.current && !recognitionRef.current && !speechBlockedRef.current) {
-        startRecognitionLoop();
+  const triggerBargeIn = useCallback(
+    (preserveDraft = false) => {
+      const partialSpoken = `${spokenTextRef.current} ${activeUtteranceTextRef.current ? activeUtteranceTextRef.current.split(/\s+/).slice(0, 6).join(' ') : ''}`.trim();
+      if (partialSpoken) {
+        interruptedPrefixRef.current = partialSpoken;
       }
-    }
-  }, [setPhaseSync, startRecognitionLoop, stopSpeechOutput]);
+
+      if (streamAbortRef.current) {
+        streamAbortRef.current.abort();
+        streamAbortRef.current = null;
+      }
+      streamDoneRef.current = true;
+      stopSpeechOutput();
+
+      const lastTurn = turnsRef.current[turnsRef.current.length - 1];
+      if (lastTurn?.role === 'assistant') {
+        lastTurn.interrupted = true;
+      }
+
+      setLiveAiText('');
+      liveAiTextRef.current = '';
+      vadHotFramesRef.current = 0;
+
+      if (!preserveDraft) {
+        draftTranscriptRef.current = '';
+        mobileAccumulatedRef.current = '';
+        setHasDraftPending(false);
+        setLiveUserText('');
+      }
+
+      if (callActiveRef.current) {
+        setPhaseSync(mutedRef.current ? 'muted' : 'listening');
+        setStatusHint(
+          speechBlockedRef.current
+            ? 'Interrupted — type your reply below'
+            : 'Interrupted — go ahead, listening to you...',
+        );
+        if (!mutedRef.current && !recognitionRef.current && !speechBlockedRef.current) {
+          startRecognitionLoop();
+        }
+      }
+    },
+    [setPhaseSync, startRecognitionLoop, stopSpeechOutput],
+  );
 
   const sendUserMessage = useCallback(
-    async (text: string) => {
+    async (text: string, opts?: { wantsFeedback?: boolean }) => {
       const userClean = text.trim();
       if (!userClean) return;
 
@@ -851,10 +1141,10 @@ export default function VoiceAssistantWorkspace() {
       }
 
       if (phaseRef.current === 'speaking' || phaseRef.current === 'thinking') {
-        triggerBargeIn();
+        triggerBargeIn(false);
       }
 
-      const historySnapshot = turnsRef.current.slice(-12).map((t) => ({
+      const historySnapshot = turnsRef.current.slice(-10).map((t) => ({
         role: t.role,
         text: t.text,
       }));
@@ -874,18 +1164,22 @@ export default function VoiceAssistantWorkspace() {
       turnsRef.current = [...turnsRef.current, userTurn, aiTurn];
       setTurnCount(turnsRef.current.length);
 
+      lastCommittedUserRef.current = { text: userClean, at: performance.now() };
       setLiveUserText('');
+      setHasDraftPending(false);
       setLiveAiText('');
+      liveAiTextRef.current = '';
       spokenTextRef.current = '';
       streamDoneRef.current = false;
       setPhaseSync('thinking');
-      setStatusHint(serverWarming ? 'Connecting to voice server...' : 'Thinking...');
+      setStatusHint(serverWarming ? 'Connecting to voice engine...' : 'Thinking...');
 
       const ctl = new AbortController();
       streamAbortRef.current = ctl;
 
       let clauseBuffer = '';
-      let fullReply = '';
+      let rawReply = '';
+      let prevSpokenLen = 0;
       let firstClauseQueued = false;
 
       try {
@@ -895,6 +1189,10 @@ export default function VoiceAssistantWorkspace() {
           signal: ctl.signal,
           body: JSON.stringify({
             mode: modeRef.current,
+            modeContext: {
+              ...modeContextRef.current,
+              wantsFeedback: Boolean(opts?.wantsFeedback),
+            },
             userName: userNameRef.current || undefined,
             history: historySnapshot,
             message: userClean,
@@ -931,19 +1229,26 @@ export default function VoiceAssistantWorkspace() {
             try {
               const payload = JSON.parse(dataLine);
               if (evName === 'delta' && typeof payload.text === 'string') {
-                if (!fullReply && callActiveRef.current) {
-                  setStatusHint('Preparing voice...');
-                }
-                fullReply += payload.text;
-                clauseBuffer += payload.text;
-                aiTurn.text = fullReply;
-                setLiveAiText(fullReply);
+                rawReply += payload.text;
 
-                const { ready, rest } = splitSpeechClauses(clauseBuffer, false, !firstClauseQueued);
-                clauseBuffer = rest;
-                for (const cl of ready) {
-                  firstClauseQueued = true;
-                  enqueueClause(cl);
+                const cleanSpokenSoFar = stripHiddenTagsForSpeech(rawReply);
+                if (cleanSpokenSoFar.length > prevSpokenLen) {
+                  const newSlice = cleanSpokenSoFar.slice(prevSpokenLen);
+                  prevSpokenLen = cleanSpokenSoFar.length;
+                  if (!firstClauseQueued && callActiveRef.current) {
+                    setStatusHint('Preparing voice...');
+                  }
+                  clauseBuffer += newSlice;
+                  aiTurn.text = cleanSpokenSoFar;
+                  setLiveAiText(cleanSpokenSoFar);
+                  liveAiTextRef.current = cleanSpokenSoFar;
+
+                  const { ready, rest } = splitSpeechClauses(clauseBuffer, false, !firstClauseQueued);
+                  clauseBuffer = rest;
+                  for (const cl of ready) {
+                    firstClauseQueued = true;
+                    enqueueClause(cl);
+                  }
                 }
               } else if (evName === 'error') {
                 throw new Error(payload.message || 'Voice AI failed');
@@ -954,22 +1259,34 @@ export default function VoiceAssistantWorkspace() {
           }
         }
 
+        const parsedMeta = parseHiddenMetadata(rawReply);
+        aiTurn.text = parsedMeta.spokenText;
+        setLiveAiText(parsedMeta.spokenText);
+        liveAiTextRef.current = parsedMeta.spokenText;
+
+        if (parsedMeta.coachFeedback) {
+          setCoachFeedback(parsedMeta.coachFeedback);
+        }
+        if (parsedMeta.bandEstimate) {
+          setBandEstimate(parsedMeta.bandEstimate);
+        }
+
         streamDoneRef.current = true;
         const { ready } = splitSpeechClauses(clauseBuffer, true);
         for (const cl of ready) {
           enqueueClause(cl);
         }
 
-        if (!fullReply.trim()) {
+        if (!parsedMeta.spokenText.trim()) {
           turnsRef.current = turnsRef.current.filter((t) => t.id !== aiTurn.id);
           setTurnCount(turnsRef.current.length);
           if (callActiveRef.current) {
             setPhaseSync(mutedRef.current ? 'muted' : 'listening');
-            setStatusHint('Listening...');
+            setStatusHint('Listening — speak anytime');
           }
         } else if (!drainingQueueRef.current && audioQueueRef.current.length === 0 && callActiveRef.current) {
           setPhaseSync(mutedRef.current ? 'muted' : 'listening');
-          setStatusHint(speechBlockedRef.current ? 'Type your reply below' : 'Listening... speak anytime');
+          setStatusHint(speechBlockedRef.current ? 'Type your reply below' : 'Listening — speak anytime');
         }
       } catch (err: any) {
         if (ctl.signal.aborted) return;
@@ -1000,7 +1317,20 @@ export default function VoiceAssistantWorkspace() {
         silenceTimerRef.current = null;
       }
       draftTranscriptRef.current = '';
-      stopRecognition();
+      mobileAccumulatedRef.current = '';
+      setHasDraftPending(false);
+
+      const isMobileDevice =
+        typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+      if (isMobileDevice) {
+        stopRecognition();
+      } else {
+        // Keep desktop SpeechRecognition hot for instant Gemini-Live barge-in!
+        resultCursorRef.current = lastEvResultsLenRef.current;
+        lastTranscriptAtRef.current = 0;
+        lastVocalAtRef.current = 0;
+      }
       sendUserMessage(text);
     },
     [sendUserMessage, stopRecognition],
@@ -1018,7 +1348,11 @@ export default function VoiceAssistantWorkspace() {
     mutedRef.current = false;
     setLiveUserText('');
     setLiveAiText('');
+    liveAiTextRef.current = '';
+    setHasDraftPending(false);
     draftTranscriptRef.current = '';
+    mobileAccumulatedRef.current = '';
+    lastCommittedUserRef.current = null;
     interruptedPrefixRef.current = '';
 
     if (streamAbortRef.current) {
@@ -1094,6 +1428,12 @@ export default function VoiceAssistantWorkspace() {
       }
       const rms = Math.sqrt(sum / data.length);
       const scaled = mutedRef.current ? 0 : Math.min(1, rms * 5.2);
+
+      // Track quiet room ambient floor slowly
+      if (rms < ambientRmsRef.current * 1.8) {
+        ambientRmsRef.current = ambientRmsRef.current * 0.96 + rms * 0.04;
+      }
+
       if (phaseRef.current === 'listening') {
         if (haloDomRef.current) {
           haloDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.42).toFixed(3)}, ${(1 + scaled * 0.42).toFixed(3)}, 1)`;
@@ -1106,21 +1446,22 @@ export default function VoiceAssistantWorkspace() {
         }
       }
 
-      if (!mutedRef.current && phaseRef.current === 'listening' && rms > 0.025) {
+      if (!mutedRef.current && phaseRef.current === 'listening' && rms > Math.max(0.022, ambientRmsRef.current * 1.8)) {
         lastVocalAtRef.current = performance.now();
       }
 
+      // Snappy Gemini-Live RMS backup barge-in (only when clearly above ambient noise floor)
       if (
         autoInterruptRef.current &&
         !mutedRef.current &&
         phaseRef.current === 'speaking' &&
-        performance.now() - ttsStartedAtRef.current > 900
+        performance.now() - ttsStartedAtRef.current > 280
       ) {
-        if (rms > 0.13) {
+        if (rms > Math.max(0.088, ambientRmsRef.current * 3.4)) {
           vadHotFramesRef.current += 1;
-          if (vadHotFramesRef.current >= 12) {
+          if (vadHotFramesRef.current >= 7) {
             vadHotFramesRef.current = 0;
-            triggerBargeInRef.current();
+            triggerBargeInRef.current(true);
           }
         } else {
           vadHotFramesRef.current = Math.max(0, vadHotFramesRef.current - 1);
@@ -1133,6 +1474,19 @@ export default function VoiceAssistantWorkspace() {
     };
     rafIdRef.current = requestAnimationFrame(tick);
   }, []);
+
+  const speakOpener = useCallback(
+    (openerText: string) => {
+      turnsRef.current = [{ id: `a-open-${Date.now()}`, role: 'assistant', text: openerText }];
+      setTurnCount(1);
+      setLiveAiText(openerText);
+      liveAiTextRef.current = openerText;
+      spokenTextRef.current = '';
+      streamDoneRef.current = true;
+      enqueueClause(openerText);
+    },
+    [enqueueClause],
+  );
 
   async function startCall() {
     if (callActiveRef.current) return;
@@ -1149,22 +1503,16 @@ export default function VoiceAssistantWorkspace() {
         typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
       await ensurePlaybackCtx();
-      // On mobile browsers, opening getUserMedia alongside SpeechRecognition steals hardware mic focus so SpeechRecognition hears nothing.
       if (!isMobileDevice || !speechSupported) {
         await startMicVadMonitor().catch(() => {});
       }
 
       const modeInfo = MODE_OPTIONS.find((m) => m.id === mode) || MODE_OPTIONS[0];
       if (turnsRef.current.length === 0) {
-        turnsRef.current = [{ id: `a-open-${Date.now()}`, role: 'assistant', text: modeInfo.opener }];
-        setTurnCount(1);
-        setLiveAiText(modeInfo.opener);
-        spokenTextRef.current = '';
-        streamDoneRef.current = true;
-        enqueueClause(modeInfo.opener);
+        speakOpener(modeInfo.opener);
       } else {
         setPhaseSync('listening');
-        setStatusHint(speechBlockedRef.current ? 'Type your reply below' : 'Listening... speak anytime');
+        setStatusHint(speechBlockedRef.current ? 'Type your reply below' : 'Listening — speak anytime');
       }
       startRecognitionLoop();
     } catch (err: any) {
@@ -1186,7 +1534,7 @@ export default function VoiceAssistantWorkspace() {
     } else if (callActiveRef.current) {
       if (phaseRef.current === 'muted') {
         setPhaseSync('listening');
-        setStatusHint('Listening... speak anytime');
+        setStatusHint('Listening — speak anytime');
       }
       startRecognitionLoop();
     }
@@ -1198,10 +1546,10 @@ export default function VoiceAssistantWorkspace() {
       return;
     }
     if (phase === 'speaking' || phase === 'thinking') {
-      triggerBargeIn();
+      triggerBargeIn(false);
       return;
     }
-    if (draftTranscriptRef.current.trim()) {
+    if (draftTranscriptRef.current.trim() && !isOnlyFiller(draftTranscriptRef.current)) {
       commitSpokenTurn(draftTranscriptRef.current.trim());
     } else {
       toggleMute();
@@ -1209,25 +1557,92 @@ export default function VoiceAssistantWorkspace() {
   }
 
   function handleModeSwitch(nextMode: VoiceMode) {
+    if (nextMode === mode) return;
     setMode(nextMode);
     modeRef.current = nextMode;
+    turnsRef.current = [];
+    setTurnCount(0);
+    setCoachFeedback(null);
+    setBandEstimate(null);
+    setCuePhase('idle');
+    setCueSecLeft(60);
+    interruptedPrefixRef.current = '';
+    lastCommittedUserRef.current = null;
+
     if (callActiveRef.current) {
-      triggerBargeIn();
+      triggerBargeIn(false);
       const info = MODE_OPTIONS.find((m) => m.id === nextMode)!;
+      speakOpener(info.opener);
       toast.info(`Switched to ${info.label}`);
     }
   }
 
   function handleResetSession() {
     if (callActiveRef.current) {
-      triggerBargeIn();
+      triggerBargeIn(false);
     }
     turnsRef.current = [];
     setTurnCount(0);
+    setCoachFeedback(null);
+    setBandEstimate(null);
+    setCuePhase('idle');
+    setCueSecLeft(60);
     setLiveAiText('');
+    liveAiTextRef.current = '';
     setLiveUserText('');
     interruptedPrefixRef.current = '';
-    toast.info('Fresh voice session ready');
+    lastCommittedUserRef.current = null;
+    if (callActiveRef.current) {
+      const info = MODE_OPTIONS.find((m) => m.id === mode)!;
+      speakOpener(info.opener);
+    } else {
+      toast.info('Fresh voice session ready');
+    }
+  }
+
+  function handlePickFreeTopic(topic: string) {
+    setFreeTopic(topic);
+    modeContextRef.current.freeTopic = topic;
+    if (callActiveRef.current) {
+      sendUserMessage(`Let's chat casually about ${topic}.`);
+    }
+  }
+
+  function handleIeltsPart(part: 1 | 2 | 3) {
+    setIeltsPart(part);
+    modeContextRef.current.ieltsPart = part;
+    setCuePhase('idle');
+    setCueSecLeft(60);
+    if (callActiveRef.current) {
+      if (part === 2) {
+        const card = IELTS_CUE_CARDS[cueIdx];
+        speakOpener(`Let's move to Part 2. Here is your cue card: ${card.topic}. Tap Start 1-Min Prep or speak whenever you are ready.`);
+      } else if (part === 3) {
+        sendUserMessage("Let's move to IELTS Speaking Part 3 now. Ask me an analytical question.");
+      } else {
+        sendUserMessage("Let's practice IELTS Speaking Part 1 with a fresh personal question.");
+      }
+    }
+  }
+
+  function handleGetBandScore() {
+    if (turnsRef.current.filter((t) => t.role === 'user').length === 0) {
+      toast.info('Answer at least 1 question first to get a Band estimate.');
+      return;
+    }
+    sendUserMessage('Please give me my current IELTS Speaking Band estimate and one tip based on my answers.', {
+      wantsFeedback: true,
+    });
+  }
+
+  function handleNewDebateMotion(nextIdx?: number) {
+    const idx = nextIdx ?? (debateIdx + 1) % DEBATE_MOTIONS.length;
+    setDebateIdx(idx);
+    modeContextRef.current.debateMotion = DEBATE_MOTIONS[idx];
+    if (callActiveRef.current) {
+      const opp = userStance === 'for' ? 'AGAINST' : 'FOR';
+      speakOpener(`New debate motion: ${DEBATE_MOTIONS[idx]} I'll argue ${opp}. Hit me with your first point!`);
+    }
   }
 
   function handleSendTyped(e: React.FormEvent) {
@@ -1235,7 +1650,6 @@ export default function VoiceAssistantWorkspace() {
     const clean = typedDraft.trim();
     if (!clean) return;
     setTypedDraft('');
-    stopRecognition();
     sendUserMessage(clean);
   }
 
@@ -1243,6 +1657,8 @@ export default function VoiceAssistantWorkspace() {
     () => MODE_OPTIONS.find((m) => m.id === mode) || MODE_OPTIONS[0],
     [mode],
   );
+  const currentCueCard = IELTS_CUE_CARDS[cueIdx];
+  const currentMotion = DEBATE_MOTIONS[debateIdx];
 
   return (
     <main className="voice-shell">
@@ -1264,7 +1680,15 @@ export default function VoiceAssistantWorkspace() {
                 key={m.id}
                 type="button"
                 className={active ? 'on' : ''}
-                style={{ whiteSpace: 'nowrap', flex: 'none', position: 'relative', background: 'transparent' }}
+                style={{
+                  whiteSpace: 'nowrap',
+                  flex: 'none',
+                  position: 'relative',
+                  background: 'transparent',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
                 onClick={() => handleModeSwitch(m.id)}
               >
                 {active && (
@@ -1282,6 +1706,18 @@ export default function VoiceAssistantWorkspace() {
                     aria-hidden="true"
                   />
                 )}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'relative',
+                    zIndex: 1,
+                    width: 7,
+                    height: 7,
+                    borderRadius: 999,
+                    background: m.accent,
+                    opacity: active ? 1 : 0.45,
+                  }}
+                />
                 <span style={{ position: 'relative', zIndex: 1 }}>{m.label}</span>
               </button>
             );
@@ -1293,25 +1729,24 @@ export default function VoiceAssistantWorkspace() {
             type="button"
             className={`btn btn-sm btn-pill ${autoInterrupt ? 'btn-soft' : 'btn-ghost'}`}
             onClick={() => setAutoInterrupt((v) => !v)}
-            title="Speak anytime while AI is talking to interrupt immediately"
+            title="Speak anytime while AI is talking to interrupt immediately (like Gemini Live)"
           >
             <Zap size={13} />
             <span>Barge-in: {autoInterrupt ? 'On' : 'Tap'}</span>
           </button>
 
-          <button
-            type="button"
-            className={`btn btn-sm btn-pill ${fastEndpoint ? 'btn-soft' : 'btn-ghost'}`}
-            onClick={() => setFastEndpoint((v) => !v)}
-            title="Natural ~0.7s vs Fast ~0.45s pause wait"
-          >
-            <span>Pace: {fastEndpoint ? 'Fast' : 'Natural'}</span>
-          </button>
+          <PrettyVoiceSelect
+            ariaLabel="Listening patience"
+            icon={<Clock size={14} />}
+            value={paceMode}
+            onChange={(val) => setPaceMode(val as PaceMode)}
+            options={PACE_OPTIONS}
+          />
         </div>
       </div>
 
-      {/* Pure Voice-First Call Stage */}
-      <section className="voice-stage" aria-label="Live Voice Practice Stage">
+      {/* Mode-Themed Live Call Stage */}
+      <section className="voice-stage" data-voice-mode={mode} aria-label="Live Voice Practice Stage">
         <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -1319,6 +1754,17 @@ export default function VoiceAssistantWorkspace() {
                 {callActive ? (phase === 'speaking' ? 'Speaking' : phase === 'thinking' ? 'Thinking' : phase === 'muted' ? 'Muted' : 'Live Mic') : 'Ready'}
               </span>
               <strong style={{ fontSize: 15 }}>{activeModeInfo.label}</strong>
+              <span
+                className="voice-mode-tag"
+                style={{
+                  background: 'var(--mode-soft)',
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                }}
+              >
+                <span className="voice-mode-dot" />
+                {activeModeInfo.badge}
+              </span>
               {serverWarming && (
                 <span className="badge warn" style={{ fontSize: 11 }}>
                   <Loader2 size={11} className="spin" />
@@ -1336,9 +1782,9 @@ export default function VoiceAssistantWorkspace() {
               value={speechRate}
               onChange={(val) => setSpeechRate(Number(val))}
               options={[
-                { value: 0.95, label: '0.95x', hint: 'Relaxed pace' },
-                { value: 1.04, label: '1.04x (Natural)', hint: 'Balanced human flow' },
-                { value: 1.15, label: '1.15x (Fast)', hint: 'Brisk response' },
+                { value: 0.92, label: '0.92x (Slow)', hint: 'Easy to follow' },
+                { value: 1.0, label: '1.0x (Natural)', hint: 'Real human pace' },
+                { value: 1.12, label: '1.12x (Fast)', hint: 'Brisk reply' },
               ]}
             />
             <PrettyVoiceSelect
@@ -1354,8 +1800,226 @@ export default function VoiceAssistantWorkspace() {
           </div>
         </div>
 
+        {/* DISTINCT MODE-SPECIFIC INTERACTIVE PANEL */}
+        <AnimatePresence mode="wait">
+          {mode === 'free' && (
+            <motion.div
+              key="panel-free"
+              className="voice-mode-panel"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: EASE_APPLE }}
+            >
+              <div className="voice-mode-row">
+                <span className="voice-mode-tag">
+                  <MessageCircle size={13} />
+                  Pick a casual topic
+                </span>
+                <span style={{ fontSize: 11.5, color: 'var(--mut)' }}>No grammar grading · Just natural flow</span>
+              </div>
+              <div className="voice-chip-row">
+                {FREE_TOPICS.map((topic) => (
+                  <button
+                    key={topic}
+                    type="button"
+                    className={`voice-chip ${freeTopic === topic ? 'on' : ''}`}
+                    onClick={() => handlePickFreeTopic(topic)}
+                  >
+                    {topic}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {mode === 'ielts' && (
+            <motion.div
+              key="panel-ielts"
+              className="voice-mode-panel"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: EASE_APPLE }}
+            >
+              <div className="voice-mode-row">
+                <div className="voice-chip-row">
+                  {([1, 2, 3] as const).map((pt) => (
+                    <button
+                      key={pt}
+                      type="button"
+                      className={`voice-chip ${ieltsPart === pt ? 'on' : ''}`}
+                      onClick={() => handleIeltsPart(pt)}
+                    >
+                      Part {pt} {pt === 1 ? '· Intro' : pt === 2 ? '· Cue Card' : '· Discussion'}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="voice-chip"
+                  onClick={handleGetBandScore}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}
+                >
+                  <Award size={13} />
+                  <span>Get Band Score</span>
+                </button>
+              </div>
+
+              {ieltsPart === 2 && (
+                <div
+                  style={{
+                    borderTop: '1px solid var(--mode-border)',
+                    paddingTop: 8,
+                    display: 'grid',
+                    gap: 6,
+                    fontSize: 13,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <strong>{currentCueCard.topic}</strong>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {cuePhase === 'idle' ? (
+                        <button
+                          type="button"
+                          className="voice-chip on"
+                          onClick={() => {
+                            setCueSecLeft(60);
+                            setCuePhase('prep');
+                          }}
+                        >
+                          Start 1-Min Prep
+                        </button>
+                      ) : (
+                        <span className="badge ok tnum">
+                          <Clock size={12} />
+                          {cuePhase === 'prep' ? 'Prep' : 'Speak'} · {formatTimer(cueSecLeft)}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className="voice-chip"
+                        onClick={() => {
+                          setCueIdx((i) => (i + 1) % IELTS_CUE_CARDS.length);
+                          setCuePhase('idle');
+                          setCueSecLeft(60);
+                        }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                      >
+                        <RefreshCw size={11} />
+                        Next Card
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ color: 'var(--fg-2)', lineHeight: 1.4 }}>{currentCueCard.prompt}</div>
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {mode === 'coach' && (
+            <motion.div
+              key="panel-coach"
+              className="voice-mode-panel"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: EASE_APPLE }}
+            >
+              <div className="voice-mode-row">
+                <span className="voice-mode-tag">
+                  <Sparkles size={13} />
+                  Live Grammar &amp; Band 8 Upgrade
+                </span>
+                <span style={{ fontSize: 11.5, color: 'var(--mut)' }}>Automatic after every sentence you say</span>
+              </div>
+              {coachFeedback ? (
+                coachFeedback.kind === 'fix' ? (
+                  <div style={{ display: 'grid', gap: 4, fontSize: 13 }}>
+                    <div>
+                      <span style={{ color: 'var(--mut)', fontWeight: 500 }}>You said: </span>
+                      <span className="voice-fix-old">{coachFeedback.original}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                      <div>
+                        <span style={{ color: 'var(--mut)', fontWeight: 500 }}>Band 8: </span>
+                        <span className="voice-fix-new">{coachFeedback.corrected}</span>
+                      </div>
+                      {coachFeedback.corrected && (
+                        <button
+                          type="button"
+                          className="voice-chip"
+                          onClick={() => enqueueClause(coachFeedback.corrected!)}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                        >
+                          <Volume2 size={12} />
+                          Hear
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--mut)' }}>Tip: {coachFeedback.tip}</div>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: '#15803d', fontSize: 13, fontWeight: 600 }}>
+                    <CheckCircle2 size={15} />
+                    <span>{coachFeedback.tip}</span>
+                  </div>
+                )
+              ) : (
+                <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                  Speak naturally — your mistake fix and a Band 8 upgraded sentence will appear right here automatically.
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {mode === 'debate' && (
+            <motion.div
+              key="panel-debate"
+              className="voice-mode-panel"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: EASE_APPLE }}
+            >
+              <div className="voice-mode-row">
+                <span className="voice-mode-tag">
+                  <Flame size={13} />
+                  Debate Motion · You: {userStance.toUpperCase()} · AI: {userStance === 'for' ? 'AGAINST' : 'FOR'}
+                </span>
+                <button
+                  type="button"
+                  className="voice-chip"
+                  onClick={() => handleNewDebateMotion()}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                >
+                  <RefreshCw size={11} />
+                  New Motion
+                </button>
+              </div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--fg)' }}>&ldquo;{currentMotion}&rdquo;</div>
+              <div className="voice-chip-row">
+                <button
+                  type="button"
+                  className={`voice-chip ${userStance === 'for' ? 'on' : ''}`}
+                  onClick={() => setUserStance('for')}
+                >
+                  I Agree (For)
+                </button>
+                <button
+                  type="button"
+                  className={`voice-chip ${userStance === 'against' ? 'on' : ''}`}
+                  onClick={() => setUserStance('against')}
+                >
+                  I Disagree (Against)
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Center Reactive Voice Orb */}
-        <div style={{ display: 'grid', justifyItems: 'center', gap: 16, margin: '8px 0' }}>
+        <div style={{ display: 'grid', justifyItems: 'center', gap: 14, margin: '4px 0' }}>
           <motion.div
             className="voice-orb-wrap"
             role="button"
@@ -1370,7 +2034,7 @@ export default function VoiceAssistantWorkspace() {
                 handleOrbClick();
               }
             }}
-            aria-label={callActive ? (phase === 'speaking' ? 'Tap to interrupt AI' : 'Tap to mute or send') : 'Start live voice'}
+            aria-label={callActive ? (phase === 'speaking' ? 'Tap to interrupt AI' : 'Tap to send or mute') : 'Start live voice'}
           >
             <motion.div
               ref={haloDomRef}
@@ -1433,13 +2097,13 @@ export default function VoiceAssistantWorkspace() {
             </div>
           </motion.div>
 
-          <div style={{ textAlign: 'center', maxWidth: 520, minHeight: 46, display: 'grid', gap: 4 }}>
+          <div style={{ textAlign: 'center', maxWidth: 540, minHeight: 46, display: 'grid', gap: 4 }}>
             <motion.div
               key={statusHint}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: EASE_APPLE }}
-              style={{ fontSize: 13.5, fontWeight: 600, color: phase === 'speaking' ? 'var(--ad)' : 'var(--fg-2)' }}
+              style={{ fontSize: 13.5, fontWeight: 600, color: phase === 'speaking' ? 'var(--mode-accent)' : 'var(--fg-2)' }}
             >
               {statusHint}
             </motion.div>
@@ -1469,6 +2133,19 @@ export default function VoiceAssistantWorkspace() {
               ) : null}
             </AnimatePresence>
           </div>
+
+          {mode === 'ielts' && bandEstimate && (
+            <div className="voice-card-inline">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span className="voice-mode-tag">
+                  <Award size={13} />
+                  Estimated Band {bandEstimate.score}
+                </span>
+                <span style={{ fontSize: 11.5, color: 'var(--mut)' }}>{bandEstimate.breakdown}</span>
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--fg-2)' }}>Tip: {bandEstimate.tip}</div>
+            </div>
+          )}
         </div>
 
         {/* Bottom Call Dock */}
@@ -1477,14 +2154,14 @@ export default function VoiceAssistantWorkspace() {
             <motion.button
               type="button"
               className="btn btn-primary btn-pill"
-              style={{ padding: '12px 26px', fontSize: 15 }}
+              style={{ padding: '12px 26px', fontSize: 15, background: 'var(--mode-accent)', borderColor: 'var(--mode-accent)' }}
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.96 }}
               transition={SPRING_SNAPPY}
               onClick={startCall}
             >
               <Phone size={17} />
-              <span>Start Live Voice</span>
+              <span>Start {activeModeInfo.label}</span>
             </motion.button>
           ) : (
             <>
@@ -1497,11 +2174,27 @@ export default function VoiceAssistantWorkspace() {
                 <span>{muted ? 'Unmute' : 'Mute'}</span>
               </button>
 
+              {phase === 'listening' && hasDraftPending && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-pill"
+                  style={{ background: '#15803d', borderColor: '#15803d' }}
+                  onClick={() => {
+                    if (draftTranscriptRef.current.trim()) {
+                      commitSpokenTurn(draftTranscriptRef.current.trim());
+                    }
+                  }}
+                >
+                  <Send size={15} />
+                  <span>Done Speaking</span>
+                </button>
+              )}
+
               {(phase === 'speaking' || phase === 'thinking') && (
                 <button
                   type="button"
                   className="btn btn-soft btn-pill"
-                  onClick={triggerBargeIn}
+                  onClick={() => triggerBargeIn(false)}
                 >
                   <Zap size={16} />
                   <span>Interrupt &amp; Speak</span>

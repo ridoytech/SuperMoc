@@ -3,6 +3,15 @@ import { ConfigService } from '@nestjs/config';
 
 export type VoiceMode = 'free' | 'ielts' | 'coach' | 'debate';
 
+export interface VoiceModeContext {
+  freeTopic?: string;
+  ieltsPart?: 1 | 2 | 3;
+  cueCard?: string;
+  wantsFeedback?: boolean;
+  debateMotion?: string;
+  userStance?: 'for' | 'against';
+}
+
 export interface VoiceHistoryTurn {
   role: 'user' | 'assistant';
   text: string;
@@ -15,57 +24,110 @@ export class VoiceService {
 
   constructor(private readonly config: ConfigService) {}
 
-  private buildSystemPrompt(mode: VoiceMode, userName?: string): string {
+  private buildSystemPrompt(mode: VoiceMode, userName?: string, ctx?: VoiceModeContext): string {
     const first = String(userName || '').trim().split(/\s+/)[0] || 'there';
     const base =
-      `You are SuperMoc Voice, an ultra-responsive live English conversation partner talking to ${first}.\n` +
+      `You are SuperMoc Voice, a fast, natural live English conversation partner talking to ${first} (an English learner preparing for IELTS).\n` +
       `CRITICAL VOICE RULES:\n` +
       `- Speak in natural, warm, conversational spoken English ONLY.\n` +
-      `- Keep every reply crisp and concise: 1 to 3 short sentences (usually 15–40 words total) so conversation moves at real-time speed.\n` +
+      `- Keep spoken replies crisp and punchy: 1 to 2 short sentences (usually 14–34 words) so the chat feels live and instant.\n` +
       `- NEVER use markdown, bullet points, numbered lists, emojis, or asterisks.\n` +
-      `- Always end with a quick natural question or hook when appropriate so the learner keeps speaking.\n` +
-      `- If the previous assistant message notes "[interrupted mid-sentence]", seamlessly acknowledge the user's interruption and respond directly to what they just said without repeating the cut-off reply.\n`;
+      `- Ignore filler sounds like "uh", "um", "ah", "hmm", "er" when understanding ${first}'s meaning.\n` +
+      `- If the previous assistant message notes "[user interrupted mid-sentence here]", seamlessly acknowledge the interruption and respond directly to ${first}'s new point without repeating the cut-off reply.\n`;
 
     if (mode === 'ielts') {
+      if (ctx?.wantsFeedback) {
+        return (
+          base +
+          `MODE: IELTS SPEAKING EXAMINER — BAND ESTIMATE.\n` +
+          `- Based on ${first}'s recent answers in this chat, give a brief encouraging spoken summary (2 sentences, no lists) covering fluency, vocabulary, and grammar with one practical tip.\n` +
+          `- At the VERY END on a new line, append ONLY ONE hidden tag:\n` +
+          `[[BAND|<score e.g. 6.5>|<Fluency X · Vocab X · Grammar X>|<one concise action tip>]]`
+        );
+      }
+      const part = ctx?.ieltsPart === 2 ? 2 : ctx?.ieltsPart === 3 ? 3 : 1;
+      if (part === 2) {
+        return (
+          base +
+          `MODE: IELTS SPEAKING EXAMINER (PART 2 — LONG TURN CUE CARD).\n` +
+          `- Current cue card: "${ctx?.cueCard || 'Describe a memorable place you visited recently.'}".\n` +
+          `- Act like a real Cambridge examiner: NO grammar corrections mid-test.\n` +
+          `- React briefly in 1 short phrase, then ask ONE rounding-off follow-up question tied to their story (or invite them to keep elaborating if they barely started).`
+        );
+      }
+      if (part === 3) {
+        return (
+          base +
+          `MODE: IELTS SPEAKING EXAMINER (PART 3 — ABSTRACT DISCUSSION).\n` +
+          `- Current theme: "${ctx?.cueCard || 'society, technology, and future trends'}".\n` +
+          `- Act like a real Cambridge examiner: NO grammar corrections mid-test.\n` +
+          `- Give a neutral 3–6 word acknowledgment, then ask ONE deeper, analytical "why / how / future impact" question to push for Band 7–8 reasoning.`
+        );
+      }
       return (
         base +
-        `MODE: IELTS SPEAKING EXAMINER.\n` +
-        `- Conduct a natural, encouraging IELTS Speaking Part 1/2/3 session.\n` +
-        `- Ask one clear IELTS question at a time, give a 1-phrase natural reaction to their answer, and ask a smooth follow-up.`
+        `MODE: IELTS SPEAKING EXAMINER (PART 1 — EVERYDAY INTERVIEW).\n` +
+        `- Act like a real, polite Cambridge examiner: NO grammar corrections mid-test.\n` +
+        `- Briefly acknowledge ${first}'s answer, then ask ONE crisp personal Part 1 question (hometown, work/study, hobbies, routines, food, or travel).`
       );
     }
+
     if (mode === 'coach') {
       return (
         base +
-        `MODE: REAL-TIME SPOKEN GRAMMAR COACH.\n` +
-        `- Listen carefully to ${first}'s English. If they made a grammar or word-choice mistake, gently give the natural corrected sentence first in one short phrase, then reply naturally to keep the chat going.`
+        `MODE: REAL-TIME GRAMMAR & BAND 8 COACH.\n` +
+        `- Respond warmly to ${first}'s message in 1–2 short spoken sentences. Only mention a better phrase verbally if there is a clear mistake.\n` +
+        `- At the VERY END on a new line, ALWAYS append EXACTLY ONE hidden metadata tag for the UI card (never read brackets aloud):\n` +
+        `  - If there is a grammar/word-choice mistake OR a much more natural Band 8 upgrade:\n` +
+        `    [[FIX|<short phrase user said>|<natural Band 8 corrected phrase>|<concise 4-8 word tip>]]\n` +
+        `  - If the user's English was already clear and natural:\n` +
+        `    [[CLEAN|<short 4-7 word praise>]]`
       );
     }
+
     if (mode === 'debate') {
+      const motion = ctx?.debateMotion || 'Remote work is better than working in an office.';
+      const userSide = ctx?.userStance === 'against' ? 'AGAINST' : 'FOR';
+      const aiSide = userSide === 'FOR' ? 'AGAINST' : 'FOR';
       return (
         base +
-        `MODE: FLUENCY TOPIC DEBATE.\n` +
-        `- Have a lively, friendly 2-way discussion on IELTS-style topics (technology, cities, education, environment, lifestyle). Share a brief viewpoint and challenge ${first} to explain theirs.`
+        `MODE: SHARP, FRIENDLY TOPIC DEBATE OPPONENT.\n` +
+        `- Motion: "${motion}".\n` +
+        `- ${first} argues ${userSide}. You MUST passionately yet respectfully argue ${aiSide}.\n` +
+        `- NEVER agree fully with ${first}. Acknowledge their point in 3–5 words, give ONE crisp counter-argument or real-life example for the ${aiSide} side, and end with a direct challenge question.`
       );
     }
+
+    const topic = ctx?.freeTopic || 'everyday life';
     return (
       base +
-      `MODE: FREE ENGLISH TALK.\n` +
-      `- Chat like a friendly native speaker at high conversational pace about everyday life, goals, work, study, or hobbies.`
+      `MODE: CASUAL FREE TALK FRIEND.\n` +
+      `- Topic vibe: ${topic}.\n` +
+      `- Chat like a relaxed, curious native-speaking friend using natural contractions ("that's", "you'd", "pretty cool").\n` +
+      `- NO grammar corrections, NO IELTS examiner tone, NO debate pushback — just fun, warm 2-way conversation ending with a light question.`
     );
   }
 
   private getFastModelPool(): string[] {
+    // Benchmarked live TTFT: nemotron-3.5-lightning (388ms), nemotron-3-nano-omni (467ms),
+    // openrouter/free (543ms), nemotron-3-ultra-550b (564ms).
     const preferred = [
       'nvidia/nemotron-3.5-lightning:free',
-      'google/gemma-4-26b-a4b-it:free',
-      'google/gemma-4-31b-it:free',
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
       'openrouter/free',
+      'nvidia/nemotron-3-ultra-550b-a55b:free',
     ];
+    const skipDead = new Set([
+      'baidu/ernie-5.5-flash-preview:free',
+      'meta-llama/llama-3.3-70b-instruct:free',
+      'mistralai/mistral-small-3.1-24b-instruct:free',
+      'qwen/qwen3-next-80b-a3b-instruct:free',
+      'meta-llama/llama-3.2-3b-instruct:free',
+    ]);
     const configured = (this.config.get<string>('AI_TEXT_MODELS') || '')
       .split(',')
       .map((s) => s.trim())
-      .filter(Boolean);
+      .filter((s) => Boolean(s) && !skipDead.has(s));
     const pool = Array.from(new Set([...preferred, ...configured]));
     if (this.lastFastestModel && pool.includes(this.lastFastestModel)) {
       return [this.lastFastestModel, ...pool.filter((m) => m !== this.lastFastestModel)];
@@ -85,6 +147,7 @@ export class VoiceService {
     timeoutMs: number,
     onFirstToken: () => boolean,
     onDelta: (chunk: string) => void,
+    maxTokens = 115,
   ): Promise<string> {
     const reqCtl = new AbortController();
     const onOuterAbort = () => reqCtl.abort();
@@ -108,7 +171,7 @@ export class VoiceService {
           model,
           stream: true,
           temperature: 0.65,
-          max_tokens: 110,
+          max_tokens: maxTokens,
           reasoning: { enabled: false },
           messages,
         }),
@@ -171,6 +234,7 @@ export class VoiceService {
   async streamReply(
     params: {
       mode?: VoiceMode;
+      modeContext?: VoiceModeContext;
       userName?: string;
       history?: VoiceHistoryTurn[];
       message: string;
@@ -189,8 +253,15 @@ export class VoiceService {
         ? params.mode
         : 'free';
 
+    const maxTokens =
+      mode === 'ielts' && params.modeContext?.wantsFeedback
+        ? 185
+        : mode === 'coach'
+          ? 165
+          : 110;
+
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
-      { role: 'system', content: this.buildSystemPrompt(mode, params.userName) },
+      { role: 'system', content: this.buildSystemPrompt(mode, params.userName, params.modeContext) },
     ];
 
     const recent = (Array.isArray(params.history) ? params.history : []).slice(-10);
@@ -255,9 +326,10 @@ export class VoiceService {
           apiKey,
           messages,
           primaryCtl.signal,
-          4500,
+          3800,
           () => claimWin(primary, secondaryCtl),
           onDelta,
+          maxTokens,
         );
 
         const secondaryPromise = new Promise<string>((resolve, reject) => {
@@ -271,13 +343,14 @@ export class VoiceService {
               apiKey,
               messages,
               secondaryCtl.signal,
-              4500,
+              3800,
               () => claimWin(secondary, primaryCtl),
               onDelta,
+              maxTokens,
             ).then(resolve, reject);
           };
 
-          hedgeTimer = setTimeout(startSecondary, 650);
+          hedgeTimer = setTimeout(startSecondary, 400);
           primaryPromise.catch(() => {
             if (hedgeTimer) {
               clearTimeout(hedgeTimer);
@@ -317,6 +390,7 @@ export class VoiceService {
             return true;
           },
           onDelta,
+          maxTokens,
         );
         if (text) return text;
       } catch (err: any) {
