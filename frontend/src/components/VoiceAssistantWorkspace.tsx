@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  AudioLines,
   Award,
   Check,
   CheckCircle2,
@@ -478,7 +477,7 @@ export default function VoiceAssistantWorkspace() {
 
   const haloDomRef = useRef<HTMLDivElement | null>(null);
   const ringDomRef = useRef<HTMLDivElement | null>(null);
-  const orbDomRef = useRef<HTMLDivElement | null>(null);
+  const waveBarRefs = useRef<Array<HTMLSpanElement | null>>([]);
 
   const callActiveRef = useRef(false);
   const phaseRef = useRef<CallPhase>('idle');
@@ -582,6 +581,15 @@ export default function VoiceAssistantWorkspace() {
   useEffect(() => { selectedVoiceIdRef.current = selectedVoiceId; }, [selectedVoiceId]);
   useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => { liveAiTextRef.current = liveAiText; }, [liveAiText]);
+  useEffect(() => {
+    if (phase !== 'listening') {
+      waveBarRefs.current.forEach((el) => {
+        if (el) el.style.transform = '';
+      });
+      if (haloDomRef.current) haloDomRef.current.style.transform = '';
+      if (ringDomRef.current) ringDomRef.current.style.transform = '';
+    }
+  }, [phase]);
   useEffect(() => {
     modeContextRef.current = {
       ieltsPart,
@@ -1366,7 +1374,9 @@ export default function VoiceAssistantWorkspace() {
     analyserRef.current = null;
     if (haloDomRef.current) haloDomRef.current.style.transform = '';
     if (ringDomRef.current) ringDomRef.current.style.transform = '';
-    if (orbDomRef.current) orbDomRef.current.style.transform = '';
+    waveBarRefs.current.forEach((el) => {
+      if (el) el.style.transform = '';
+    });
     setPhaseSync('idle');
     setStatusHint('Tap Start Live Voice to begin talking');
   }, [setPhaseSync, stopRecognition, stopSpeechOutput]);
@@ -1406,6 +1416,8 @@ export default function VoiceAssistantWorkspace() {
     analyserRef.current = analyser;
 
     const data = new Uint8Array(analyser.fftSize);
+    const freqData = new Uint8Array(analyser.frequencyBinCount);
+    const binOffsets = [16, 12, 9, 6, 4, 2, 4, 6, 9, 12, 16];
     const tick = () => {
       if (!callActiveRef.current || !analyserRef.current) return;
       analyserRef.current.getByteTimeDomainData(data);
@@ -1423,14 +1435,27 @@ export default function VoiceAssistantWorkspace() {
       }
 
       if (phaseRef.current === 'listening') {
+        analyserRef.current.getByteFrequencyData(freqData);
+        const now = performance.now() / 1000;
         if (haloDomRef.current) {
-          haloDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.42).toFixed(3)}, ${(1 + scaled * 0.42).toFixed(3)}, 1)`;
+          haloDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.22).toFixed(3)}, ${(1 + scaled * 0.34).toFixed(3)}, 1)`;
         }
         if (ringDomRef.current) {
-          ringDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.28).toFixed(3)}, ${(1 + scaled * 0.28).toFixed(3)}, 1)`;
+          ringDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.045).toFixed(3)}, ${(1 + scaled * 0.09).toFixed(3)}, 1)`;
         }
-        if (orbDomRef.current) {
-          orbDomRef.current.style.transform = `scale3d(${(1 + scaled * 0.08).toFixed(3)}, ${(1 + scaled * 0.08).toFixed(3)}, 1)`;
+        for (let i = 0; i < binOffsets.length; i++) {
+          const bar = waveBarRefs.current[i];
+          if (!bar) continue;
+          const b = binOffsets[i];
+          const rawEnergy = mutedRef.current
+            ? 0
+            : (freqData[b] + freqData[Math.min(freqData.length - 1, b + 1)]) / 510;
+          const centerWeight = 1 - Math.abs(i - 5) * 0.07;
+          const idleRipple = mutedRef.current ? 0.14 : 0.2 + 0.06 * Math.sin(now * 3.4 + i * 0.72);
+          const level = mutedRef.current
+            ? 0.14
+            : Math.min(1, Math.max(idleRipple, (rawEnergy * 0.92 + scaled * 0.58) * centerWeight + 0.1));
+          bar.style.transform = `scaleY(${level.toFixed(3)})`;
         }
       }
 
@@ -1959,14 +1984,14 @@ export default function VoiceAssistantWorkspace() {
           )}
         </AnimatePresence>
 
-        {/* Center Reactive Voice Orb */}
-        <div style={{ display: 'grid', justifyItems: 'center', gap: 14, margin: '4px 0' }}>
+        {/* Center Reactive Acoustic Waveform */}
+        <div style={{ display: 'grid', justifyItems: 'center', gap: 16, margin: '8px 0' }}>
           <motion.div
-            className="voice-orb-wrap"
+            className={`voice-wave-wrap ${phase}`}
             role="button"
             tabIndex={0}
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.96 }}
+            whileHover={{ scale: 1.025 }}
+            whileTap={{ scale: 0.97 }}
             transition={SPRING_SNAPPY}
             onClick={handleOrbClick}
             onKeyDown={(e) => {
@@ -1979,62 +2004,42 @@ export default function VoiceAssistantWorkspace() {
           >
             <motion.div
               ref={haloDomRef}
-              className="voice-orb-halo"
+              className="voice-wave-glow"
               animate={
                 phase === 'listening'
                   ? { opacity: 0.95 }
                   : phase === 'speaking'
-                    ? { scale: 1.18, opacity: 0.95 }
-                    : { scale: [1, 1.07, 1], opacity: callActive ? 0.85 : [0.35, 0.55, 0.35] }
-              }
-              transition={
-                phase === 'idle' || phase === 'muted'
-                  ? { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }
-                  : { duration: 0.16, ease: 'easeOut' }
-              }
-            />
-            <motion.div
-              ref={ringDomRef}
-              className="voice-orb-ring"
-              animate={
-                phase === 'listening'
-                  ? { opacity: 0.85 }
-                  : phase === 'speaking'
-                    ? { scale: [1, 1.18, 1], opacity: [0.6, 0.25, 0.6] }
-                    : { scale: [1, 1.05, 1], opacity: 0.25 }
+                    ? { scale: [1, 1.12, 1], opacity: [0.65, 1, 0.65] }
+                    : phase === 'thinking'
+                      ? { scale: [1, 1.06, 1], opacity: [0.45, 0.8, 0.45] }
+                      : { scale: [1, 1.04, 1], opacity: callActive ? 0.55 : [0.28, 0.46, 0.28] }
               }
               transition={
                 phase === 'listening'
-                  ? { duration: 0.15 }
+                  ? { duration: 0.14 }
                   : { duration: phase === 'speaking' ? 1.1 : 2.8, repeat: Infinity, ease: 'easeInOut' }
               }
             />
+            <div ref={ringDomRef} className="voice-wave-aura" aria-hidden="true" />
             {(phase === 'listening' || phase === 'speaking') && (
               <motion.div
-                className="voice-orb-ring"
-                initial={{ scale: 0.92, opacity: 0.5 }}
-                animate={{ scale: [0.95, 1.4], opacity: [0.42, 0] }}
-                transition={{ duration: phase === 'speaking' ? 1.15 : 1.75, repeat: Infinity, ease: 'easeOut' }}
+                className="voice-wave-ripple"
+                initial={{ scale: 0.96, opacity: 0.42 }}
+                animate={{ scaleX: [0.98, 1.16], scaleY: [0.98, 1.32], opacity: [0.36, 0] }}
+                transition={{ duration: phase === 'speaking' ? 1.15 : 1.9, repeat: Infinity, ease: 'easeOut' }}
+                aria-hidden="true"
               />
             )}
-            <div ref={orbDomRef} className={`voice-orb ${phase}`}>
-              {phase === 'thinking' ? (
-                <Loader2 size={42} strokeWidth={2} className="spin" />
-              ) : phase === 'speaking' ? (
-                <div className="voice-bars" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                  <span />
-                  <span />
-                </div>
-              ) : phase === 'listening' ? (
-                <Mic size={40} strokeWidth={2} />
-              ) : phase === 'muted' ? (
-                <MicOff size={38} strokeWidth={2} />
-              ) : (
-                <AudioLines size={42} strokeWidth={2} />
-              )}
+            <div className="voice-wave-bars" aria-hidden="true">
+              {Array.from({ length: 11 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  ref={(el) => {
+                    waveBarRefs.current[idx] = el;
+                  }}
+                  className="voice-wave-bar"
+                />
+              ))}
             </div>
           </motion.div>
 
