@@ -1644,7 +1644,8 @@ export default function AdminPortalPage() {
                 </div>
                 <span className="badge tnum">{users.length} users</span>
               </div>
-              <table className="admin-table responsive-cards">
+              <div style={{ overflowX: 'auto' }}>
+                <table className="admin-table responsive-cards">
                 <thead>
                   <tr>
                     <th>ID</th>
@@ -1701,40 +1702,50 @@ export default function AdminPortalPage() {
                         )}
                       </td>
                       <td data-label="Attempts" className="tnum" style={{ fontWeight: 600 }}>{u._count?.attempts || 0}</td>
-                      <td data-label="Joined" className="tnum" style={{ color: 'var(--mut)' }}>
-                        {new Date(u.createdAt).toLocaleString()}
+                      <td data-label="Joined" className="tnum" style={{ color: 'var(--mut)', whiteSpace: 'nowrap' }} title={new Date(u.createdAt).toLocaleString()}>
+                        {new Date(u.createdAt).toLocaleDateString()}
                       </td>
                       <td data-label="Actions" style={{ textAlign: 'right' }}>
                         <div className="admin-actions-row">
                           {(tmStatus === 'NONE' || tmStatus === 'REJECTED') && (
-                            <button
+                            <motion.button
                               type="button"
+                              whileHover={{ scale: 1.04 }}
+                              whileTap={{ scale: 0.95 }}
+                              transition={SPRING_SNAPPY}
+                              title="Ask for 10 Min Contents"
+                              aria-label={`Ask ${u.name} for 10 Min Contents`}
                               className="btn btn-sm btn-pill"
                               style={{
-                                background: TEN_MIN_RED_SOFT,
-                                color: TEN_MIN_RED,
+                                height: 32,
+                                padding: '0 12px',
+                                background: '#ffffff',
                                 border: `1px solid ${TEN_MIN_RED_BORDER}`,
-                                fontWeight: 600,
+                                boxShadow: '0 1px 4px rgba(236, 33, 40, 0.14), inset 0 1px 0 rgba(255,255,255,0.9)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
                               }}
                               disabled={busyActionId === `tenmin-offer-${u.id}`}
                               onClick={() => handleTenMinAction(u.id, u.name, 'offer')}
                             >
                               {busyActionId === `tenmin-offer-${u.id}` ? (
-                                <Loader2 size={13} className="spin" />
+                                <Loader2 size={14} className="spin" color={TEN_MIN_RED} />
                               ) : (
-                                <TenMinLogo height={14} />
+                                <TenMinLogo height={18} />
                               )}
-                              <span>Ask for 10 Min Contents</span>
-                            </button>
+                            </motion.button>
                           )}
                           {tmStatus === 'OFFERED' && (
                             <button
                               type="button"
+                              title="Cancel 10 Min Offer"
                               className="btn btn-ghost btn-sm btn-pill"
+                              style={{ height: 32 }}
                               disabled={busyActionId === `tenmin-revoke-${u.id}`}
                               onClick={() => handleTenMinAction(u.id, u.name, 'revoke')}
                             >
-                              Cancel Offer
+                              Cancel
                             </button>
                           )}
                           {tmStatus === 'REQUESTED' && (
@@ -1743,6 +1754,7 @@ export default function AdminPortalPage() {
                                 type="button"
                                 className="btn btn-sm btn-pill"
                                 style={{
+                                  height: 32,
                                   background: TEN_MIN_RED,
                                   color: '#ffffff',
                                   fontWeight: 600,
@@ -1760,6 +1772,7 @@ export default function AdminPortalPage() {
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-sm btn-pill"
+                                style={{ height: 32 }}
                                 disabled={busyActionId === `tenmin-reject-${u.id}`}
                                 onClick={() => handleTenMinAction(u.id, u.name, 'reject')}
                               >
@@ -1770,16 +1783,19 @@ export default function AdminPortalPage() {
                           {tmStatus === 'APPROVED' && (
                             <button
                               type="button"
+                              title="Revoke 10 Minute School Access"
                               className="btn btn-ghost btn-sm btn-pill"
+                              style={{ height: 32 }}
                               disabled={busyActionId === `tenmin-revoke-${u.id}`}
                               onClick={() => handleTenMinAction(u.id, u.name, 'revoke')}
                             >
-                              Revoke 10MS
+                              Revoke
                             </button>
                           )}
                           <button
                             type="button"
                             className="btn btn-danger btn-sm btn-pill"
+                            style={{ height: 32 }}
                             aria-label={`Delete ${u.name}`}
                             disabled={busyActionId === `del-user-${u.id}`}
                             onClick={() => handleDeleteUser(u.id, u.name)}
@@ -1799,6 +1815,7 @@ export default function AdminPortalPage() {
                   )}
                 </tbody>
               </table>
+              </div>
             </div>
 
             <div className="ios-group">
