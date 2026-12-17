@@ -39,19 +39,31 @@ enum DeckOrigin {
   CUSTOM
 }
 
+enum TenMinAccessStatus {
+  NONE
+  OFFERED
+  REQUESTED
+  APPROVED
+  REJECTED
+}
+
 model User {
-  id               Int                    @id @default(autoincrement())
-  name             String                 @db.VarChar(120)
-  phone            String?                @unique @db.VarChar(32)
-  email            String?                @unique @db.VarChar(180)
-  googleId         String?                @unique @db.VarChar(120)
-  passwordHash     String?                @db.VarChar(255)
-  dailyVocabTarget Int                    @default(10)
-  dailyParaTarget  Int                    @default(10)
-  createdAt        DateTime               @default(now())
-  attempts         TestAttempt[]
-  practiceDecks    PracticeDeck[]
-  practiceProgress UserPracticeProgress[]
+  id                Int                    @id @default(autoincrement())
+  name              String                 @db.VarChar(120)
+  phone             String?                @unique @db.VarChar(32)
+  email             String?                @unique @db.VarChar(180)
+  googleId          String?                @unique @db.VarChar(120)
+  passwordHash      String?                @db.VarChar(255)
+  dailyVocabTarget  Int                    @default(10)
+  dailyParaTarget   Int                    @default(10)
+  tenMinStatus      TenMinAccessStatus     @default(NONE)
+  tenMinOfferedAt   DateTime?
+  tenMinRequestedAt DateTime?
+  tenMinApprovedAt  DateTime?
+  createdAt         DateTime               @default(now())
+  attempts          TestAttempt[]
+  practiceDecks     PracticeDeck[]
+  practiceProgress  UserPracticeProgress[]
 
   @@map("users")
 }

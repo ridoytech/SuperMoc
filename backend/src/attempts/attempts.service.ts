@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 
@@ -184,6 +184,18 @@ export class AttemptsService {
       where: { id: params.mockTestId },
     });
     if (!test) throw new NotFoundException('Mock test not found');
+    if (!test.isPublic) {
+      if (!params.userId) {
+        throw new ForbiddenException('10 Minute School access requires an approved account.');
+      }
+      const u = await this.prisma.user.findUnique({
+        where: { id: Number(params.userId) },
+        select: { tenMinStatus: true },
+      });
+      if (u?.tenMinStatus !== 'APPROVED') {
+        throw new ForbiddenException('10 Minute School access requires admin approval.');
+      }
+    }
 
     if (test.module === 'SPEAKING') {
       const parts = Array.isArray(test.partsJson) ? (test.partsJson as any[]) : [];

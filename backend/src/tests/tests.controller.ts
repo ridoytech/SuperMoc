@@ -67,8 +67,16 @@ export class TestsController {
   }
 
   @Get(':id')
-  getTest(@Param('id', ParseIntPipe) id: number, @Query('includeKey') includeKey?: string) {
-    return this.testsService.getTestById(id, includeKey === 'true');
+  getTest(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('includeKey') includeKey?: string,
+    @Query('userId') userId?: string,
+  ) {
+    return this.testsService.getTestById(
+      id,
+      includeKey === 'true',
+      userId ? Number(userId) : undefined,
+    );
   }
 
   @Post('prepare-markdown')

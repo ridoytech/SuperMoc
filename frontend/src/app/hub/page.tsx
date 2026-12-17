@@ -4,10 +4,12 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { AudioLines, BookA, BookOpen, ChevronRight, Headphones, Mic, PenLine, Repeat } from 'lucide-react';
+import { AudioLines, BookA, BookOpen, CheckCircle2, ChevronRight, Clock, Headphones, LockOpen, Mic, PenLine, Repeat, Send } from 'lucide-react';
 import { apiFetch, getAuthUser, MODULE_CATALOG, ModuleKey } from '@/lib/api';
 import { PracticeGrowthChart, PracticeSeriesPoint } from '@/components/PracticeGrowthChart';
 import { AnimatedNumber, EASE_APPLE, SPRING_SNAPPY, StaggerGroup, StaggerItem } from '@/components/MotionPrimitives';
+import TenMinLogo, { TEN_MIN_RED, TEN_MIN_RED_BORDER, TEN_MIN_RED_SOFT } from '@/components/TenMinLogo';
+import { useToast } from '@/components/UiFeedback';
 
 const MODULE_ICONS: Record<ModuleKey, any> = {
   LISTENING: Headphones,
@@ -18,6 +20,7 @@ const MODULE_ICONS: Record<ModuleKey, any> = {
 
 export default function ModuleHubPage() {
   const router = useRouter();
+  const toast = useToast();
   const [tests, setTests] = useState<any[]>([]);
   const [attempts, setAttempts] = useState<any[]>([]);
   const [stats, setStats] = useState<any>(null);
@@ -26,6 +29,9 @@ export default function ModuleHubPage() {
     paraphrase: { totalItems: number; completed: number; todayCleared: number; dailyTarget: number };
     series7d: PracticeSeriesPoint[];
   } | null>(null);
+  const [tenMinStatus, setTenMinStatus] = useState<'NONE' | 'OFFERED' | 'REQUESTED' | 'APPROVED' | 'REJECTED'>('NONE');
+  const [tenMinLectures, setTenMinLectures] = useState<any[]>([]);
+  const [tenMinBusy, setTenMinBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [userName, setUserName] = useState('');
 
@@ -41,16 +47,44 @@ export default function ModuleHubPage() {
       apiFetch<any[]>('/tests'),
       apiFetch<any>(`/attempts?userId=${auth.id}`),
       apiFetch<any>(`/practice/overview?userId=${auth.id}`),
+      apiFetch<any>(`/ten-min/status?userId=${auth.id}`).catch(() => ({ status: 'NONE' })),
     ])
-      .then(([testRows, attemptData, pracData]) => {
+      .then(async ([testRows, attemptData, pracData, tmStatus]) => {
         setTests(testRows || []);
         setAttempts(attemptData?.attempts || []);
         setStats(attemptData?.stats || null);
         setPracticeOverview(pracData || null);
+        const st = tmStatus?.status || 'NONE';
+        setTenMinStatus(st);
+        if (st === 'APPROVED') {
+          try {
+            const mods = await apiFetch<any>(`/ten-min/modules?userId=${auth.id}`);
+            setTenMinLectures(mods?.lectures || []);
+          } catch {}
+        }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [router]);
+
+  async function handleRequestTenMin() {
+    const auth = getAuthUser();
+    if (!auth || tenMinBusy) return;
+    setTenMinBusy(true);
+    try {
+      const res = await apiFetch<any>('/ten-min/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: auth.id }),
+      });
+      setTenMinStatus(res?.status || 'REQUESTED');
+      toast.success('10 Minute School content request sent to Admin!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to send request.');
+    } finally {
+      setTenMinBusy(false);
+    }
+  }
 
   function formatAttemptResult(a: any) {
     if (a.bandScore != null) return `Band ${Number(a.bandScore).toFixed(1)}`;
@@ -107,6 +141,176 @@ export default function ModuleHubPage() {
           </strong>
         </StaggerItem>
       </StaggerGroup>
+
+      {/* Private 10 Minute School Exclusive Content Card (only shown when offered/requested/approved) */}
+      {(tenMinStatus === 'OFFERED' || tenMinStatus === 'REQUESTED' || tenMinStatus === 'APPROVED') && (
+        <motion.section
+          style={{ marginBottom: 24 }}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: EASE_APPLE }}
+        >
+          <div
+            className="card"
+            style={{
+              padding: 20,
+              borderRadius: 18,
+              border: `1.5px solid ${TEN_MIN_RED_BORDER}`,
+              background: `linear-gradient(135deg, ${TEN_MIN_RED_SOFT} 0%, var(--surface) 62%)`,
+              boxShadow: '0 8px 24px -12px rgba(236, 33, 40, 0.22)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+                <div
+                  style={{
+                    background: '#ffffff',
+                    padding: '8px 12px',
+                    borderRadius: 12,
+                    border: `1px solid ${TEN_MIN_RED_BORDER}`,
+                    flex: 'none',
+                  }}
+                >
+                  <TenMinLogo height={28} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#1c1917' }}>
+                      10 Minute School IELTS Modules
+                    </h2>
+                    <span
+                      className="badge"
+                      style={{
+                        background: TEN_MIN_RED,
+                        color: '#ffffff',
+                        borderColor: TEN_MIN_RED,
+                        fontSize: 11,
+                      }}
+                    >
+                      Private Batch
+                    </span>
+                  </div>
+                  <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--mut)' }}>
+                    {tenMinStatus === 'OFFERED'
+                      ? 'Admin unlocked an invitation for you. Request access to unlock Lecture 2 & Lecture 3 Listening practices.'
+                      : tenMinStatus === 'REQUESTED'
+                        ? 'Your request has been sent to Admin. Once approved, all modules will unlock automatically.'
+                        : 'Unlocked module by module: Lecture 2 (Form Completion & Extra Practice) + Lecture 3 (Table Completion).'}
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ flex: 'none' }}>
+                {tenMinStatus === 'OFFERED' && (
+                  <button
+                    type="button"
+                    disabled={tenMinBusy}
+                    onClick={handleRequestTenMin}
+                    className="btn btn-pill"
+                    style={{
+                      background: TEN_MIN_RED,
+                      color: '#ffffff',
+                      fontWeight: 600,
+                      padding: '10px 18px',
+                      boxShadow: '0 6px 16px rgba(236, 33, 40, 0.28)',
+                    }}
+                  >
+                    <Send size={15} />
+                    <span>{tenMinBusy ? 'Requesting...' : 'Request 10 Min Contents'}</span>
+                  </button>
+                )}
+                {tenMinStatus === 'REQUESTED' && (
+                  <span
+                    className="badge"
+                    style={{
+                      background: TEN_MIN_RED_SOFT,
+                      color: TEN_MIN_RED,
+                      borderColor: TEN_MIN_RED_BORDER,
+                      padding: '8px 14px',
+                      fontSize: 13,
+                      fontWeight: 600,
+                    }}
+                  >
+                    <Clock size={14} />
+                    <span>Waiting Admin Approval</span>
+                  </span>
+                )}
+                {tenMinStatus === 'APPROVED' && (
+                  <Link
+                    href="/ten-minute"
+                    className="btn btn-pill"
+                    style={{
+                      background: TEN_MIN_RED,
+                      color: '#ffffff',
+                      fontWeight: 600,
+                      padding: '10px 18px',
+                      boxShadow: '0 6px 16px rgba(236, 33, 40, 0.25)',
+                    }}
+                  >
+                    <LockOpen size={15} />
+                    <span>Open Modules</span>
+                    <ChevronRight size={15} />
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {tenMinStatus === 'APPROVED' && tenMinLectures.length > 0 && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                  gap: 12,
+                  marginTop: 16,
+                  paddingTop: 14,
+                  borderTop: `1px solid ${TEN_MIN_RED_BORDER}`,
+                }}
+              >
+                {tenMinLectures.map((lec) => {
+                  const totalItems = (lec.categories || []).reduce((s: number, c: any) => s + (c.tests?.length || 0), 0);
+                  return (
+                    <Link
+                      key={lec.id}
+                      href={`/ten-minute?lecture=${lec.id}`}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 10,
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        background: '#ffffff',
+                        border: `1px solid ${TEN_MIN_RED_BORDER}`,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                          <CheckCircle2 size={14} color={TEN_MIN_RED} />
+                          <strong style={{ fontSize: 14.5, color: '#1c1917' }}>{lec.title}</strong>
+                        </div>
+                        <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                          {(lec.categories || []).map((c: any) => `${c.label} (${c.tests?.length || 0})`).join(' · ')}
+                        </div>
+                      </div>
+                      <span
+                        className="badge tnum"
+                        style={{
+                          background: TEN_MIN_RED_SOFT,
+                          color: TEN_MIN_RED,
+                          borderColor: TEN_MIN_RED_BORDER,
+                          flex: 'none',
+                        }}
+                      >
+                        {totalItems} sets →
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </motion.section>
+      )}
 
       {/* 2x2 Apple Fitness/Shortcuts Style Module Tiles */}
       <StaggerGroup

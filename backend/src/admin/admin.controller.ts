@@ -57,6 +57,36 @@ export class AdminController {
   }
 
   @UseGuards(AdminGuard)
+  @Post('users/:id/ten-min/offer')
+  offerTenMin(@Param('id', ParseIntPipe) id: number) {
+    return this.adminService.updateUserTenMinStatus(id, 'OFFER');
+  }
+
+  @UseGuards(AdminGuard)
+  @Post('users/:id/ten-min/approve')
+  approveTenMin(@Param('id', ParseIntPipe) id: number) {
+    return this.adminService.updateUserTenMinStatus(id, 'APPROVE');
+  }
+
+  @UseGuards(AdminGuard)
+  @Post('users/:id/ten-min/reject')
+  rejectTenMin(@Param('id', ParseIntPipe) id: number) {
+    return this.adminService.updateUserTenMinStatus(id, 'REJECT');
+  }
+
+  @UseGuards(AdminGuard)
+  @Post('users/:id/ten-min/revoke')
+  revokeTenMin(@Param('id', ParseIntPipe) id: number) {
+    return this.adminService.updateUserTenMinStatus(id, 'REVOKE');
+  }
+
+  @UseGuards(AdminGuard)
+  @Get('tests')
+  listAllTests() {
+    return this.adminService.listAllTests();
+  }
+
+  @UseGuards(AdminGuard)
   @Get('attempts')
   listAttempts() {
     return this.adminService.listRecentAttempts();

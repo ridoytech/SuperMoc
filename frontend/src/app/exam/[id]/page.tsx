@@ -21,6 +21,7 @@ import { countWords } from '@/lib/blankUtils';
 import { extractPassageBlocks } from '@/lib/passageFormatter';
 import QuestionRenderer, { collectPartQuestions, getPartQuestionRange } from '@/components/QuestionRenderer';
 import SpeakingRunner from '@/components/SpeakingRunner';
+import TenMinLogo, { TEN_MIN_RED, TEN_MIN_RED_BORDER, TEN_MIN_RED_SOFT } from '@/components/TenMinLogo';
 import {
   ExamMarkFloatingPopover,
   ExamMarkToolbar,
@@ -75,7 +76,9 @@ export default function ExamPage() {
   });
 
   useEffect(() => {
-    apiFetch(`/tests/${id}`)
+    const authUser = getAuthUser();
+    const qs = authUser?.id ? `?userId=${authUser.id}` : '';
+    apiFetch(`/tests/${id}${qs}`)
       .then((d) => {
         setTest(d);
         setRemainingSec(d.durationSec || 3600);
@@ -295,6 +298,8 @@ export default function ExamPage() {
   if (!test) return null;
 
   const moduleSlug = String(test.module || 'LISTENING').toLowerCase();
+  const isTenMin = Boolean(test?.book?.slug?.startsWith('10ms-'));
+  const backHref = isTenMin ? '/ten-minute' : `/modules/${moduleSlug}`;
   const totalParts =
     parts.length > 0
       ? parts.length
@@ -305,44 +310,70 @@ export default function ExamPage() {
           : 2;
 
   if (!started) {
+    const startPart = parts[0] || {};
+    const startNums = collectPartQuestions(startPart, getPartQuestionRange(test.module, 0, startPart)).nums;
     return (
       <main className="page" style={{ maxWidth: 560 }}>
         <div style={{ marginBottom: 14 }}>
           <Link
-            href={`/modules/${moduleSlug}`}
+            href={backHref}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: 2,
-              color: 'var(--a)',
+              color: isTenMin ? TEN_MIN_RED : 'var(--a)',
               fontSize: 15,
               fontWeight: 500,
             }}
           >
             <ChevronLeft size={20} strokeWidth={2} />
-            <span>{moduleSlug[0].toUpperCase() + moduleSlug.slice(1)}</span>
+            <span>{isTenMin ? '10 Minute School Modules' : moduleSlug[0].toUpperCase() + moduleSlug.slice(1)}</span>
           </Link>
         </div>
 
-        <div className="card" style={{ padding: 28 }}>
-          <span className="badge" style={{ marginBottom: 10 }}>
-            {test.module[0] + test.module.slice(1).toLowerCase()}
-          </span>
+        <div
+          className="card"
+          style={{
+            padding: 28,
+            borderColor: isTenMin ? TEN_MIN_RED_BORDER : undefined,
+            borderTop: isTenMin ? `4px solid ${TEN_MIN_RED}` : undefined,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+            <span
+              className="badge"
+              style={
+                isTenMin
+                  ? { background: TEN_MIN_RED_SOFT, color: TEN_MIN_RED, borderColor: TEN_MIN_RED_BORDER }
+                  : undefined
+              }
+            >
+              {isTenMin ? '10 Minute School · Listening' : test.module[0] + test.module.slice(1).toLowerCase()}
+            </span>
+            {isTenMin && <TenMinLogo height={24} />}
+          </div>
           <h1 className="app-title" style={{ margin: '0 0 8px', fontSize: 26 }}>
             {test.title}
           </h1>
           <p style={{ color: 'var(--mut)', margin: '0 0 22px', fontSize: 14.5 }}>
-            {test.module === 'LISTENING'
-              ? `${tracks.length} audio ${tracks.length === 1 ? 'track' : 'tracks'} · Duration ${fmtTime(test.durationSec)} (including review time)`
-              : test.module === 'READING'
-                ? '3 passages · Up to 40 questions · Duration 60:00'
-                : test.module === 'SPEAKING'
-                  ? '3 speaking parts (Interview, Cue Card, Discussion) · Target 15:00'
-                  : 'Task 1 & Task 2 academic writing · Duration 60:00'}
+            {isTenMin
+              ? `${startNums.length || 10} questions · ${tracks.length} audio track · Duration ${fmtTime(test.durationSec)}`
+              : test.module === 'LISTENING'
+                ? `${tracks.length} audio ${tracks.length === 1 ? 'track' : 'tracks'} · Duration ${fmtTime(test.durationSec)} (including review time)`
+                : test.module === 'READING'
+                  ? '3 passages · Up to 40 questions · Duration 60:00'
+                  : test.module === 'SPEAKING'
+                    ? '3 speaking parts (Interview, Cue Card, Discussion) · Target 15:00'
+                    : 'Task 1 & Task 2 academic writing · Duration 60:00'}
           </p>
-          <button type="button" className="btn btn-primary btn-full" onClick={handleStartExam}>
+          <button
+            type="button"
+            className="btn btn-primary btn-full"
+            style={isTenMin ? { background: TEN_MIN_RED, borderColor: TEN_MIN_RED } : undefined}
+            onClick={handleStartExam}
+          >
             <Play size={15} fill="currentColor" />
-            <span>Start Mock Test</span>
+            <span>{isTenMin ? 'Start Practice' : 'Start Mock Test'}</span>
           </button>
         </div>
       </main>
@@ -386,7 +417,11 @@ export default function ExamPage() {
       <div className="exam-sticky-head">
         <header className="topbar">
           <div className="exam-topbar-brand">
-            <span className="badge">{test.module}</span>
+            {isTenMin ? (
+              <TenMinLogo height={20} />
+            ) : (
+              <span className="badge">{test.module}</span>
+            )}
             <strong className="exam-topbar-title">{test.title}</strong>
           </div>
 
@@ -471,11 +506,16 @@ export default function ExamPage() {
                 </button>
               </div>
             )}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => router.push(`/modules/${moduleSlug}`)}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => router.push(backHref)}>
               <X size={14} strokeWidth={1.6} />
               <span>Exit</span>
             </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setConfirmOpen(true)}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={isTenMin ? { background: TEN_MIN_RED, borderColor: TEN_MIN_RED } : undefined}
+              onClick={() => setConfirmOpen(true)}
+            >
               <Check size={14} strokeWidth={1.7} />
               <span>Submit</span>
             </button>

@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { TestOrigin } from '@prisma/client';
+import { TenMinAccessStatus, TestOrigin } from '@prisma/client';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -144,8 +144,8 @@ export class AdminService {
 
   async getPublicStatus() {
     const [totalTests, totalBooks] = await Promise.all([
-      this.prisma.mockTest.count(),
-      this.prisma.book.count(),
+      this.prisma.mockTest.count({ where: { isPublic: true } }),
+      this.prisma.book.count({ where: { isPublished: true } }),
     ]);
     const apiKey = (this.config.get<string>('OPENROUTER_API_KEY') || '').trim();
     const primaryModel = (
@@ -376,9 +376,94 @@ export class AdminService {
         id: true,
         name: true,
         phone: true,
+        email: true,
+        tenMinStatus: true,
+        tenMinOfferedAt: true,
+        tenMinRequestedAt: true,
+        tenMinApprovedAt: true,
         createdAt: true,
         _count: { select: { attempts: true } },
       },
+    });
+  }
+
+  async updateUserTenMinStatus(
+    userId: number,
+    action: 'OFFER' | 'APPROVE' | 'REJECT' | 'REVOKE',
+  ) {
+    const existing = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!existing) throw new NotFoundException('User not found');
+
+    const now = new Date();
+    let data: {
+      tenMinStatus: TenMinAccessStatus;
+      tenMinOfferedAt?: Date | null;
+      tenMinRequestedAt?: Date | null;
+      tenMinApprovedAt?: Date | null;
+    };
+
+    if (action === 'OFFER') {
+      data = {
+        tenMinStatus: TenMinAccessStatus.OFFERED,
+        tenMinOfferedAt: now,
+        tenMinRequestedAt: null,
+        tenMinApprovedAt: null,
+      };
+    } else if (action === 'APPROVE') {
+      data = {
+        tenMinStatus: TenMinAccessStatus.APPROVED,
+        tenMinOfferedAt: existing.tenMinOfferedAt || now,
+        tenMinApprovedAt: now,
+      };
+    } else if (action === 'REJECT') {
+      data = {
+        tenMinStatus: TenMinAccessStatus.REJECTED,
+        tenMinApprovedAt: null,
+      };
+    } else {
+      data = {
+        tenMinStatus: TenMinAccessStatus.NONE,
+        tenMinOfferedAt: null,
+        tenMinRequestedAt: null,
+        tenMinApprovedAt: null,
+      };
+    }
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data,
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        tenMinStatus: true,
+        tenMinOfferedAt: true,
+        tenMinRequestedAt: true,
+        tenMinApprovedAt: true,
+        createdAt: true,
+        _count: { select: { attempts: true } },
+      },
+    });
+  }
+
+  async listAllTests() {
+    const rows = await this.prisma.mockTest.findMany({
+      orderBy: [{ isPublic: 'desc' }, { origin: 'asc' }, { createdAt: 'desc' }],
+      include: {
+        book: { select: { id: true, title: true, slug: true, isPublished: true } },
+        audioTracks: { orderBy: { sortOrder: 'asc' } },
+        assets: { orderBy: { sortOrder: 'asc' } },
+        _count: { select: { attempts: true } },
+      },
+    });
+
+    return rows.map(({ answerKeyJson, ...rest }) => {
+      const answers = (answerKeyJson as any)?.answers;
+      return {
+        ...rest,
+        hasAnswerKey: Boolean(answers && Object.keys(answers).length > 0),
+      };
     });
   }
 

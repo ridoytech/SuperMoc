@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 import { CloudStorageService } from '../storage/cloud-storage.service';
@@ -141,8 +141,11 @@ export class TestsService {
     });
   }
 
-  async listTests(filter: { origin?: string; module?: string; bookId?: number; q?: string }) {
+  async listTests(filter: { origin?: string; module?: string; bookId?: number; q?: string; includePrivate?: boolean }) {
     const where: any = {};
+    if (!filter.includePrivate) {
+      where.isPublic = true;
+    }
     if (filter.origin === 'LIBRARY' || filter.origin === 'CUSTOM') {
       where.origin = filter.origin as TestOrigin;
     }
@@ -179,7 +182,7 @@ export class TestsService {
     });
   }
 
-  async getTestById(id: number, includeKey = false) {
+  async getTestById(id: number, includeKey = false, userId?: number) {
     const test = await this.prisma.mockTest.findUnique({
       where: { id },
       include: {
@@ -189,11 +192,200 @@ export class TestsService {
       },
     });
     if (!test) throw new NotFoundException('Mock test not found');
+    if (!test.isPublic) {
+      if (!userId) {
+        throw new ForbiddenException('This 10 Minute School content is private. Please request access from your dashboard.');
+      }
+      const user = await this.prisma.user.findUnique({
+        where: { id: Number(userId) },
+        select: { tenMinStatus: true },
+      });
+      if (user?.tenMinStatus !== 'APPROVED') {
+        throw new ForbiddenException('Your 10 Minute School access has not been approved yet.');
+      }
+    }
     if (!includeKey) {
       const { answerKeyJson: _hidden, ...safe } = test;
       return { ...safe, hasAnswerKey: !!test.answerKeyJson };
     }
     return { ...test, hasAnswerKey: !!test.answerKeyJson };
+  }
+
+  async getTenMinStatus(userId: number) {
+    if (!userId || Number.isNaN(Number(userId))) {
+      return { status: 'NONE', offeredAt: null, requestedAt: null, approvedAt: null };
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: Number(userId) },
+      select: {
+        id: true,
+        tenMinStatus: true,
+        tenMinOfferedAt: true,
+        tenMinRequestedAt: true,
+        tenMinApprovedAt: true,
+      },
+    });
+    if (!user) {
+      return { status: 'NONE', offeredAt: null, requestedAt: null, approvedAt: null };
+    }
+    return {
+      status: user.tenMinStatus,
+      offeredAt: user.tenMinOfferedAt,
+      requestedAt: user.tenMinRequestedAt,
+      approvedAt: user.tenMinApprovedAt,
+    };
+  }
+
+  async requestTenMinAccess(userId: number) {
+    if (!userId || Number.isNaN(Number(userId))) {
+      throw new BadRequestException('Valid userId is required.');
+    }
+    const user = await this.prisma.user.findUnique({ where: { id: Number(userId) } });
+    if (!user) throw new NotFoundException('User account not found.');
+    if (user.tenMinStatus === 'NONE') {
+      throw new ForbiddenException('10 Minute School access has not been offered to this account yet.');
+    }
+    if (user.tenMinStatus === 'APPROVED') {
+      return {
+        status: user.tenMinStatus,
+        offeredAt: user.tenMinOfferedAt,
+        requestedAt: user.tenMinRequestedAt,
+        approvedAt: user.tenMinApprovedAt,
+      };
+    }
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        tenMinStatus: 'REQUESTED',
+        tenMinRequestedAt: new Date(),
+      },
+    });
+    await this.prisma.trafficEvent.create({
+      data: {
+        eventType: 'TEN_MIN_REQUEST',
+        path: '/hub',
+        userId: user.id,
+        studentName: user.name,
+      },
+    });
+    return {
+      status: updated.tenMinStatus,
+      offeredAt: updated.tenMinOfferedAt,
+      requestedAt: updated.tenMinRequestedAt,
+      approvedAt: updated.tenMinApprovedAt,
+    };
+  }
+
+  async getTenMinModules(userId: number) {
+    if (!userId || Number.isNaN(Number(userId))) {
+      throw new ForbiddenException('Sign in required to access 10 Minute School modules.');
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: Number(userId) },
+      select: { id: true, name: true, tenMinStatus: true },
+    });
+    if (!user || user.tenMinStatus !== 'APPROVED') {
+      throw new ForbiddenException('10 Minute School modules require admin approval.');
+    }
+
+    const books = await this.prisma.book.findMany({
+      where: { slug: { startsWith: '10ms-' } },
+      orderBy: { slug: 'asc' },
+      include: {
+        tests: {
+          orderBy: [{ testNumber: 'asc' }, { id: 'asc' }],
+          include: {
+            audioTracks: { orderBy: { sortOrder: 'asc' } },
+          },
+        },
+      },
+    });
+
+    const attempts = await this.prisma.testAttempt.findMany({
+      where: {
+        userId: Number(userId),
+        status: 'COMPLETED',
+        mockTest: { book: { slug: { startsWith: '10ms-' } } },
+      },
+      orderBy: { completedAt: 'desc' },
+      select: {
+        id: true,
+        mockTestId: true,
+        rawScore: true,
+        totalQuestions: true,
+        completedAt: true,
+      },
+    });
+
+    const latestByTest = new Map<number, (typeof attempts)[number]>();
+    for (const a of attempts) {
+      if (!latestByTest.has(a.mockTestId)) latestByTest.set(a.mockTestId, a);
+    }
+
+    const mapTests = (testsList: any[]) =>
+      testsList.map(({ answerKeyJson, ...rest }) => {
+        const answers = (answerKeyJson as any)?.answers || {};
+        const qCount = Object.keys(answers).length;
+        const latest = latestByTest.get(rest.id) || null;
+        return {
+          ...rest,
+          questionCount: qCount,
+          hasAnswerKey: qCount > 0,
+          latestAttempt: latest,
+        };
+      });
+
+    const bySlug = new Map(books.map((b) => [b.slug, b]));
+    const l2Main = bySlug.get('10ms-lecture-2');
+    const l2Comp = bySlug.get('10ms-lecture-2-completion');
+    const l3Main = bySlug.get('10ms-lecture-3');
+
+    const lectures = [
+      {
+        id: 'lecture-2',
+        number: 2,
+        title: 'Lecture 2 · Listening Part 1',
+        topic: 'Form & Note Completion',
+        subtitle: 'Class practice dialogues plus extra Listening Completion drills',
+        categories: [
+          {
+            id: 'l2-practice',
+            label: 'Class Practice',
+            badge: 'Form Completion',
+            description: 'Lecture 2 Part 1 guided form & note completion sets',
+            tests: l2Main ? mapTests(l2Main.tests) : [],
+          },
+          {
+            id: 'l2-completion',
+            label: 'Listening Completion',
+            badge: 'Extra Practice',
+            description: 'Additional Listening Completion homework drills with matched audio',
+            tests: l2Comp ? mapTests(l2Comp.tests) : [],
+          },
+        ].filter((c) => c.tests.length > 0),
+      },
+      {
+        id: 'lecture-3',
+        number: 3,
+        title: 'Lecture 3 · Table Completion',
+        topic: 'Listening Table Completion',
+        subtitle: 'Structured table & mixed note completion practices across Listening Parts 1–3',
+        categories: [
+          {
+            id: 'l3-practice',
+            label: 'Class Practice',
+            badge: 'Table Completion',
+            description: 'Lecture 3 table completion practice sets',
+            tests: l3Main ? mapTests(l3Main.tests) : [],
+          },
+        ].filter((c) => c.tests.length > 0),
+      },
+    ].filter((l) => l.categories.length > 0);
+
+    return {
+      status: user.tenMinStatus,
+      lectures,
+    };
   }
 
   async prepareFromMarkdown(params: {

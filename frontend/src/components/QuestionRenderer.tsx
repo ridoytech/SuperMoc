@@ -19,7 +19,6 @@ interface QuestionRendererProps {
 }
 
 export function getPartQuestionRange(module: string, partIdx: number, partData?: any): [number, number] {
-  if (module === 'LISTENING') return [partIdx * 10 + 1, partIdx * 10 + 10];
   const groups: any[] = Array.isArray(partData?.groups) ? partData.groups : [];
   let minStart = 999;
   let maxEnd = 0;
@@ -47,6 +46,7 @@ export function getPartQuestionRange(module: string, partIdx: number, partData?:
     }
   }
   if (minStart <= maxEnd) return [minStart, maxEnd];
+  if (module === 'LISTENING') return [partIdx * 10 + 1, partIdx * 10 + 10];
   const r: Array<[number, number]> = [[1, 13], [14, 26], [27, 40]];
   return r[partIdx] || [1, 13];
 }
@@ -430,7 +430,7 @@ export default function QuestionRenderer({
                     {grp.rows.map((row: any, ri: number) => (
                       <tr key={ri}>
                         {(Array.isArray(row) ? row : [row]).map((cell: any, ci: number) => (
-                          <td key={ci}>
+                          <td key={ci} style={{ whiteSpace: 'pre-line' }}>
                             <InlineText
                               text={String(cell || '')}
                               rangeHint={[startQ, endQ]}

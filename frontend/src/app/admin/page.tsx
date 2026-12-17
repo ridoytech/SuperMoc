@@ -48,6 +48,7 @@ import { useConfirm, useToast } from '@/components/UiFeedback';
 import FileDropInput from '@/components/FileDropInput';
 import AttemptReportModal from '@/components/AttemptReportModal';
 import BrandLogo from '@/components/BrandLogo';
+import TenMinLogo, { TEN_MIN_RED, TEN_MIN_RED_BORDER, TEN_MIN_RED_SOFT } from '@/components/TenMinLogo';
 
 const MODULE_ICONS: Record<ModuleKey, any> = {
   LISTENING: Headphones,
@@ -135,7 +136,7 @@ export default function AdminPortalPage() {
     try {
       const [ov, tList, bList, uList, aList, trData, adList, pData] = await Promise.all([
         adminFetch('/admin/overview'),
-        apiFetch<any[]>('/tests'),
+        adminFetch<any[]>('/admin/tests'),
         apiFetch<any[]>('/tests/books'),
         adminFetch<any[]>('/admin/users'),
         adminFetch<any[]>('/admin/attempts'),
@@ -315,6 +316,33 @@ export default function AdminPortalPage() {
       loadDashboardData();
     } catch (err: any) {
       toast.error(err?.message || 'Failed to delete book');
+    } finally {
+      setBusyActionId(null);
+    }
+  }
+
+  async function handleTenMinAction(
+    userId: number,
+    name: string,
+    action: 'offer' | 'approve' | 'reject' | 'revoke',
+  ) {
+    setBusyActionId(`tenmin-${action}-${userId}`);
+    try {
+      await adminFetch(`/admin/users/${userId}/ten-min/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      const msgMap = {
+        offer: `Sent 10 Min Contents card to "${name}".`,
+        approve: `Approved 10 Minute School modules for "${name}".`,
+        reject: `Declined 10 Min Contents request from "${name}".`,
+        revoke: `Reset 10 Min Contents access for "${name}".`,
+      };
+      toast.success(msgMap[action]);
+      await loadDashboardData();
+    } catch (err: any) {
+      toast.error(err?.message || 'Action failed');
     } finally {
       setBusyActionId(null);
     }
@@ -606,6 +634,7 @@ export default function AdminPortalPage() {
     { id: 'admins', label: 'Admin Accounts', icon: KeyRound },
   ];
 
+  const pendingTenMinUsers = users.filter((u) => u.tenMinStatus === 'REQUESTED');
   const sectionTitle =
     [...navConsole, ...navMonitor].find((n) => n.id === section)?.label || 'Overview';
 
@@ -666,7 +695,25 @@ export default function AdminPortalPage() {
                         />
                       )}
                       <Icon size={17} strokeWidth={1.9} style={{ position: 'relative', zIndex: 1 }} />
-                      <span style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
+                      <span style={{ position: 'relative', zIndex: 1, flex: 1 }}>{item.label}</span>
+                      {item.id === 'users' && pendingTenMinUsers.length > 0 && (
+                        <span
+                          className="tnum"
+                          style={{
+                            position: 'relative',
+                            zIndex: 1,
+                            background: TEN_MIN_RED,
+                            color: '#fff',
+                            borderRadius: 999,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '1px 7px',
+                            lineHeight: 1.5,
+                          }}
+                        >
+                          {pendingTenMinUsers.length}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -766,6 +813,21 @@ export default function AdminPortalPage() {
             >
               <Icon size={13} strokeWidth={1.9} />
               <span>{item.label}</span>
+              {item.id === 'users' && pendingTenMinUsers.length > 0 && (
+                <span
+                  className="tnum"
+                  style={{
+                    background: TEN_MIN_RED,
+                    color: '#fff',
+                    borderRadius: 999,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: '0 6px',
+                  }}
+                >
+                  {pendingTenMinUsers.length}
+                </span>
+              )}
             </button>
           );
         })}
@@ -1106,7 +1168,21 @@ export default function AdminPortalPage() {
                         <span className="badge neutral">{t.module}</span>
                       </td>
                       <td data-label="Origin">
-                        <span className={`badge ${t.origin === 'LIBRARY' ? '' : 'neutral'}`}>{t.origin}</span>
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                          <span className={`badge ${t.origin === 'LIBRARY' ? '' : 'neutral'}`}>{t.origin}</span>
+                          {t.isPublic === false && (
+                            <span
+                              className="badge"
+                              style={{
+                                background: TEN_MIN_RED_SOFT,
+                                color: TEN_MIN_RED,
+                                borderColor: TEN_MIN_RED_BORDER,
+                              }}
+                            >
+                              10MS Private
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td data-label="Duration" className="tnum" style={{ whiteSpace: 'nowrap' }}>
                         {fmtTime(t.durationSec)}
@@ -1459,8 +1535,103 @@ export default function AdminPortalPage() {
         {/* USERS LIST TABLE */}
         {section === 'users' && (
           <div style={{ display: 'grid', gap: 18 }}>
+            {pendingTenMinUsers.length > 0 && (
+              <div
+                className="ios-group"
+                style={{
+                  borderColor: TEN_MIN_RED_BORDER,
+                  background: `linear-gradient(135deg, ${TEN_MIN_RED_SOFT} 0%, var(--surface) 65%)`,
+                }}
+              >
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    borderBottom: `0.5px solid ${TEN_MIN_RED_BORDER}`,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <TenMinLogo height={26} />
+                    <div>
+                      <div style={{ fontSize: 15.5, fontWeight: 700, color: TEN_MIN_RED }}>
+                        10 Minute School Content Requests ({pendingTenMinUsers.length})
+                      </div>
+                      <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                        Students waiting for module-by-module access approval
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className="badge tnum"
+                    style={{
+                      background: TEN_MIN_RED,
+                      color: '#ffffff',
+                      borderColor: TEN_MIN_RED,
+                    }}
+                  >
+                    Pending Approval
+                  </span>
+                </div>
+                {pendingTenMinUsers.map((u) => (
+                  <div
+                    key={`req-${u.id}`}
+                    className="ios-row"
+                    style={{ justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <TenMinLogo height={20} />
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 14.5 }}>
+                          {u.name}{' '}
+                          <span className="mono" style={{ fontSize: 12, color: 'var(--mut)', fontWeight: 400 }}>
+                            ({u.phone || u.email || `#${u.id}`})
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--mut)' }}>
+                          Requested{' '}
+                          {u.tenMinRequestedAt ? new Date(u.tenMinRequestedAt).toLocaleString() : 'recently'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="admin-actions-row">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-pill"
+                        style={{
+                          background: TEN_MIN_RED,
+                          color: '#ffffff',
+                          fontWeight: 600,
+                        }}
+                        disabled={busyActionId === `tenmin-approve-${u.id}`}
+                        onClick={() => handleTenMinAction(u.id, u.name, 'approve')}
+                      >
+                        {busyActionId === `tenmin-approve-${u.id}` ? (
+                          <Loader2 size={13} className="spin" />
+                        ) : (
+                          <CheckCircle2 size={13} />
+                        )}
+                        <span>Approve Modules</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm btn-pill"
+                        disabled={busyActionId === `tenmin-reject-${u.id}`}
+                        onClick={() => handleTenMinAction(u.id, u.name, 'reject')}
+                      >
+                        Decline
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="ios-group">
-              <div style={{ padding: '14px 16px', borderBottom: '0.5px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ padding: '14px 16px', borderBottom: '0.5px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <div>
                   <div style={{ fontSize: 16, fontWeight: 600 }}>Registered Users Table</div>
                   <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>Dedicated student accounts stored in MySQL</div>
@@ -1472,24 +1643,134 @@ export default function AdminPortalPage() {
                   <tr>
                     <th>ID</th>
                     <th>Student Name</th>
-                    <th>Phone</th>
+                    <th>Contact</th>
+                    <th>10 Min Contents</th>
                     <th>Attempts</th>
                     <th>Joined</th>
                     <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((u) => (
+                  {users.map((u) => {
+                    const tmStatus = u.tenMinStatus || 'NONE';
+                    return (
                     <tr key={u.id}>
                       <td data-label="ID" className="mono" style={{ color: 'var(--mut)' }}>#{u.id}</td>
                       <td data-label="Name" style={{ fontWeight: 600 }}>{u.name}</td>
-                      <td data-label="Phone" className="mono">{u.phone}</td>
+                      <td data-label="Contact" className="mono">{u.phone || u.email || '—'}</td>
+                      <td data-label="10 Min Contents">
+                        {tmStatus === 'APPROVED' ? (
+                          <span className="badge ok" style={{ gap: 5 }}>
+                            <TenMinLogo height={14} />
+                            <span>Approved</span>
+                          </span>
+                        ) : tmStatus === 'REQUESTED' ? (
+                          <span
+                            className="badge"
+                            style={{
+                              background: TEN_MIN_RED_SOFT,
+                              color: TEN_MIN_RED,
+                              borderColor: TEN_MIN_RED_BORDER,
+                              gap: 5,
+                            }}
+                          >
+                            <TenMinLogo height={14} />
+                            <span>Requested</span>
+                          </span>
+                        ) : tmStatus === 'OFFERED' ? (
+                          <span
+                            className="badge"
+                            style={{
+                              background: TEN_MIN_RED_SOFT,
+                              color: TEN_MIN_RED,
+                              borderColor: TEN_MIN_RED_BORDER,
+                            }}
+                          >
+                            Card Sent · Waiting
+                          </span>
+                        ) : tmStatus === 'REJECTED' ? (
+                          <span className="badge neutral">Declined</span>
+                        ) : (
+                          <span style={{ fontSize: 12.5, color: 'var(--mut)' }}>Private</span>
+                        )}
+                      </td>
                       <td data-label="Attempts" className="tnum" style={{ fontWeight: 600 }}>{u._count?.attempts || 0}</td>
                       <td data-label="Joined" className="tnum" style={{ color: 'var(--mut)' }}>
                         {new Date(u.createdAt).toLocaleString()}
                       </td>
                       <td data-label="Actions" style={{ textAlign: 'right' }}>
                         <div className="admin-actions-row">
+                          {(tmStatus === 'NONE' || tmStatus === 'REJECTED') && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-pill"
+                              style={{
+                                background: TEN_MIN_RED_SOFT,
+                                color: TEN_MIN_RED,
+                                border: `1px solid ${TEN_MIN_RED_BORDER}`,
+                                fontWeight: 600,
+                              }}
+                              disabled={busyActionId === `tenmin-offer-${u.id}`}
+                              onClick={() => handleTenMinAction(u.id, u.name, 'offer')}
+                            >
+                              {busyActionId === `tenmin-offer-${u.id}` ? (
+                                <Loader2 size={13} className="spin" />
+                              ) : (
+                                <TenMinLogo height={14} />
+                              )}
+                              <span>Ask for 10 Min Contents</span>
+                            </button>
+                          )}
+                          {tmStatus === 'OFFERED' && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm btn-pill"
+                              disabled={busyActionId === `tenmin-revoke-${u.id}`}
+                              onClick={() => handleTenMinAction(u.id, u.name, 'revoke')}
+                            >
+                              Cancel Offer
+                            </button>
+                          )}
+                          {tmStatus === 'REQUESTED' && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-pill"
+                                style={{
+                                  background: TEN_MIN_RED,
+                                  color: '#ffffff',
+                                  fontWeight: 600,
+                                }}
+                                disabled={busyActionId === `tenmin-approve-${u.id}`}
+                                onClick={() => handleTenMinAction(u.id, u.name, 'approve')}
+                              >
+                                {busyActionId === `tenmin-approve-${u.id}` ? (
+                                  <Loader2 size={13} className="spin" />
+                                ) : (
+                                  <CheckCircle2 size={13} />
+                                )}
+                                <span>Approve</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm btn-pill"
+                                disabled={busyActionId === `tenmin-reject-${u.id}`}
+                                onClick={() => handleTenMinAction(u.id, u.name, 'reject')}
+                              >
+                                Decline
+                              </button>
+                            </>
+                          )}
+                          {tmStatus === 'APPROVED' && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm btn-pill"
+                              disabled={busyActionId === `tenmin-revoke-${u.id}`}
+                              onClick={() => handleTenMinAction(u.id, u.name, 'revoke')}
+                            >
+                              Revoke 10MS
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn btn-danger btn-sm btn-pill"
@@ -1503,10 +1784,11 @@ export default function AdminPortalPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  );
+                  })}
                   {users.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="card-empty" style={{ color: 'var(--mut)' }}>No registered students yet.</td>
+                      <td colSpan={7} className="card-empty" style={{ color: 'var(--mut)' }}>No registered students yet.</td>
                     </tr>
                   )}
                 </tbody>
