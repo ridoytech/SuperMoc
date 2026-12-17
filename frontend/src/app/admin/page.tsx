@@ -1718,7 +1718,9 @@ export default function AdminPortalPage() {
                               className="btn btn-sm btn-pill"
                               style={{
                                 height: 32,
-                                padding: '0 12px',
+                                width: 78,
+                                padding: '0 6px',
+                                overflow: 'hidden',
                                 background: '#ffffff',
                                 border: `1px solid ${TEN_MIN_RED_BORDER}`,
                                 boxShadow: '0 1px 4px rgba(236, 33, 40, 0.14), inset 0 1px 0 rgba(255,255,255,0.9)',
@@ -1732,7 +1734,10 @@ export default function AdminPortalPage() {
                               {busyActionId === `tenmin-offer-${u.id}` ? (
                                 <Loader2 size={14} className="spin" color={TEN_MIN_RED} />
                               ) : (
-                                <TenMinLogo height={18} />
+                                <TenMinLogo
+                                  height={28}
+                                  style={{ transform: 'scale(1.75)', transformOrigin: 'center' }}
+                                />
                               )}
                             </motion.button>
                           )}
