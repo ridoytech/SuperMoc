@@ -115,7 +115,7 @@ function TenMinuteModulesInner() {
           padding: '20px 22px',
           marginBottom: 20,
           borderRadius: 20,
-          border: '1px solid rgba(236, 33, 40, 0.30)',
+          border: '1px solid var(--line)',
           background: 'radial-gradient(circle at 0% 0%, rgba(236, 33, 40, 0.14), transparent 55%), var(--surface)',
           color: 'var(--fg)',
           boxShadow: 'var(--shadow)',
@@ -359,7 +359,7 @@ function TenMinuteModulesInner() {
                             style={{
                               padding: 16,
                               borderRadius: 18,
-                              border: '1px solid rgba(236, 33, 40, 0.26)',
+                              border: '1px solid var(--line)',
                               background: 'var(--surface)',
                               color: 'var(--fg)',
                               boxShadow: 'var(--shadow)',

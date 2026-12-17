@@ -158,7 +158,7 @@ export default function ModuleHubPage() {
             style={{
               padding: '18px 20px',
               borderRadius: 20,
-              border: '1px solid rgba(236, 33, 40, 0.30)',
+              border: '1px solid var(--line)',
               background: 'radial-gradient(circle at 0% 0%, rgba(236, 33, 40, 0.14), transparent 55%), var(--surface)',
               color: 'var(--fg)',
               boxShadow: 'var(--shadow)',
@@ -287,7 +287,7 @@ export default function ModuleHubPage() {
                         padding: '12px 14px',
                         borderRadius: 14,
                         background: 'var(--surface-2)',
-                        border: '1px solid rgba(236, 33, 40, 0.22)',
+                        border: '1px solid var(--line)',
                         color: 'var(--fg)',
                       }}
                     >

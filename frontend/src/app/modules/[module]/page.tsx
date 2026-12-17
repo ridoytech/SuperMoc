@@ -297,7 +297,7 @@ export default function ModuleLibraryPage() {
               style={{
                 padding: '16px 18px',
                 borderRadius: 20,
-                border: '1px solid rgba(236, 33, 40, 0.30)',
+                border: '1px solid var(--line)',
                 background: 'radial-gradient(circle at 0% 0%, rgba(236, 33, 40, 0.14), transparent 55%), var(--surface)',
                 color: 'var(--fg)',
                 boxShadow: 'var(--shadow)',
@@ -494,7 +494,7 @@ export default function ModuleLibraryPage() {
                                 <div
                                   className="ios-group"
                                   style={{
-                                    borderColor: TEN_MIN_RED_BORDER,
+                                    borderColor: 'var(--line)',
                                     background: 'var(--surface-2)',
                                   }}
                                 >
