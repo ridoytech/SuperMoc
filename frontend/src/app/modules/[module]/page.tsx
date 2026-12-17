@@ -6,8 +6,11 @@ import { useParams, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
+  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Headphones,
   Loader2,
   Mic,
@@ -15,10 +18,12 @@ import {
   Play,
   Plus,
   Search,
+  Send,
   Trash2,
 } from 'lucide-react';
 import { apiFetch, fmtTime, getAuthUser, MODULE_CATALOG, ModuleKey } from '@/lib/api';
 import TestCreatorPanel from '@/components/TestCreatorPanel';
+import TenMinLogo, { TEN_MIN_RED, TEN_MIN_RED_BORDER, TEN_MIN_RED_SOFT } from '@/components/TenMinLogo';
 import { useConfirm, useToast } from '@/components/UiFeedback';
 import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
 
@@ -44,15 +49,70 @@ export default function ModuleLibraryPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
+  // Private 10 Minute School card state (Listening module only)
+  const [tenMinStatus, setTenMinStatus] = useState<'NONE' | 'OFFERED' | 'REQUESTED' | 'APPROVED' | 'REJECTED'>('NONE');
+  const [tenMinLectures, setTenMinLectures] = useState<any[]>([]);
+  const [tenMinExpanded, setTenMinExpanded] = useState(false);
+  const [tenMinBusy, setTenMinBusy] = useState(false);
+  const [openLectureId, setOpenLectureId] = useState<string | null>(null);
+
   async function loadModuleTests() {
     setLoading(true);
+    const auth = getAuthUser();
     try {
       const data = await apiFetch<any[]>(`/tests?module=${currentMod.key}`);
-      setTests(data || []);
+      // Defensively keep private 10 Minute School papers out of the regular Cambridge list
+      const publicTests = (data || []).filter(
+        (t) => t.isPublic !== false && !String(t.book?.slug || '').startsWith('10ms-'),
+      );
+      setTests(publicTests);
     } catch {
       setTests([]);
     } finally {
       setLoading(false);
+    }
+
+    if (currentMod.key === 'LISTENING' && auth?.id) {
+      try {
+        const st = await apiFetch<any>(`/ten-min/status?userId=${auth.id}`);
+        const cur = st?.status || 'NONE';
+        setTenMinStatus(cur);
+        if (cur === 'APPROVED') {
+          const mods = await apiFetch<any>(`/ten-min/modules?userId=${auth.id}`);
+          const lecs = mods?.lectures || [];
+          setTenMinLectures(lecs);
+          if (lecs.length > 0 && !openLectureId) {
+            setOpenLectureId(lecs[0].id);
+          }
+        } else {
+          setTenMinLectures([]);
+        }
+      } catch {
+        setTenMinStatus('NONE');
+        setTenMinLectures([]);
+      }
+    } else {
+      setTenMinStatus('NONE');
+      setTenMinLectures([]);
+    }
+  }
+
+  async function handleRequestTenMin() {
+    const auth = getAuthUser();
+    if (!auth || tenMinBusy) return;
+    setTenMinBusy(true);
+    try {
+      const res = await apiFetch<any>('/ten-min/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: auth.id }),
+      });
+      setTenMinStatus(res?.status || 'REQUESTED');
+      toast.success('10 Minute School content request sent to Admin!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to send request.');
+    } finally {
+      setTenMinBusy(false);
     }
   }
 
@@ -224,6 +284,276 @@ export default function ModuleLibraryPage() {
           })}
         </div>
       </div>
+
+      {/* Private 10 Minute School Card (Listening only, visible only after Admin offers/approves) */}
+      {currentMod.key === 'LISTENING' &&
+        (tenMinStatus === 'OFFERED' || tenMinStatus === 'REQUESTED' || tenMinStatus === 'APPROVED') && (
+          <section style={{ marginBottom: 22 }}>
+            <div className="section-lbl" style={{ color: TEN_MIN_RED }}>
+              10 Minute School · Private Listening
+            </div>
+            <div
+              className="card"
+              style={{
+                padding: 18,
+                borderRadius: 16,
+                border: `1.5px solid ${TEN_MIN_RED_BORDER}`,
+                borderTop: `4px solid ${TEN_MIN_RED}`,
+                background: `linear-gradient(135deg, ${TEN_MIN_RED_SOFT} 0%, var(--surface) 60%)`,
+                boxShadow: '0 8px 22px -12px rgba(236, 33, 40, 0.22)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                  <div
+                    style={{
+                      background: '#ffffff',
+                      padding: '6px 10px',
+                      borderRadius: 10,
+                      border: `1px solid ${TEN_MIN_RED_BORDER}`,
+                      flex: 'none',
+                    }}
+                  >
+                    <TenMinLogo height={24} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 16, fontWeight: 700, color: '#1c1917' }}>
+                        10 Minute School Listening
+                      </strong>
+                      <span
+                        className="badge"
+                        style={{
+                          background: TEN_MIN_RED,
+                          color: '#ffffff',
+                          borderColor: TEN_MIN_RED,
+                          fontSize: 11,
+                        }}
+                      >
+                        Private
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--mut)', marginTop: 2 }}>
+                      {tenMinStatus === 'OFFERED'
+                        ? 'Request access to unlock Lecture 2 & Lecture 3 practice sets'
+                        : tenMinStatus === 'REQUESTED'
+                          ? 'Request sent — waiting for Admin approval'
+                          : tenMinLectures
+                              .map((l) => {
+                                const cnt = (l.categories || []).reduce((s: number, c: any) => s + (c.tests?.length || 0), 0);
+                                return `Lecture ${l.number} (${cnt})`;
+                              })
+                              .join(' · ') || 'Lecture-by-lecture Listening practices'}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none', flexWrap: 'wrap' }}>
+                  {tenMinStatus === 'OFFERED' && (
+                    <button
+                      type="button"
+                      disabled={tenMinBusy}
+                      onClick={handleRequestTenMin}
+                      className="btn btn-sm btn-pill"
+                      style={{ background: TEN_MIN_RED, color: '#ffffff', fontWeight: 600 }}
+                    >
+                      <Send size={13} />
+                      <span>{tenMinBusy ? 'Requesting...' : 'Request 10 Min Contents'}</span>
+                    </button>
+                  )}
+                  {tenMinStatus === 'REQUESTED' && (
+                    <span
+                      className="badge"
+                      style={{
+                        background: TEN_MIN_RED_SOFT,
+                        color: TEN_MIN_RED,
+                        borderColor: TEN_MIN_RED_BORDER,
+                        padding: '6px 12px',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <Clock size={13} />
+                      <span>Waiting Approval</span>
+                    </span>
+                  )}
+                  {tenMinStatus === 'APPROVED' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setTenMinExpanded((v) => !v)}
+                        className="btn btn-sm btn-pill"
+                        style={{
+                          background: TEN_MIN_RED,
+                          color: '#ffffff',
+                          fontWeight: 600,
+                        }}
+                      >
+                        <span>{tenMinExpanded ? 'Hide Lectures' : 'View Lectures'}</span>
+                        {tenMinExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                      </button>
+                      <Link
+                        href="/ten-minute"
+                        className="btn btn-sm btn-pill"
+                        style={{
+                          background: '#ffffff',
+                          color: TEN_MIN_RED,
+                          border: `1px solid ${TEN_MIN_RED_BORDER}`,
+                          fontWeight: 600,
+                        }}
+                      >
+                        Full Portal
+                      </Link>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Expanded lecture-by-lecture practices inside Listening */}
+              <AnimatePresence initial={false}>
+                {tenMinStatus === 'APPROVED' && tenMinExpanded && tenMinLectures.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.22, ease: EASE_APPLE }}
+                    style={{ overflow: 'hidden' }}
+                  >
+                    <div
+                      style={{
+                        marginTop: 14,
+                        paddingTop: 14,
+                        borderTop: `1px solid ${TEN_MIN_RED_BORDER}`,
+                        display: 'grid',
+                        gap: 12,
+                      }}
+                    >
+                      {/* Lecture switcher tabs */}
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        {tenMinLectures.map((lec) => {
+                          const isOpen = openLectureId === lec.id;
+                          const cnt = (lec.categories || []).reduce((s: number, c: any) => s + (c.tests?.length || 0), 0);
+                          return (
+                            <button
+                              key={lec.id}
+                              type="button"
+                              onClick={() => setOpenLectureId(lec.id)}
+                              className="btn btn-sm btn-pill"
+                              style={{
+                                background: isOpen ? TEN_MIN_RED : '#ffffff',
+                                color: isOpen ? '#ffffff' : '#1c1917',
+                                border: `1px solid ${isOpen ? TEN_MIN_RED : TEN_MIN_RED_BORDER}`,
+                                fontWeight: 600,
+                              }}
+                            >
+                              {lec.title} ({cnt})
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {tenMinLectures
+                        .filter((l) => l.id === (openLectureId || tenMinLectures[0]?.id))
+                        .map((lec) => (
+                          <div key={lec.id} style={{ display: 'grid', gap: 14 }}>
+                            {(lec.categories || []).map((cat: any) => (
+                              <div key={cat.id} style={{ display: 'grid', gap: 8 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                  <strong style={{ fontSize: 14, color: '#1c1917' }}>{cat.label}</strong>
+                                  <span
+                                    className="badge"
+                                    style={{
+                                      background: TEN_MIN_RED_SOFT,
+                                      color: TEN_MIN_RED,
+                                      borderColor: TEN_MIN_RED_BORDER,
+                                      fontSize: 11,
+                                    }}
+                                  >
+                                    {cat.badge}
+                                  </span>
+                                  <span className="tnum" style={{ fontSize: 12, color: 'var(--mut)' }}>
+                                    {cat.tests?.length || 0} sets
+                                  </span>
+                                </div>
+
+                                <div
+                                  className="ios-group"
+                                  style={{ borderColor: TEN_MIN_RED_BORDER, background: '#ffffff' }}
+                                >
+                                  {(cat.tests || []).map((t: any) => {
+                                    const att = t.latestAttempt;
+                                    return (
+                                      <div
+                                        key={t.id}
+                                        className="ios-row"
+                                        style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}
+                                      >
+                                        <div style={{ minWidth: 0, flex: 1 }}>
+                                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                            <span style={{ fontWeight: 600, fontSize: 14.5, color: '#1c1917' }}>
+                                              {t.title}
+                                            </span>
+                                            <span
+                                              className="badge tnum"
+                                              style={{
+                                                background: TEN_MIN_RED_SOFT,
+                                                color: TEN_MIN_RED,
+                                                borderColor: TEN_MIN_RED_BORDER,
+                                                fontSize: 11,
+                                              }}
+                                            >
+                                              {t.questionCount} Qs
+                                            </span>
+                                            {att && (
+                                              <span className="badge ok tnum" style={{ fontSize: 11 }}>
+                                                <CheckCircle2 size={11} />
+                                                <span>
+                                                  {att.rawScore != null && att.totalQuestions
+                                                    ? `${att.rawScore}/${att.totalQuestions}`
+                                                    : 'Done'}
+                                                </span>
+                                              </span>
+                                            )}
+                                          </div>
+                                          <div className="tnum" style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>
+                                            {fmtTime(t.durationSec)} · 1 audio track
+                                          </div>
+                                        </div>
+                                        <Link
+                                          href={`/exam/${t.id}`}
+                                          className="btn btn-sm btn-pill"
+                                          style={{
+                                            background: TEN_MIN_RED,
+                                            color: '#ffffff',
+                                            fontWeight: 600,
+                                            flex: 'none',
+                                          }}
+                                        >
+                                          <Play size={12} fill="currentColor" />
+                                          <span>Start</span>
+                                        </Link>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </section>
+        )}
 
       {/* Uploaded Papers List (iOS Inset Grouped) */}
       <div className="section-lbl">Available Papers</div>

@@ -50,7 +50,10 @@ export default function ModuleHubPage() {
       apiFetch<any>(`/ten-min/status?userId=${auth.id}`).catch(() => ({ status: 'NONE' })),
     ])
       .then(async ([testRows, attemptData, pracData, tmStatus]) => {
-        setTests(testRows || []);
+        const publicTests = (testRows || []).filter(
+          (t) => t.isPublic !== false && !String(t.book?.slug || '').startsWith('10ms-'),
+        );
+        setTests(publicTests);
         setAttempts(attemptData?.attempts || []);
         setStats(attemptData?.stats || null);
         setPracticeOverview(pracData || null);
