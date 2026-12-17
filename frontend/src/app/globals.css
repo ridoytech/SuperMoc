@@ -53,6 +53,14 @@ a {
 button,
 input,
 select,
+textarea,
+a {
+  touch-action: manipulation;
+}
+
+button,
+input,
+select,
 textarea {
   font: inherit;
   color: inherit;
@@ -338,6 +346,11 @@ body:has(.ios-sidebar) {
 
 .ios-row-btn:hover {
   background: rgba(140, 82, 35, 0.05);
+}
+
+.ios-row-btn:active {
+  background: rgba(140, 82, 35, 0.08);
+  transform: scale(0.992);
 }
 
 .ios-field-row {
@@ -1317,8 +1330,10 @@ textarea.textarea {
     z-index: 30;
     height: calc(54px + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) 14px 0;
-    background: rgba(255, 252, 248, 0.97);
-    border-bottom: 0.5px solid var(--line);
+    background: rgba(255, 252, 248, 0.82);
+    backdrop-filter: saturate(180%) blur(22px);
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
+    border-bottom: 0.5px solid rgba(65, 42, 20, 0.12);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1328,9 +1343,9 @@ textarea.textarea {
     flex: 1;
     min-width: 0;
     text-align: center;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1341,11 +1356,13 @@ textarea.textarea {
     right: 0;
     bottom: 0;
     z-index: 40;
-    height: calc(62px + env(safe-area-inset-bottom));
-    padding: 4px 6px calc(6px + env(safe-area-inset-bottom));
-    background: rgba(255, 252, 248, 0.97);
-    border-top: 0.5px solid var(--line);
-    box-shadow: 0 -6px 24px rgba(45, 25, 10, 0.06);
+    height: calc(64px + env(safe-area-inset-bottom));
+    padding: 5px 8px calc(7px + env(safe-area-inset-bottom));
+    background: rgba(255, 252, 248, 0.84);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    border-top: 0.5px solid rgba(65, 42, 20, 0.12);
+    box-shadow: 0 -8px 28px rgba(45, 25, 10, 0.06);
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
@@ -1706,6 +1723,9 @@ textarea.textarea {
     padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
     gap: 8px;
     flex-wrap: wrap;
+    background: rgba(255, 252, 248, 0.84);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
   }
 
   .exam-topbar-brand {
@@ -1756,6 +1776,9 @@ textarea.textarea {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
+    background: rgba(255, 252, 248, 0.86);
+    backdrop-filter: saturate(180%) blur(22px);
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
   }
 
   .exam-dock-qs {
@@ -1889,13 +1912,39 @@ textarea.textarea {
   }
   .page {
     padding: 0 14px;
-    margin: 14px auto 24px;
+    margin: 14px auto 26px;
+  }
+  .card,
+  .pane,
+  .q-group,
+  .ios-group {
+    border-radius: 18px;
   }
   .card,
   .pane,
   .q-group {
     padding: 15px 14px;
-    border-radius: 15px;
+  }
+  .ios-search {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .ios-search input {
+    border-radius: 12px;
+    padding: 10px 14px 10px 38px;
+  }
+  .seg {
+    max-width: 100%;
+  }
+  .seg button,
+  .seg a {
+    min-height: 34px;
+  }
+  .module-tile:active {
+    transform: scale(0.975);
+  }
+  .table-scroll {
+    -webkit-overflow-scrolling: touch;
   }
   .ios-row {
     padding: 12px 14px;

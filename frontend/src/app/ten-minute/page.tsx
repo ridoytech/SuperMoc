@@ -342,7 +342,7 @@ function TenMinuteModulesInner() {
                     <div
                       style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))',
                         gap: 12,
                       }}
                     >
