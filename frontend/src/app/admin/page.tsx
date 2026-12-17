@@ -134,9 +134,9 @@ export default function AdminPortalPage() {
   async function loadDashboardData() {
     setLoading(true);
     try {
-      const [ov, tList, bList, uList, aList, trData, adList, pData] = await Promise.all([
+      const results = await Promise.allSettled([
         adminFetch('/admin/overview'),
-        adminFetch<any[]>('/admin/tests'),
+        adminFetch<any[]>('/admin/tests').catch(() => apiFetch<any[]>('/tests')),
         apiFetch<any[]>('/tests/books'),
         adminFetch<any[]>('/admin/users'),
         adminFetch<any[]>('/admin/attempts'),
@@ -144,15 +144,21 @@ export default function AdminPortalPage() {
         adminFetch<any[]>('/admin/admins'),
         adminFetch<{ decks: any[]; totalCompletions: number }>('/admin/practice/decks'),
       ]);
-      setOverview(ov);
-      setTests(tList || []);
-      setBooks(bList || []);
-      setUsers(uList || []);
-      setAttempts(aList || []);
-      setTrafficData(trData || { events: [], topPaths: [] });
-      setAdmins(adList || []);
+      const val = <T,>(idx: number, fallback: T): T =>
+        results[idx]?.status === 'fulfilled' ? (results[idx] as PromiseFulfilledResult<T>).value : fallback;
+
+      setOverview(val(0, null));
+      setTests(val(1, []) || []);
+      setBooks(val(2, []) || []);
+      setUsers(val(3, []) || []);
+      setAttempts(val(4, []) || []);
+      setTrafficData(val(5, { events: [], topPaths: [] }) || { events: [], topPaths: [] });
+      setAdmins(val(6, []) || []);
+      const pData = val<{ decks: any[]; totalCompletions: number } | null>(7, null);
       setPracticeDecks(pData?.decks || []);
       setPracticeCompletions(pData?.totalCompletions || 0);
+
+      if (!getAdminSession()) setSession(null);
     } catch {
       if (!getAdminSession()) setSession(null);
     } finally {
