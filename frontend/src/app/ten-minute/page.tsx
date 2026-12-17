@@ -108,17 +108,17 @@ function TenMinuteModulesInner() {
         </Link>
       </div>
 
-      {/* Branded 10 Minute School Header Banner (#EC2128 Full Red Apple style) */}
+      {/* Branded 10 Minute School Header Banner */}
       <div
         className="card"
         style={{
           padding: '20px 22px',
           marginBottom: 20,
           borderRadius: 20,
-          border: '1px solid rgba(255, 255, 255, 0.18)',
-          background: 'linear-gradient(135deg, #EC2128 0%, #b7151b 100%)',
-          color: '#ffffff',
-          boxShadow: '0 10px 28px -10px rgba(236, 33, 40, 0.45)',
+          border: '1px solid rgba(236, 33, 40, 0.30)',
+          background: 'radial-gradient(circle at 0% 0%, rgba(236, 33, 40, 0.14), transparent 55%), var(--surface)',
+          color: 'var(--fg)',
+          boxShadow: 'var(--shadow)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -130,31 +130,32 @@ function TenMinuteModulesInner() {
           <div
             style={{
               background: '#ffffff',
-              padding: '10px 14px',
-              borderRadius: 14,
-              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.14)',
+              padding: '9px 13px',
+              borderRadius: 13,
+              border: '1px solid rgba(236, 33, 40, 0.22)',
+              boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
             }}
           >
-            <TenMinLogo height={30} />
+            <TenMinLogo height={28} />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h1 className="app-title" style={{ fontSize: 25, letterSpacing: '-0.025em', color: '#ffffff' }}>
+              <h1 className="app-title" style={{ fontSize: 25, letterSpacing: '-0.025em', color: 'var(--fg)' }}>
                 10 Minute School Listening Portal
               </h1>
               <span
                 className="badge"
                 style={{
-                  background: 'rgba(255, 255, 255, 0.18)',
-                  color: '#ffffff',
-                  borderColor: 'rgba(255, 255, 255, 0.28)',
+                  background: TEN_MIN_RED_SOFT,
+                  color: TEN_MIN_RED,
+                  borderColor: TEN_MIN_RED_BORDER,
                   fontWeight: 600,
                 }}
               >
                 Exclusive Content
               </span>
             </div>
-            <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'rgba(255, 255, 255, 0.86)' }}>
+            <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--mut)' }}>
               Module-by-module Form Completion &amp; Table Completion Listening practices with matched audios
             </p>
           </div>
@@ -271,9 +272,9 @@ function TenMinuteModulesInner() {
                   onClick={() => setSelectedLecture(tab.id)}
                   className="btn btn-sm btn-pill"
                   style={{
-                    background: active ? TEN_MIN_RED : '#ffffff',
-                    color: active ? '#ffffff' : '#1c1917',
-                    border: `1px solid ${active ? TEN_MIN_RED : TEN_MIN_RED_BORDER}`,
+                    background: active ? TEN_MIN_RED : 'var(--surface)',
+                    color: active ? '#ffffff' : 'var(--fg)',
+                    border: `1px solid ${active ? TEN_MIN_RED : 'var(--line)'}`,
                     fontWeight: 600,
                   }}
                 >
@@ -358,10 +359,10 @@ function TenMinuteModulesInner() {
                             style={{
                               padding: 16,
                               borderRadius: 18,
-                              border: '1px solid rgba(255, 255, 255, 0.16)',
-                              background: 'linear-gradient(145deg, #EC2128 0%, #b7151b 100%)',
-                              color: '#ffffff',
-                              boxShadow: '0 8px 22px -10px rgba(236, 33, 40, 0.42)',
+                              border: '1px solid rgba(236, 33, 40, 0.26)',
+                              background: 'var(--surface)',
+                              color: 'var(--fg)',
+                              boxShadow: 'var(--shadow)',
                               display: 'grid',
                               gap: 12,
                             }}
@@ -372,22 +373,14 @@ function TenMinuteModulesInner() {
                                   background: '#ffffff',
                                   padding: '4px 8px',
                                   borderRadius: 8,
+                                  border: '1px solid var(--line)',
                                 }}
                               >
                                 <TenMinLogo height={18} />
                               </div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                 {att && (
-                                  <span
-                                    className="badge tnum"
-                                    style={{
-                                      background: '#ffffff',
-                                      color: TEN_MIN_RED,
-                                      borderColor: '#ffffff',
-                                      fontSize: 11.5,
-                                      fontWeight: 700,
-                                    }}
-                                  >
+                                  <span className="badge ok tnum" style={{ fontSize: 11.5 }}>
                                     <CheckCircle2 size={12} />
                                     <span>
                                       {att.rawScore != null && att.totalQuestions
@@ -399,9 +392,9 @@ function TenMinuteModulesInner() {
                                 <span
                                   className="badge tnum"
                                   style={{
-                                    background: 'rgba(255, 255, 255, 0.18)',
-                                    color: '#ffffff',
-                                    borderColor: 'rgba(255, 255, 255, 0.28)',
+                                    background: TEN_MIN_RED_SOFT,
+                                    color: TEN_MIN_RED,
+                                    borderColor: TEN_MIN_RED_BORDER,
                                     fontSize: 11.5,
                                   }}
                                 >
@@ -411,7 +404,7 @@ function TenMinuteModulesInner() {
                             </div>
 
                             <div>
-                              <div style={{ fontWeight: 700, fontSize: 15.5, color: '#ffffff', lineHeight: 1.35 }}>
+                              <div style={{ fontWeight: 700, fontSize: 15.5, color: 'var(--fg)', lineHeight: 1.35 }}>
                                 {t.title}
                               </div>
                               <div
@@ -421,11 +414,11 @@ function TenMinuteModulesInner() {
                                   alignItems: 'center',
                                   gap: 8,
                                   fontSize: 12.5,
-                                  color: 'rgba(255, 255, 255, 0.84)',
+                                  color: 'var(--mut)',
                                   marginTop: 5,
                                 }}
                               >
-                                <Headphones size={13} color="#ffffff" />
+                                <Headphones size={13} color={TEN_MIN_RED} />
                                 <span>{fmtTime(t.durationSec)}</span>
                                 <span>·</span>
                                 <span>{cat.badge}</span>
@@ -436,22 +429,21 @@ function TenMinuteModulesInner() {
                               {att ? (
                                 <Link
                                   href={`/attempts/${att.id}`}
-                                  style={{ fontSize: 12.5, fontWeight: 600, color: '#ffffff', textDecoration: 'underline' }}
+                                  style={{ fontSize: 12.5, fontWeight: 600, color: TEN_MIN_RED }}
                                 >
                                   Last Result →
                                 </Link>
                               ) : (
-                                <span style={{ fontSize: 12, color: 'rgba(255, 255, 255, 0.78)' }}>Ready to practice</span>
+                                <span style={{ fontSize: 12, color: 'var(--mut)' }}>Ready to practice</span>
                               )}
                               <Link
                                 href={`/exam/${t.id}`}
                                 className="btn btn-sm btn-pill"
                                 style={{
-                                  background: '#ffffff',
-                                  color: TEN_MIN_RED,
-                                  fontWeight: 700,
+                                  background: TEN_MIN_RED,
+                                  color: '#ffffff',
+                                  fontWeight: 600,
                                   padding: '7px 14px',
-                                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.14)',
                                 }}
                               >
                                 <Play size={12} fill="currentColor" />

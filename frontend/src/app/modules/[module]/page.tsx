@@ -297,10 +297,10 @@ export default function ModuleLibraryPage() {
               style={{
                 padding: '16px 18px',
                 borderRadius: 20,
-                border: '1px solid rgba(255, 255, 255, 0.18)',
-                background: 'linear-gradient(135deg, #EC2128 0%, #b7151b 100%)',
-                color: '#ffffff',
-                boxShadow: '0 10px 28px -10px rgba(236, 33, 40, 0.45)',
+                border: '1px solid rgba(236, 33, 40, 0.30)',
+                background: 'radial-gradient(circle at 0% 0%, rgba(236, 33, 40, 0.14), transparent 55%), var(--surface)',
+                color: 'var(--fg)',
+                boxShadow: 'var(--shadow)',
               }}
             >
               <div
@@ -318,7 +318,8 @@ export default function ModuleLibraryPage() {
                       background: '#ffffff',
                       padding: '8px 11px',
                       borderRadius: 12,
-                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.14)',
+                      border: '1px solid rgba(236, 33, 40, 0.22)',
+                      boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
                       flex: 'none',
                     }}
                   >
@@ -326,15 +327,15 @@ export default function ModuleLibraryPage() {
                   </div>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: 16.5, fontWeight: 700, letterSpacing: '-0.02em', color: '#ffffff' }}>
+                      <strong style={{ fontSize: 16.5, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--fg)' }}>
                         10 Minute School Listening
                       </strong>
                       <span
                         className="badge"
                         style={{
-                          background: 'rgba(255, 255, 255, 0.18)',
-                          color: '#ffffff',
-                          borderColor: 'rgba(255, 255, 255, 0.28)',
+                          background: TEN_MIN_RED_SOFT,
+                          color: TEN_MIN_RED,
+                          borderColor: TEN_MIN_RED_BORDER,
                           fontSize: 11,
                           fontWeight: 600,
                         }}
@@ -342,7 +343,7 @@ export default function ModuleLibraryPage() {
                         Private
                       </span>
                     </div>
-                    <div style={{ fontSize: 13, color: 'rgba(255, 255, 255, 0.85)', marginTop: 2 }}>
+                    <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 2 }}>
                       {tenMinStatus === 'OFFERED'
                         ? 'Request access to unlock Lecture 2 & Lecture 3 practice sets'
                         : tenMinStatus === 'REQUESTED'
@@ -365,11 +366,11 @@ export default function ModuleLibraryPage() {
                       onClick={handleRequestTenMin}
                       className="btn btn-sm btn-pill"
                       style={{
-                        background: '#ffffff',
-                        color: TEN_MIN_RED,
-                        fontWeight: 700,
+                        background: TEN_MIN_RED,
+                        color: '#ffffff',
+                        fontWeight: 600,
                         padding: '9px 16px',
-                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.16)',
+                        boxShadow: '0 4px 12px rgba(236, 33, 40, 0.28)',
                       }}
                     >
                       <Send size={13} />
@@ -380,9 +381,9 @@ export default function ModuleLibraryPage() {
                     <span
                       className="badge"
                       style={{
-                        background: 'rgba(255, 255, 255, 0.18)',
-                        color: '#ffffff',
-                        borderColor: 'rgba(255, 255, 255, 0.28)',
+                        background: TEN_MIN_RED_SOFT,
+                        color: TEN_MIN_RED,
+                        borderColor: TEN_MIN_RED_BORDER,
                         padding: '6px 12px',
                         fontWeight: 600,
                       }}
@@ -398,10 +399,9 @@ export default function ModuleLibraryPage() {
                         onClick={() => setTenMinExpanded((v) => !v)}
                         className="btn btn-sm btn-pill"
                         style={{
-                          background: '#ffffff',
-                          color: TEN_MIN_RED,
-                          fontWeight: 700,
-                          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.14)',
+                          background: TEN_MIN_RED,
+                          color: '#ffffff',
+                          fontWeight: 600,
                         }}
                       >
                         <span>{tenMinExpanded ? 'Hide Lectures' : 'View Lectures'}</span>
@@ -411,9 +411,9 @@ export default function ModuleLibraryPage() {
                         href="/ten-minute"
                         className="btn btn-sm btn-pill"
                         style={{
-                          background: 'rgba(255, 255, 255, 0.16)',
-                          color: '#ffffff',
-                          border: '1px solid rgba(255, 255, 255, 0.3)',
+                          background: 'var(--surface-2)',
+                          color: TEN_MIN_RED,
+                          border: `1px solid ${TEN_MIN_RED_BORDER}`,
                           fontWeight: 600,
                         }}
                       >
@@ -438,7 +438,7 @@ export default function ModuleLibraryPage() {
                       style={{
                         marginTop: 14,
                         paddingTop: 14,
-                        borderTop: '1px solid rgba(255, 255, 255, 0.2)',
+                        borderTop: '1px solid var(--line)',
                         display: 'grid',
                         gap: 12,
                       }}
@@ -455,10 +455,10 @@ export default function ModuleLibraryPage() {
                               onClick={() => setOpenLectureId(lec.id)}
                               className="btn btn-sm btn-pill"
                               style={{
-                                background: isOpen ? '#ffffff' : 'rgba(255, 255, 255, 0.14)',
-                                color: isOpen ? TEN_MIN_RED : '#ffffff',
-                                border: `1px solid ${isOpen ? '#ffffff' : 'rgba(255, 255, 255, 0.24)'}`,
-                                fontWeight: 700,
+                                background: isOpen ? TEN_MIN_RED : 'var(--surface-2)',
+                                color: isOpen ? '#ffffff' : 'var(--fg)',
+                                border: `1px solid ${isOpen ? TEN_MIN_RED : 'var(--line)'}`,
+                                fontWeight: 600,
                               }}
                             >
                               {lec.title} ({cnt})
@@ -474,19 +474,19 @@ export default function ModuleLibraryPage() {
                             {(lec.categories || []).map((cat: any) => (
                               <div key={cat.id} style={{ display: 'grid', gap: 8 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                  <strong style={{ fontSize: 14, color: '#ffffff' }}>{cat.label}</strong>
+                                  <strong style={{ fontSize: 14, color: 'var(--fg)' }}>{cat.label}</strong>
                                   <span
                                     className="badge"
                                     style={{
-                                      background: 'rgba(255, 255, 255, 0.18)',
-                                      color: '#ffffff',
-                                      borderColor: 'rgba(255, 255, 255, 0.28)',
+                                      background: TEN_MIN_RED_SOFT,
+                                      color: TEN_MIN_RED,
+                                      borderColor: TEN_MIN_RED_BORDER,
                                       fontSize: 11,
                                     }}
                                   >
                                     {cat.badge}
                                   </span>
-                                  <span className="tnum" style={{ fontSize: 12, color: 'rgba(255, 255, 255, 0.8)' }}>
+                                  <span className="tnum" style={{ fontSize: 12, color: 'var(--mut)' }}>
                                     {cat.tests?.length || 0} sets
                                   </span>
                                 </div>
@@ -494,8 +494,8 @@ export default function ModuleLibraryPage() {
                                 <div
                                   className="ios-group"
                                   style={{
-                                    borderColor: 'rgba(255, 255, 255, 0.22)',
-                                    background: 'rgba(255, 255, 255, 0.12)',
+                                    borderColor: TEN_MIN_RED_BORDER,
+                                    background: 'var(--surface-2)',
                                   }}
                                 >
                                   {(cat.tests || []).map((t: any) => {
@@ -508,36 +508,26 @@ export default function ModuleLibraryPage() {
                                           justifyContent: 'space-between',
                                           gap: 10,
                                           flexWrap: 'wrap',
-                                          borderColor: 'rgba(255, 255, 255, 0.14)',
                                         }}
                                       >
                                         <div style={{ minWidth: 0, flex: 1 }}>
                                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                            <span style={{ fontWeight: 600, fontSize: 14.5, color: '#ffffff' }}>
+                                            <span style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--fg)' }}>
                                               {t.title}
                                             </span>
                                             <span
                                               className="badge tnum"
                                               style={{
-                                                background: 'rgba(255, 255, 255, 0.18)',
-                                                color: '#ffffff',
-                                                borderColor: 'rgba(255, 255, 255, 0.25)',
+                                                background: TEN_MIN_RED_SOFT,
+                                                color: TEN_MIN_RED,
+                                                borderColor: TEN_MIN_RED_BORDER,
                                                 fontSize: 11,
                                               }}
                                             >
                                               {t.questionCount} Qs
                                             </span>
                                             {att && (
-                                              <span
-                                                className="badge tnum"
-                                                style={{
-                                                  background: '#ffffff',
-                                                  color: TEN_MIN_RED,
-                                                  borderColor: '#ffffff',
-                                                  fontSize: 11,
-                                                  fontWeight: 700,
-                                                }}
-                                              >
+                                              <span className="badge ok tnum" style={{ fontSize: 11 }}>
                                                 <CheckCircle2 size={11} />
                                                 <span>
                                                   {att.rawScore != null && att.totalQuestions
@@ -547,7 +537,7 @@ export default function ModuleLibraryPage() {
                                               </span>
                                             )}
                                           </div>
-                                          <div className="tnum" style={{ fontSize: 12, color: 'rgba(255, 255, 255, 0.8)', marginTop: 2 }}>
+                                          <div className="tnum" style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>
                                             {fmtTime(t.durationSec)} · 1 audio track
                                           </div>
                                         </div>
@@ -555,9 +545,9 @@ export default function ModuleLibraryPage() {
                                           href={`/exam/${t.id}`}
                                           className="btn btn-sm btn-pill"
                                           style={{
-                                            background: '#ffffff',
-                                            color: TEN_MIN_RED,
-                                            fontWeight: 700,
+                                            background: TEN_MIN_RED,
+                                            color: '#ffffff',
+                                            fontWeight: 600,
                                             flex: 'none',
                                           }}
                                         >
