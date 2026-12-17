@@ -158,9 +158,10 @@ export default function ModuleHubPage() {
             style={{
               padding: '18px 20px',
               borderRadius: 20,
-              border: `1px solid rgba(236, 33, 40, 0.16)`,
-              background: `linear-gradient(135deg, rgba(236, 33, 40, 0.045) 0%, #ffffff 58%)`,
-              boxShadow: '0 2px 10px rgba(28, 25, 23, 0.04), 0 10px 28px -14px rgba(236, 33, 40, 0.18)',
+              border: '1px solid rgba(255, 255, 255, 0.18)',
+              background: 'linear-gradient(135deg, #EC2128 0%, #b7151b 100%)',
+              color: '#ffffff',
+              boxShadow: '0 10px 28px -10px rgba(236, 33, 40, 0.45)',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
@@ -170,8 +171,7 @@ export default function ModuleHubPage() {
                     background: '#ffffff',
                     padding: '9px 12px',
                     borderRadius: 13,
-                    border: '1px solid rgba(28, 25, 23, 0.08)',
-                    boxShadow: '0 1px 4px rgba(0, 0, 0, 0.05)',
+                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.14)',
                     flex: 'none',
                   }}
                 >
@@ -179,15 +179,15 @@ export default function ModuleHubPage() {
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <h2 style={{ margin: 0, fontSize: 17.5, fontWeight: 700, letterSpacing: '-0.02em', color: '#1c1917' }}>
+                    <h2 style={{ margin: 0, fontSize: 17.5, fontWeight: 700, letterSpacing: '-0.02em', color: '#ffffff' }}>
                       10 Minute School IELTS Modules
                     </h2>
                     <span
                       className="badge"
                       style={{
-                        background: TEN_MIN_RED_SOFT,
-                        color: TEN_MIN_RED,
-                        borderColor: 'rgba(236, 33, 40, 0.22)',
+                        background: 'rgba(255, 255, 255, 0.18)',
+                        color: '#ffffff',
+                        borderColor: 'rgba(255, 255, 255, 0.28)',
                         fontSize: 11,
                         fontWeight: 600,
                       }}
@@ -195,7 +195,7 @@ export default function ModuleHubPage() {
                       Private Batch
                     </span>
                   </div>
-                  <p style={{ margin: '3px 0 0', fontSize: 13.5, color: 'var(--mut)', lineHeight: 1.45 }}>
+                  <p style={{ margin: '3px 0 0', fontSize: 13.5, color: 'rgba(255, 255, 255, 0.86)', lineHeight: 1.45 }}>
                     {tenMinStatus === 'OFFERED'
                       ? 'Admin unlocked an invitation for you. Request access to unlock Lecture 2 & Lecture 3 Listening practices.'
                       : tenMinStatus === 'REQUESTED'
@@ -213,12 +213,12 @@ export default function ModuleHubPage() {
                     onClick={handleRequestTenMin}
                     className="btn btn-pill"
                     style={{
-                      background: 'linear-gradient(180deg, #f32d34 0%, #EC2128 100%)',
-                      color: '#ffffff',
-                      fontWeight: 600,
+                      background: '#ffffff',
+                      color: TEN_MIN_RED,
+                      fontWeight: 700,
                       fontSize: 14,
                       padding: '10px 18px',
-                      boxShadow: '0 4px 14px rgba(236, 33, 40, 0.26), inset 0 1px 0 rgba(255,255,255,0.22)',
+                      boxShadow: '0 4px 14px rgba(0, 0, 0, 0.16)',
                     }}
                   >
                     <Send size={14} />
@@ -229,9 +229,9 @@ export default function ModuleHubPage() {
                   <span
                     className="badge"
                     style={{
-                      background: TEN_MIN_RED_SOFT,
-                      color: TEN_MIN_RED,
-                      borderColor: TEN_MIN_RED_BORDER,
+                      background: 'rgba(255, 255, 255, 0.18)',
+                      color: '#ffffff',
+                      borderColor: 'rgba(255, 255, 255, 0.28)',
                       padding: '8px 14px',
                       fontSize: 13,
                       fontWeight: 600,
@@ -246,11 +246,11 @@ export default function ModuleHubPage() {
                     href="/ten-minute"
                     className="btn btn-pill"
                     style={{
-                      background: TEN_MIN_RED,
-                      color: '#ffffff',
-                      fontWeight: 600,
+                      background: '#ffffff',
+                      color: TEN_MIN_RED,
+                      fontWeight: 700,
                       padding: '10px 18px',
-                      boxShadow: '0 6px 16px rgba(236, 33, 40, 0.25)',
+                      boxShadow: '0 4px 14px rgba(0, 0, 0, 0.16)',
                     }}
                   >
                     <LockOpen size={15} />
@@ -269,7 +269,7 @@ export default function ModuleHubPage() {
                   gap: 12,
                   marginTop: 16,
                   paddingTop: 14,
-                  borderTop: `1px solid ${TEN_MIN_RED_BORDER}`,
+                  borderTop: '1px solid rgba(255, 255, 255, 0.2)',
                 }}
               >
                 {tenMinLectures.map((lec) => {
@@ -284,26 +284,29 @@ export default function ModuleHubPage() {
                         alignItems: 'center',
                         gap: 10,
                         padding: '12px 14px',
-                        borderRadius: 12,
-                        background: '#ffffff',
-                        border: `1px solid ${TEN_MIN_RED_BORDER}`,
+                        borderRadius: 14,
+                        background: 'rgba(255, 255, 255, 0.14)',
+                        border: '1px solid rgba(255, 255, 255, 0.22)',
+                        backdropFilter: 'blur(12px)',
+                        color: '#ffffff',
                       }}
                     >
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                          <CheckCircle2 size={14} color={TEN_MIN_RED} />
-                          <strong style={{ fontSize: 14.5, color: '#1c1917' }}>{lec.title}</strong>
+                          <CheckCircle2 size={14} color="#ffffff" />
+                          <strong style={{ fontSize: 14.5, color: '#ffffff' }}>{lec.title}</strong>
                         </div>
-                        <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                        <div style={{ fontSize: 12.5, color: 'rgba(255, 255, 255, 0.82)' }}>
                           {(lec.categories || []).map((c: any) => `${c.label} (${c.tests?.length || 0})`).join(' · ')}
                         </div>
                       </div>
                       <span
                         className="badge tnum"
                         style={{
-                          background: TEN_MIN_RED_SOFT,
+                          background: '#ffffff',
                           color: TEN_MIN_RED,
-                          borderColor: TEN_MIN_RED_BORDER,
+                          borderColor: '#ffffff',
+                          fontWeight: 700,
                           flex: 'none',
                         }}
                       >
