@@ -18,10 +18,9 @@ import {
   Repeat,
   Settings,
 } from 'lucide-react';
-import { AuthUser, apiFetch, clearAuthUser, getAuthUser, MODULE_CATALOG, trackTraffic } from '@/lib/api';
+import { AuthUser, clearAuthUser, getAuthUser, MODULE_CATALOG, trackTraffic } from '@/lib/api';
 import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
 import BrandLogo from '@/components/BrandLogo';
-import TenMinLogo, { TEN_MIN_RED, TEN_MIN_RED_BORDER, TEN_MIN_RED_SOFT } from '@/components/TenMinLogo';
 
 const MODULE_LINKS = [
   { href: '/modules/listening', label: 'Listening', icon: Headphones },
@@ -61,18 +60,9 @@ export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [tenMinStatus, setTenMinStatus] = useState<string>('NONE');
 
   useEffect(() => {
-    const auth = getAuthUser();
-    setUser(auth);
-    if (auth?.id && pathname && !pathname.startsWith('/admin')) {
-      apiFetch<any>(`/ten-min/status?userId=${auth.id}`)
-        .then((d) => setTenMinStatus(d?.status || 'NONE'))
-        .catch(() => setTenMinStatus('NONE'));
-    } else {
-      setTenMinStatus('NONE');
-    }
+    setUser(getAuthUser());
     if (pathname && !pathname.startsWith('/admin')) {
       trackTraffic('PAGE_VIEW', pathname);
     }
@@ -151,21 +141,6 @@ export default function Navbar() {
             <div className="sidebar-group-lbl">Studio</div>
             <div className="sidebar-list">
               <SidebarNavItem href="/hub" label="All Modules" icon={LayoutGrid} active={Boolean(isHub)} />
-              {(tenMinStatus === 'OFFERED' || tenMinStatus === 'REQUESTED' || tenMinStatus === 'APPROVED') && (
-                <Link
-                  href="/ten-minute"
-                  className={`sidebar-item ${isTenMin ? 'on' : ''}`}
-                  style={{
-                    color: isTenMin ? '#ffffff' : TEN_MIN_RED,
-                    background: isTenMin ? TEN_MIN_RED : TEN_MIN_RED_SOFT,
-                    border: `1px solid ${isTenMin ? TEN_MIN_RED : TEN_MIN_RED_BORDER}`,
-                    fontWeight: 600,
-                  }}
-                >
-                  <TenMinLogo variant={isTenMin ? 'dark' : 'light'} height={15} />
-                  <span>10 Min School</span>
-                </Link>
-              )}
               <SidebarNavItem href="/attempts" label="History" icon={History} active={Boolean(isHistory)} />
             </div>
           </div>
