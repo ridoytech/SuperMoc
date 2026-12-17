@@ -418,7 +418,18 @@ export default function ExamPage() {
         <header className="topbar">
           <div className="exam-topbar-brand">
             {isTenMin ? (
-              <TenMinLogo height={20} />
+              <span
+                style={{
+                  background: '#ffffff',
+                  padding: '4px 8px',
+                  borderRadius: 8,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  flex: 'none',
+                }}
+              >
+                <TenMinLogo height={18} />
+              </span>
             ) : (
               <span className="badge">{test.module}</span>
             )}

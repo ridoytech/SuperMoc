@@ -2816,7 +2816,9 @@ body:has(.bottom-dock) .floating-translator-root {
    Listening & Reading Exam Highlighter / Underline Tools
    ========================================================= */
 .exam-mark-bar {
-  background: rgba(255, 250, 243, 0.96);
+  background: var(--glass);
+  backdrop-filter: saturate(180%) blur(18px);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
   border-top: 0.5px solid var(--line);
   border-bottom: 0.5px solid var(--line);
 }
@@ -2909,6 +2911,19 @@ mark.exam-mark-green {
 
 mark.exam-mark-orange {
   background: rgba(254, 215, 170, 0.82);
+}
+
+[data-theme='dark'] mark.exam-mark-yellow {
+  background: rgba(250, 204, 21, 0.34);
+  color: #fef9c3;
+}
+[data-theme='dark'] mark.exam-mark-green {
+  background: rgba(74, 222, 128, 0.28);
+  color: #dcfce7;
+}
+[data-theme='dark'] mark.exam-mark-orange {
+  background: rgba(251, 146, 60, 0.34);
+  color: #ffedd5;
 }
 
 mark.exam-mark-underline {
