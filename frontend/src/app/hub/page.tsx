@@ -156,44 +156,46 @@ export default function ModuleHubPage() {
           <div
             className="card"
             style={{
-              padding: 20,
-              borderRadius: 18,
-              border: `1.5px solid ${TEN_MIN_RED_BORDER}`,
-              background: `linear-gradient(135deg, ${TEN_MIN_RED_SOFT} 0%, var(--surface) 62%)`,
-              boxShadow: '0 8px 24px -12px rgba(236, 33, 40, 0.22)',
+              padding: '18px 20px',
+              borderRadius: 20,
+              border: `1px solid rgba(236, 33, 40, 0.16)`,
+              background: `linear-gradient(135deg, rgba(236, 33, 40, 0.045) 0%, #ffffff 58%)`,
+              boxShadow: '0 2px 10px rgba(28, 25, 23, 0.04), 0 10px 28px -14px rgba(236, 33, 40, 0.18)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
                 <div
                   style={{
                     background: '#ffffff',
-                    padding: '8px 12px',
-                    borderRadius: 12,
-                    border: `1px solid ${TEN_MIN_RED_BORDER}`,
+                    padding: '9px 12px',
+                    borderRadius: 13,
+                    border: '1px solid rgba(28, 25, 23, 0.08)',
+                    boxShadow: '0 1px 4px rgba(0, 0, 0, 0.05)',
                     flex: 'none',
                   }}
                 >
-                  <TenMinLogo height={28} />
+                  <TenMinLogo height={26} />
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#1c1917' }}>
+                    <h2 style={{ margin: 0, fontSize: 17.5, fontWeight: 700, letterSpacing: '-0.02em', color: '#1c1917' }}>
                       10 Minute School IELTS Modules
                     </h2>
                     <span
                       className="badge"
                       style={{
-                        background: TEN_MIN_RED,
-                        color: '#ffffff',
-                        borderColor: TEN_MIN_RED,
+                        background: TEN_MIN_RED_SOFT,
+                        color: TEN_MIN_RED,
+                        borderColor: 'rgba(236, 33, 40, 0.22)',
                         fontSize: 11,
+                        fontWeight: 600,
                       }}
                     >
                       Private Batch
                     </span>
                   </div>
-                  <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--mut)' }}>
+                  <p style={{ margin: '3px 0 0', fontSize: 13.5, color: 'var(--mut)', lineHeight: 1.45 }}>
                     {tenMinStatus === 'OFFERED'
                       ? 'Admin unlocked an invitation for you. Request access to unlock Lecture 2 & Lecture 3 Listening practices.'
                       : tenMinStatus === 'REQUESTED'
@@ -211,14 +213,15 @@ export default function ModuleHubPage() {
                     onClick={handleRequestTenMin}
                     className="btn btn-pill"
                     style={{
-                      background: TEN_MIN_RED,
+                      background: 'linear-gradient(180deg, #f32d34 0%, #EC2128 100%)',
                       color: '#ffffff',
                       fontWeight: 600,
+                      fontSize: 14,
                       padding: '10px 18px',
-                      boxShadow: '0 6px 16px rgba(236, 33, 40, 0.28)',
+                      boxShadow: '0 4px 14px rgba(236, 33, 40, 0.26), inset 0 1px 0 rgba(255,255,255,0.22)',
                     }}
                   >
-                    <Send size={15} />
+                    <Send size={14} />
                     <span>{tenMinBusy ? 'Requesting...' : 'Request 10 Min Contents'}</span>
                   </button>
                 )}

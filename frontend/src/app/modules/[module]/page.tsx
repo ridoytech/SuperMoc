@@ -295,12 +295,11 @@ export default function ModuleLibraryPage() {
             <div
               className="card"
               style={{
-                padding: 18,
-                borderRadius: 16,
-                border: `1.5px solid ${TEN_MIN_RED_BORDER}`,
-                borderTop: `4px solid ${TEN_MIN_RED}`,
-                background: `linear-gradient(135deg, ${TEN_MIN_RED_SOFT} 0%, var(--surface) 60%)`,
-                boxShadow: '0 8px 22px -12px rgba(236, 33, 40, 0.22)',
+                padding: '16px 18px',
+                borderRadius: 20,
+                border: '1px solid rgba(236, 33, 40, 0.16)',
+                background: 'linear-gradient(135deg, rgba(236, 33, 40, 0.045) 0%, #ffffff 58%)',
+                boxShadow: '0 2px 10px rgba(28, 25, 23, 0.04), 0 10px 28px -14px rgba(236, 33, 40, 0.18)',
               }}
             >
               <div
@@ -308,17 +307,18 @@ export default function ModuleLibraryPage() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: 12,
+                  gap: 14,
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
                   <div
                     style={{
                       background: '#ffffff',
-                      padding: '6px 10px',
-                      borderRadius: 10,
-                      border: `1px solid ${TEN_MIN_RED_BORDER}`,
+                      padding: '8px 11px',
+                      borderRadius: 12,
+                      border: '1px solid rgba(28, 25, 23, 0.08)',
+                      boxShadow: '0 1px 4px rgba(0, 0, 0, 0.05)',
                       flex: 'none',
                     }}
                   >
@@ -326,22 +326,23 @@ export default function ModuleLibraryPage() {
                   </div>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: 16, fontWeight: 700, color: '#1c1917' }}>
+                      <strong style={{ fontSize: 16.5, fontWeight: 700, letterSpacing: '-0.02em', color: '#1c1917' }}>
                         10 Minute School Listening
                       </strong>
                       <span
                         className="badge"
                         style={{
-                          background: TEN_MIN_RED,
-                          color: '#ffffff',
-                          borderColor: TEN_MIN_RED,
+                          background: TEN_MIN_RED_SOFT,
+                          color: TEN_MIN_RED,
+                          borderColor: 'rgba(236, 33, 40, 0.22)',
                           fontSize: 11,
+                          fontWeight: 600,
                         }}
                       >
                         Private
                       </span>
                     </div>
-                    <div style={{ fontSize: 12.5, color: 'var(--mut)', marginTop: 2 }}>
+                    <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 2 }}>
                       {tenMinStatus === 'OFFERED'
                         ? 'Request access to unlock Lecture 2 & Lecture 3 practice sets'
                         : tenMinStatus === 'REQUESTED'
@@ -363,7 +364,13 @@ export default function ModuleLibraryPage() {
                       disabled={tenMinBusy}
                       onClick={handleRequestTenMin}
                       className="btn btn-sm btn-pill"
-                      style={{ background: TEN_MIN_RED, color: '#ffffff', fontWeight: 600 }}
+                      style={{
+                        background: 'linear-gradient(180deg, #f32d34 0%, #EC2128 100%)',
+                        color: '#ffffff',
+                        fontWeight: 600,
+                        padding: '9px 16px',
+                        boxShadow: '0 4px 12px rgba(236, 33, 40, 0.24), inset 0 1px 0 rgba(255,255,255,0.22)',
+                      }}
                     >
                       <Send size={13} />
                       <span>{tenMinBusy ? 'Requesting...' : 'Request 10 Min Contents'}</span>

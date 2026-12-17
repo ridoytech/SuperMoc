@@ -1734,10 +1734,7 @@ export default function AdminPortalPage() {
                               {busyActionId === `tenmin-offer-${u.id}` ? (
                                 <Loader2 size={14} className="spin" color={TEN_MIN_RED} />
                               ) : (
-                                <TenMinLogo
-                                  height={28}
-                                  style={{ transform: 'scale(1.75)', transformOrigin: 'center' }}
-                                />
+                                <TenMinLogo height={18} />
                               )}
                             </motion.button>
                           )}

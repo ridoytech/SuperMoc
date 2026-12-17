@@ -108,15 +108,16 @@ function TenMinuteModulesInner() {
         </Link>
       </div>
 
-      {/* Branded 10 Minute School Header Banner (#EC2128) */}
+      {/* Branded 10 Minute School Header Banner (#EC2128 Apple style) */}
       <div
         className="card"
         style={{
-          padding: 22,
-          marginBottom: 22,
-          borderRadius: 18,
-          border: `1.5px solid ${TEN_MIN_RED_BORDER}`,
-          background: `linear-gradient(135deg, ${TEN_MIN_RED_SOFT} 0%, var(--surface) 60%)`,
+          padding: '20px 22px',
+          marginBottom: 20,
+          borderRadius: 20,
+          border: '1px solid rgba(236, 33, 40, 0.16)',
+          background: 'linear-gradient(135deg, rgba(236, 33, 40, 0.045) 0%, #ffffff 58%)',
+          boxShadow: '0 2px 10px rgba(28, 25, 23, 0.04), 0 10px 28px -14px rgba(236, 33, 40, 0.18)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -129,24 +130,25 @@ function TenMinuteModulesInner() {
             style={{
               background: '#ffffff',
               padding: '10px 14px',
-              borderRadius: 12,
-              border: `1px solid ${TEN_MIN_RED_BORDER}`,
-              boxShadow: '0 4px 12px rgba(236, 33, 40, 0.10)',
+              borderRadius: 14,
+              border: '1px solid rgba(28, 25, 23, 0.08)',
+              boxShadow: '0 1px 4px rgba(0, 0, 0, 0.05)',
             }}
           >
-            <TenMinLogo height={34} />
+            <TenMinLogo height={30} />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h1 className="app-title" style={{ fontSize: 26, color: '#1c1917' }}>
+              <h1 className="app-title" style={{ fontSize: 25, letterSpacing: '-0.025em', color: '#1c1917' }}>
                 10 Minute School Listening Portal
               </h1>
               <span
                 className="badge"
                 style={{
-                  background: TEN_MIN_RED,
-                  color: '#ffffff',
-                  borderColor: TEN_MIN_RED,
+                  background: TEN_MIN_RED_SOFT,
+                  color: TEN_MIN_RED,
+                  borderColor: 'rgba(236, 33, 40, 0.22)',
+                  fontWeight: 600,
                 }}
               >
                 Exclusive Content
@@ -168,18 +170,30 @@ function TenMinuteModulesInner() {
         <div
           className="card"
           style={{
-            padding: 28,
+            padding: '34px 28px',
             textAlign: 'center',
-            border: `1.5px solid ${TEN_MIN_RED_BORDER}`,
+            borderRadius: 22,
+            border: '1px solid rgba(236, 33, 40, 0.14)',
+            background: '#ffffff',
+            boxShadow: '0 4px 18px rgba(28, 25, 23, 0.04)',
           }}
         >
-          <div style={{ display: 'inline-block', marginBottom: 14 }}>
-            <TenMinLogo height={40} />
+          <div
+            style={{
+              display: 'inline-block',
+              marginBottom: 16,
+              padding: '10px 18px',
+              borderRadius: 14,
+              background: '#fcf8f3',
+              border: '1px solid rgba(28, 25, 23, 0.08)',
+            }}
+          >
+            <TenMinLogo height={36} />
           </div>
-          <h2 style={{ margin: '0 0 8px', fontSize: 21, fontWeight: 700 }}>
+          <h2 style={{ margin: '0 0 8px', fontSize: 21, fontWeight: 700, letterSpacing: '-0.02em' }}>
             Request 10 Minute School Contents
           </h2>
-          <p style={{ color: 'var(--mut)', maxWidth: 480, margin: '0 auto 20px', fontSize: 14.5 }}>
+          <p style={{ color: 'var(--mut)', maxWidth: 460, margin: '0 auto 22px', fontSize: 14.5, lineHeight: 1.5 }}>
             Admin has enabled an invitation for your account. Submit your request below to unlock Lecture 2 and Lecture 3 Listening practice modules.
           </p>
           <button
@@ -188,10 +202,12 @@ function TenMinuteModulesInner() {
             onClick={handleRequestAccess}
             className="btn btn-pill"
             style={{
-              background: TEN_MIN_RED,
+              background: 'linear-gradient(180deg, #f32d34 0%, #EC2128 100%)',
               color: '#ffffff',
               fontWeight: 600,
-              padding: '11px 22px',
+              fontSize: 14.5,
+              padding: '11px 24px',
+              boxShadow: '0 4px 14px rgba(236, 33, 40, 0.26), inset 0 1px 0 rgba(255,255,255,0.22)',
             }}
           >
             {requestBusy ? <Loader2 size={15} className="spin" /> : <Send size={15} />}
@@ -341,16 +357,16 @@ function TenMinuteModulesInner() {
                             className="card"
                             style={{
                               padding: 16,
-                              borderRadius: 16,
-                              border: `1.5px solid ${TEN_MIN_RED_BORDER}`,
+                              borderRadius: 18,
+                              border: '1px solid rgba(236, 33, 40, 0.16)',
                               background: '#ffffff',
+                              boxShadow: '0 2px 10px rgba(28, 25, 23, 0.04)',
                               display: 'grid',
                               gap: 12,
-                              borderTop: `4px solid ${TEN_MIN_RED}`,
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                              <TenMinLogo height={18} />
+                              <TenMinLogo height={20} />
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                 {att && (
                                   <span className="badge ok tnum" style={{ fontSize: 11.5 }}>
