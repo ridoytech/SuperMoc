@@ -2206,8 +2206,9 @@ textarea.textarea {
   max-width: 680px;
   border-radius: 16px;
   border: 1px solid var(--mode-border);
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(10px);
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   padding: 12px 14px;
   display: grid;
   gap: 8px;
@@ -2276,7 +2277,7 @@ textarea.textarea {
   max-width: 580px;
   border-radius: 14px;
   border: 1px solid var(--mode-border);
-  background: rgba(255, 255, 255, 0.88);
+  background: var(--surface);
   padding: 10px 14px;
   text-align: left;
   display: grid;
@@ -2367,8 +2368,9 @@ textarea.textarea {
   padding: 6px 11px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--glass);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--fg);
   font-size: 12.5px;
   font-weight: 500;
@@ -2419,8 +2421,9 @@ textarea.textarea {
   padding: 6px;
   border-radius: 16px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--surface);
   backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 14px 36px rgba(30, 18, 8, 0.14), 0 2px 6px rgba(30, 18, 8, 0.06);
   display: grid;
   gap: 2px;
