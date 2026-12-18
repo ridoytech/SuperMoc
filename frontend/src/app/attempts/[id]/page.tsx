@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, fmtTime } from '@/lib/api';
+import AiCoachCard, { CoachReport } from '@/components/AiCoachCard';
 
 export default function AttemptResultPage() {
   const { id } = useParams<{ id: string }>();
@@ -25,11 +26,38 @@ export default function AttemptResultPage() {
   const [busyRegrade, setBusyRegrade] = useState(false);
   const [togglingQ, setTogglingQ] = useState<number | null>(null);
   const [err, setErr] = useState('');
+  const [coach, setCoach] = useState<CoachReport | null>(null);
+  const [coachLoading, setCoachLoading] = useState(false);
+  const [coachError, setCoachError] = useState<string | null>(null);
+
+  async function runCoach(force = false, targetId?: string | number) {
+    const attemptId = targetId ?? id;
+    if (!attemptId) return;
+    setCoachLoading(true);
+    setCoachError(null);
+    try {
+      const res = await apiFetch<{ coach: CoachReport }>(`/attempts/${attemptId}/coach`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force }),
+      });
+      if (res?.coach) setCoach(res.coach);
+    } catch (e: any) {
+      setCoachError(e?.message || 'Unable to generate AI Coach report.');
+    } finally {
+      setCoachLoading(false);
+    }
+  }
 
   async function load() {
     try {
       const data = await apiFetch(`/attempts/${id}`);
       setAttempt(data);
+      if (data?.aiCoachJson) {
+        setCoach(data.aiCoachJson);
+      } else if (data?.id) {
+        runCoach(false, data.id);
+      }
       if (Array.isArray(data.gradingJson)) {
         const hasWrong = data.gradingJson.some((r: any) => !r.ok);
         setFilter(hasWrong ? 'wrong' : 'all');
@@ -186,6 +214,17 @@ export default function AttemptResultPage() {
             </div>
           ))}
         </div>
+
+        <div style={{ marginTop: 18 }}>
+          <AiCoachCard
+            title="AI Band Coach · Post-Mock Diagnosis"
+            subtitle="Targeted feedback, study routine, and next steps from this Speaking mock"
+            coach={coach}
+            loading={coachLoading}
+            error={coachError}
+            onGenerate={(force) => runCoach(force)}
+          />
+        </div>
       </main>
     );
   }
@@ -297,6 +336,17 @@ export default function AttemptResultPage() {
             </div>
           );
         })}
+
+        <div style={{ marginTop: 18 }}>
+          <AiCoachCard
+            title="AI Band Coach · Post-Mock Diagnosis"
+            subtitle="Targeted feedback, study routine, and next steps from this Writing mock"
+            coach={coach}
+            loading={coachLoading}
+            error={coachError}
+            onGenerate={(force) => runCoach(force)}
+          />
+        </div>
       </main>
     );
   }
@@ -427,6 +477,17 @@ export default function AttemptResultPage() {
           </ul>
         </div>
       )}
+
+      <div style={{ marginBottom: 18 }}>
+        <AiCoachCard
+          title="AI Band Coach · Post-Mock Diagnosis"
+          subtitle="Analyzes your exact wrong answers (grammar, paraphrase, distractors) and builds your study roadmap"
+          coach={coach}
+          loading={coachLoading}
+          error={coachError}
+          onGenerate={(force) => runCoach(force)}
+        />
+      </div>
 
       {items.length > 0 && (
         <>

@@ -739,4 +739,214 @@ export class AiService {
     }
     throw lastErr || new Error('Sentence check failed across AI models');
   }
+
+  private getGroqKey(): string {
+    return (this.config.get<string>('GROQ_API_KEY') || '').trim();
+  }
+
+  private getGroqModels(): string[] {
+    const raw =
+      this.config.get<string>('GROQ_MODELS') ||
+      'llama-3.3-70b-versatile,openai/gpt-oss-120b,llama-3.1-8b-instant';
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  async callGroqOrFallback(
+    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+    json = false,
+    maxTokens = 2400,
+    temperature = 0.35,
+  ): Promise<string> {
+    const groqKey = this.getGroqKey();
+    if (groqKey) {
+      const models = this.getGroqModels();
+      for (const model of models) {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 22000);
+        try {
+          const payload: Record<string, any> = {
+            model,
+            messages,
+            temperature: json ? 0.15 : temperature,
+            max_tokens: maxTokens,
+          };
+          if (json) payload.response_format = { type: 'json_object' };
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            signal: ctl.signal,
+            headers: {
+              Authorization: `Bearer ${groqKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+          });
+          const data: any = await res.json().catch(() => ({}));
+          if (res.ok && data?.choices?.[0]?.message?.content) {
+            return String(data.choices[0].message.content);
+          }
+          this.logger.warn(`Groq (${model}) failed (${res.status}): ${data?.error?.message || 'unknown'}`);
+        } catch (err: any) {
+          this.logger.warn(`Groq (${model}) error: ${err?.message}`);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    }
+
+    // Fallback to OpenRouter if Groq is unavailable or unconfigured
+    const orKey = this.getApiKey();
+    if (!orKey) {
+      throw new Error('Neither GROQ_API_KEY nor OPENROUTER_API_KEY is configured.');
+    }
+    const mergedPrompt = messages
+      .map((m) => `[${m.role.toUpperCase()}]\n${m.content}`)
+      .join('\n\n');
+    const pool = this.getModelPool(false);
+    let lastErr: any = null;
+    for (const model of pool) {
+      try {
+        return await this.callOpenRouterOnce(
+          [{ type: 'text', text: mergedPrompt }],
+          json,
+          model,
+          orKey,
+          maxTokens,
+          true,
+          25000,
+        );
+      } catch (err: any) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('AI Coach request failed across Groq and OpenRouter.');
+  }
+
+  async generateMockCoach(params: {
+    studentName: string;
+    module: string;
+    testTitle: string;
+    rawScore?: number | null;
+    totalQuestions?: number | null;
+    bandScore?: number | null;
+    partScores?: any[];
+    wrongItems: Array<{ n: number; mine: string; k: string }>;
+    subjectiveFeedback?: any;
+    dashboardSummary: string;
+  }) {
+    const systemPrompt =
+      `You are Professor Nikolas, an English PhD & Senior IELTS Examiner.\n` +
+      `Analyze the candidate's JUST-COMPLETED mock test AND their overall dashboard context.\n` +
+      `Diagnose EXACTLY why they lost marks (e.g., grammar/spelling/plural slips, paraphrase recognition gap, distractor traps, TFNG/inference confusion, vocabulary limitation, pacing/part drop-off).\n` +
+      `Return ONLY valid JSON matching this exact schema:\n` +
+      `{\n` +
+      `  "headline": "Sharp 1-line diagnosis of this mock",\n` +
+      `  "overallDiagnosis": "2-3 concise sentences explaining the exact root causes of lost marks and how it compares to their dashboard.",\n` +
+      `  "errorBreakdown": [\n` +
+      `    { "category": "e.g. Paraphrase & Synonym Gap", "severity": "high", "detail": "Why it happened", "example": "Q7: wrote 'X' instead of 'Y'" }\n` +
+      `  ],\n` +
+      `  "immediateFixes": ["Actionable fix 1", "Actionable fix 2", "Actionable fix 3"],\n` +
+      `  "dailyRoutine": [\n` +
+      `    { "slot": "Morning · 20m", "task": "Exact drill to do", "target": "Listening / Vocab" },\n` +
+      `    { "slot": "Afternoon · 25m", "task": "Exact drill to do", "target": "Paraphrase / Reading" },\n` +
+      `    { "slot": "Evening · 15m", "task": "Mistake log & review", "target": "Accuracy" }\n` +
+      `  ],\n` +
+      `  "vocabFocus": ["word / collocation — short reason"],\n` +
+      `  "paraphraseFocus": ["idea A <-> paraphrase B"],\n` +
+      `  "videoTopics": [\n` +
+      `    { "title": "Specific IELTS video lesson topic", "why": "Fixes this exact weakness", "searchQuery": "YouTube search query for IELTS lesson" }\n` +
+      `  ],\n` +
+      `  "nextMockStep": "Exact instruction on what to practice before taking the next mock and which target to aim for."\n` +
+      `}`;
+
+    const userPrompt =
+      `CANDIDATE: ${params.studentName}\n` +
+      `COMPLETED MOCK: ${params.testTitle} (${params.module})\n` +
+      `SCORE: ${params.bandScore != null ? `Band ${params.bandScore} ` : ''}(${params.rawScore ?? 'N/A'}/${params.totalQuestions ?? 'N/A'})\n` +
+      `PART SCORES: ${JSON.stringify(params.partScores || [])}\n` +
+      `WRONG ANSWERS (${params.wrongItems.length}): ${JSON.stringify(params.wrongItems.slice(0, 25))}\n` +
+      (params.subjectiveFeedback ? `WRITING/SPEAKING FEEDBACK: ${JSON.stringify(params.subjectiveFeedback).slice(0, 2500)}\n` : '') +
+      `\nDASHBOARD CONTEXT:\n${params.dashboardSummary}`;
+
+    const raw = await this.callGroqOrFallback(
+      [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      true,
+      2400,
+    );
+    return this.parseJsonSafe(raw);
+  }
+
+  async generateDashboardCoach(params: {
+    studentName: string;
+    dashboardSummary: string;
+  }) {
+    const systemPrompt =
+      `You are Professor Nikolas, an English PhD & Senior IELTS Examiner.\n` +
+      `Review the student's ENTIRE SuperMoc dashboard (all mock scores, recent mistakes across Listening/Reading/Writing/Speaking, and Vocabulary/Paraphrase progress).\n` +
+      `Identify their exact recurring weaknesses and give a concrete study routine, vocab/paraphrase targets, video study topics, and next mock roadmap.\n` +
+      `Return ONLY valid JSON matching this exact schema:\n` +
+      `{\n` +
+      `  "headline": "Sharp 1-line summary of current IELTS readiness",\n` +
+      `  "overallDiagnosis": "2-3 concise sentences diagnosing their cross-module patterns and score bottleneck.",\n` +
+      `  "errorBreakdown": [\n` +
+      `    { "category": "e.g. Listening Part 3/4 Distractors", "severity": "high", "detail": "Pattern observed", "example": "Evidence from their attempts" }\n` +
+      `  ],\n` +
+      `  "immediateFixes": ["Priority fix 1", "Priority fix 2", "Priority fix 3"],\n` +
+      `  "dailyRoutine": [\n` +
+      `    { "slot": "Morning · 20m", "task": "Specific daily exercise", "target": "Vocab & Listening" },\n` +
+      `    { "slot": "Afternoon · 30m", "task": "Specific daily exercise", "target": "Reading / Paraphrase" },\n` +
+      `    { "slot": "Evening · 15m", "task": "Speaking / Mistake Review", "target": "Fluency & Accuracy" }\n` +
+      `  ],\n` +
+      `  "vocabFocus": ["word / collocation — short reason"],\n` +
+      `  "paraphraseFocus": ["idea A <-> paraphrase B"],\n` +
+      `  "videoTopics": [\n` +
+      `    { "title": "Specific IELTS video lesson topic", "why": "Why they should watch it", "searchQuery": "YouTube search query" }\n` +
+      `  ],\n` +
+      `  "nextMockStep": "Exact recommendation for their next mock test and target band."\n` +
+      `}`;
+
+    const raw = await this.callGroqOrFallback(
+      [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: `STUDENT: ${params.studentName}\n\n${params.dashboardSummary}` },
+      ],
+      true,
+      2400,
+    );
+    return this.parseJsonSafe(raw);
+  }
+
+  async chatWithNikolas(params: {
+    studentName: string;
+    dbContext: string;
+    history: Array<{ role: 'user' | 'assistant'; content: string }>;
+    message: string;
+  }): Promise<string> {
+    const systemPrompt =
+      `You are Professor Nikolas — an English PhD Professor, linguist, and Senior IELTS Mentor inside the SuperMoc IELTS Studio platform.\n` +
+      `Your mission:\n` +
+      `1. Act with the warmth, clarity, and academic authority of an English PhD professor.\n` +
+      `2. You have DIRECT LIVE ACCESS to this student's SuperMoc database profile, mock test scores, exact wrong answers, and daily Vocabulary/Paraphrase progress below.\n` +
+      `3. Whenever the student asks about their scores, mistakes, weak areas, daily routine, grammar, paraphrasing, writing essays, or speaking prep, ground your answer in their REAL data.\n` +
+      `4. Follow whatever the student asks you to do (diagnose a test, quiz them, rewrite a sentence to Band 8+, explain grammar rules, build a study timetable, recommend video/practice topics, or chat in English / Bangla-English mix if they write in Bangla/Banglish).\n` +
+      `5. Be concise, well-structured (use clean bullets/bolding when helpful), encouraging, and never invent scores or test results not present in the database context.\n\n` +
+      `AVAILABLE SUPERMOC PRACTICE TOOLS:\n` +
+      `- Listening Mocks: /modules/listening | Reading Mocks: /modules/reading\n` +
+      `- Writing Mocks: /modules/writing | Speaking Mocks: /modules/speaking\n` +
+      `- Vocabulary Lab: /vocabulary | Paraphrase Lab: /paraphrase | Live Voice Tutor: /voice\n\n` +
+      `LIVE STUDENT DATABASE CONTEXT:\n${params.dbContext}`;
+
+    const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
+      { role: 'system', content: systemPrompt },
+      ...params.history.slice(-14),
+      { role: 'user', content: params.message },
+    ];
+
+    return this.callGroqOrFallback(messages, false, 1800, 0.45);
+  }
 }

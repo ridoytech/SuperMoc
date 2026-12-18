@@ -8,6 +8,7 @@ import {
   AudioLines,
   BookA,
   BookOpen,
+  GraduationCap,
   Headphones,
   History,
   LayoutGrid,
@@ -83,6 +84,7 @@ export default function Navbar() {
   const isVocab = pathname === '/vocabulary';
   const isPara = pathname === '/paraphrase';
   const isVoice = pathname === '/voice';
+  const isNikolas = pathname === '/nikolas';
   const isHistory = pathname?.startsWith('/attempts');
   const isSettings = pathname === '/settings';
   const activeMod = MODULE_CATALOG.find((m) => pathname === `/modules/${m.slug}`);
@@ -96,7 +98,9 @@ export default function Navbar() {
         ? 'Paraphrase Lab'
         : isVoice
           ? 'Live Voice Tutor'
-          : activeMod
+          : isNikolas
+            ? 'Professor Nikolas'
+            : activeMod
           ? `${activeMod.label} Practice`
           : isHistory
             ? pathname === '/attempts'
@@ -164,6 +168,7 @@ export default function Navbar() {
             <div className="sidebar-group-lbl">Daily Practice</div>
             <div className="sidebar-list">
               <SidebarNavItem href="/voice" label="Live Voice Tutor" icon={AudioLines} active={Boolean(isVoice)} />
+              <SidebarNavItem href="/nikolas" label="Prof. Nikolas AI" icon={GraduationCap} active={Boolean(isNikolas)} />
               <SidebarNavItem href="/vocabulary" label="Vocabulary" icon={BookA} active={Boolean(isVocab)} />
               <SidebarNavItem href="/paraphrase" label="Paraphrase" icon={Repeat} active={Boolean(isPara)} />
             </div>
@@ -264,6 +269,7 @@ export default function Navbar() {
         {[
           { href: '/hub', label: 'Modules', icon: LayoutGrid, active: Boolean(isHub || pathname?.startsWith('/modules/')) },
           { href: '/voice', label: 'Voice', icon: AudioLines, active: Boolean(isVoice) },
+          { href: '/nikolas', label: 'Nikolas', icon: GraduationCap, active: Boolean(isNikolas) },
           { href: '/vocabulary', label: 'Vocab', icon: BookA, active: Boolean(isVocab) },
           { href: '/paraphrase', label: 'Para', icon: Repeat, active: Boolean(isPara) },
           { href: '/attempts', label: 'History', icon: History, active: Boolean(isHistory) },
