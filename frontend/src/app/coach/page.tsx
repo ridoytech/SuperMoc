@@ -18,6 +18,7 @@ export default function AiCoachPage() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lang, setLang] = useState<'en' | 'bn'>('en');
 
   useEffect(() => {
     const auth = getAuthUser();
@@ -28,7 +29,7 @@ export default function AiCoachPage() {
     setUserName(auth.name || 'Student');
 
     Promise.all([
-      apiFetch<any>(`/coach/dashboard?userId=${auth.id}`).catch(() => ({ coach: null, updatedAt: null })),
+      apiFetch<any>(`/coach/dashboard?userId=${auth.id}&lang=en`).catch(() => ({ coach: null, updatedAt: null })),
       apiFetch<any>(`/attempts?userId=${auth.id}`).catch(() => ({ attempts: [], stats: null })),
     ])
       .then(([coachData, attemptData]) => {
@@ -38,22 +39,23 @@ export default function AiCoachPage() {
           setCoach(coachData.coach);
           setUpdatedAt(coachData.updatedAt || null);
         } else {
-          handleGenerate();
+          handleGenerate('en');
         }
       })
       .finally(() => setLoading(false));
   }, [router]);
 
-  async function handleGenerate() {
+  async function handleGenerate(targetLang?: 'en' | 'bn') {
     const auth = getAuthUser();
     if (!auth || generating) return;
+    const activeLang = targetLang || lang;
     setGenerating(true);
     setError(null);
     try {
       const res = await apiFetch<{ coach: CoachReport; updatedAt: string }>('/coach/dashboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: auth.id }),
+        body: JSON.stringify({ userId: auth.id, lang: activeLang }),
       });
       if (res?.coach) {
         setCoach(res.coach);
@@ -64,6 +66,22 @@ export default function AiCoachPage() {
     } finally {
       setGenerating(false);
     }
+  }
+
+  async function handleChangeLang(nextLang: 'en' | 'bn') {
+    if (nextLang === lang || generating) return;
+    setLang(nextLang);
+    const auth = getAuthUser();
+    if (!auth) return;
+    try {
+      const cached = await apiFetch<any>(`/coach/dashboard?userId=${auth.id}&lang=${nextLang}`).catch(() => null);
+      if (cached?.coach) {
+        setCoach(cached.coach);
+        setUpdatedAt(cached.updatedAt || null);
+        return;
+      }
+    } catch {}
+    handleGenerate(nextLang);
   }
 
   return (
@@ -120,13 +138,19 @@ export default function AiCoachPage() {
       {/* Main Apple-style AI Coach Report */}
       <div style={{ marginBottom: 22 }}>
         <AiCoachCard
-          title="সামগ্রিক ব্যান্ড ডায়াগনসিস ও স্টাডি প্ল্যান"
-          subtitle="আপনার সব মকের স্কোর, ভুল উত্তর ও দৈনিক ভোকাবুলারি/প্যারাফ্রেজ অগ্রগতির ভিত্তিতে তৈরি"
+          title={lang === 'bn' ? 'সামগ্রিক ব্যান্ড ডায়াগনসিস ও স্টাডি প্ল্যান' : 'Overall Band Diagnosis & Study Plan'}
+          subtitle={
+            lang === 'bn'
+              ? 'আপনার সব মকের স্কোর, ভুল উত্তর ও দৈনিক ভোকাবুলারি/প্যারাফ্রেজ অগ্রগতির ভিত্তিতে তৈরি'
+              : 'Analyzes your scores, wrong answers, and daily Vocabulary/Paraphrase habits'
+          }
           coach={coach}
           loading={generating}
           error={error}
           updatedAt={updatedAt}
-          onGenerate={() => handleGenerate()}
+          onGenerate={() => handleGenerate(lang)}
+          lang={lang}
+          onChangeLang={handleChangeLang}
         />
       </div>
 

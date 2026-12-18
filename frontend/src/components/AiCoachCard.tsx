@@ -55,6 +55,8 @@ interface AiCoachCardProps {
   updatedAt?: string | null;
   onGenerate: (force?: boolean) => void;
   compact?: boolean;
+  lang?: 'en' | 'bn';
+  onChangeLang?: (lang: 'en' | 'bn') => void;
 }
 
 function severityStyle(severity: string): { bg: string; color: string; border: string } {
@@ -81,16 +83,25 @@ function severityStyle(severity: string): { bg: string; color: string; border: s
 }
 
 export default function AiCoachCard({
-  title = 'AI ব্যান্ড কোচ ও স্টাডি রোডম্যাপ',
-  subtitle = 'আপনার ভুলের প্যাটার্ন, দৈনিক রুটিন এবং টার্গেটেড লেসন বিশ্লেষণ',
+  title,
+  subtitle,
   coach,
   loading = false,
   error = null,
   updatedAt = null,
   onGenerate,
   compact = false,
+  lang = 'en',
+  onChangeLang,
 }: AiCoachCardProps) {
   const [expanded, setExpanded] = useState(!compact);
+  const isBn = lang === 'bn';
+  const displayTitle = title || (isBn ? 'AI ব্যান্ড কোচ ও স্টাডি রোডম্যাপ' : 'AI Band Coach & Study Roadmap');
+  const displaySubtitle =
+    subtitle ||
+    (isBn
+      ? 'আপনার ভুলের প্যাটার্ন, দৈনিক রুটিন এবং টার্গেটেড লেসন বিশ্লেষণ'
+      : 'Diagnoses exact mistake patterns, daily routine, and targeted lessons');
 
   return (
     <section
@@ -134,17 +145,45 @@ export default function AiCoachCard({
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--fg)', letterSpacing: '-0.015em' }}>
-              {title}
+              {displayTitle}
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
               {updatedAt
-                ? `${subtitle} · Updated ${new Date(updatedAt).toLocaleDateString()}`
-                : subtitle}
+                ? `${displaySubtitle} · Updated ${new Date(updatedAt).toLocaleDateString()}`
+                : displaySubtitle}
             </div>
           </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {onChangeLang && (
+            <div
+              className="seg"
+              role="group"
+              aria-label="Coach language"
+              style={{ margin: 0, padding: 3, borderRadius: 999 }}
+            >
+              <button
+                type="button"
+                className={!isBn ? 'on' : ''}
+                disabled={loading}
+                onClick={() => onChangeLang('en')}
+                style={{ padding: '5px 11px', fontSize: 12, borderRadius: 999 }}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className={isBn ? 'on' : ''}
+                disabled={loading}
+                onClick={() => onChangeLang('bn')}
+                style={{ padding: '5px 11px', fontSize: 12, borderRadius: 999 }}
+              >
+                বাংলা
+              </button>
+            </div>
+          )}
+
           <Link
             href="/nikolas"
             style={{
@@ -183,7 +222,17 @@ export default function AiCoachCard({
             }}
           >
             <RefreshCw size={14} className={loading ? 'spin-anim' : ''} />
-            {loading ? 'বিশ্লেষণ চলছে...' : coach ? 'নতুন প্ল্যান তৈরি করুন' : 'বাংলায় বিশ্লেষণ করুন'}
+            {loading
+              ? isBn
+                ? 'বিশ্লেষণ চলছে...'
+                : 'Analyzing...'
+              : coach
+                ? isBn
+                  ? 'নতুন প্ল্যান তৈরি করুন'
+                  : 'Refresh Plan'
+                : isBn
+                  ? 'বাংলায় বিশ্লেষণ করুন'
+                  : 'Analyze & Build Plan'}
           </button>
         </div>
       </div>
@@ -291,7 +340,7 @@ export default function AiCoachCard({
                       color: 'var(--mut)',
                     }}
                   >
-                    <AlertTriangle size={14} /> ভুলের বিস্তারিত বিশ্লেষণ (Mistake Breakdown)
+                    <AlertTriangle size={14} /> {isBn ? 'ভুলের বিস্তারিত বিশ্লেষণ (Mistake Breakdown)' : 'Exact Mistake Breakdown'}
                   </div>
                   <div
                     style={{
@@ -388,7 +437,7 @@ export default function AiCoachCard({
                         color: 'var(--mut)',
                       }}
                     >
-                      <CheckCircle2 size={14} /> তাৎক্ষণিক সমাধান (Immediate Fixes)
+                      <CheckCircle2 size={14} /> {isBn ? 'তাৎক্ষণিক সমাধান (Immediate Fixes)' : 'Immediate Fixes'}
                     </div>
                     <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {coach.immediateFixes.map((fix, i) => (
@@ -424,7 +473,7 @@ export default function AiCoachCard({
                         color: 'var(--mut)',
                       }}
                     >
-                      <CalendarClock size={14} /> দৈনিক স্টাডি রুটিন (Daily Routine)
+                      <CalendarClock size={14} /> {isBn ? 'দৈনিক স্টাডি রুটিন (Daily Routine)' : 'Daily Study Routine'}
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       {coach.dailyRoutine.map((r, i) => (
@@ -472,7 +521,7 @@ export default function AiCoachCard({
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--mut)' }}>
-                          <BookOpen size={14} /> ভোকাবুলারি ফোকাস
+                          <BookOpen size={14} /> {isBn ? 'ভোকাবুলারি ফোকাস' : 'Vocabulary Focus'}
                         </span>
                         <Link href="/vocabulary" style={{ fontSize: 12, color: 'var(--a)', textDecoration: 'none', fontWeight: 600 }}>
                           Open Lab →
@@ -502,7 +551,7 @@ export default function AiCoachCard({
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--mut)' }}>
-                          <Repeat size={14} /> প্যারাফ্রেজ ড্রিলস
+                          <Repeat size={14} /> {isBn ? 'প্যারাফ্রেজ ড্রিলস' : 'Paraphrase Drills'}
                         </span>
                         <Link href="/paraphrase" style={{ fontSize: 12, color: 'var(--a)', textDecoration: 'none', fontWeight: 600 }}>
                           Open Drills →
@@ -535,7 +584,7 @@ export default function AiCoachCard({
                       color: 'var(--mut)',
                     }}
                   >
-                    <PlayCircle size={14} /> প্রয়োজনীয় ভিডিও লেসন (Video Topics)
+                    <PlayCircle size={14} /> {isBn ? 'প্রয়োজনীয় ভিডিও লেসন (Video Topics)' : 'Recommended Video Lessons'}
                   </div>
                   <div
                     style={{
@@ -589,7 +638,7 @@ export default function AiCoachCard({
                   }}
                 >
                   <ArrowRight size={16} style={{ color: 'var(--a)', flexShrink: 0 }} />
-                  <span>পরবর্তী মকের টার্গেট: {coach.nextMockStep}</span>
+                  <span>{isBn ? 'পরবর্তী মকের টার্গেট:' : 'Next Mock Target:'} {coach.nextMockStep}</span>
                 </div>
               )}
             </>

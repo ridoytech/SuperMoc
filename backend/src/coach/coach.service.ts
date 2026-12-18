@@ -94,14 +94,20 @@ export class CoachService {
     return { user, attempts, summary };
   }
 
-  async getDashboardCoach(userId: number) {
+  private matchesLang(payload: any, lang: 'en' | 'bn'): boolean {
+    if (!payload) return false;
+    const isBn = this.hasBangla(payload);
+    return lang === 'bn' ? isBn : !isBn;
+  }
+
+  async getDashboardCoach(userId: number, lang: 'en' | 'bn' = 'en') {
     if (!userId) throw new BadRequestException('userId is required');
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { aiDashboardCoachJson: true, aiDashboardCoachAt: true },
     });
     if (!user) throw new NotFoundException('User not found');
-    if (!this.hasBangla(user.aiDashboardCoachJson)) {
+    if (!this.matchesLang(user.aiDashboardCoachJson, lang)) {
       return { coach: null, updatedAt: null };
     }
     return {
@@ -110,12 +116,13 @@ export class CoachService {
     };
   }
 
-  async generateDashboardCoach(userId: number) {
+  async generateDashboardCoach(userId: number, lang: 'en' | 'bn' = 'en') {
     if (!userId) throw new BadRequestException('userId is required');
     const { user, summary } = await this.buildStudentDbContext(userId);
     const coach = await this.ai.generateDashboardCoach({
       studentName: user.name,
       dashboardSummary: summary,
+      lang,
     });
     const now = new Date();
     await this.prisma.user.update({
@@ -128,7 +135,7 @@ export class CoachService {
     return { coach, updatedAt: now };
   }
 
-  async generateAttemptCoach(attemptId: number, force = false) {
+  async generateAttemptCoach(attemptId: number, force = false, lang: 'en' | 'bn' = 'en') {
     const attempt = await this.prisma.testAttempt.findUnique({
       where: { id: attemptId },
       include: {
@@ -137,7 +144,7 @@ export class CoachService {
       },
     });
     if (!attempt) throw new NotFoundException('Attempt not found');
-    if (attempt.aiCoachJson && !force && this.hasBangla(attempt.aiCoachJson)) {
+    if (attempt.aiCoachJson && !force && this.matchesLang(attempt.aiCoachJson, lang)) {
       return { coach: attempt.aiCoachJson };
     }
 
@@ -168,6 +175,7 @@ export class CoachService {
       subjectiveFeedback:
         attempt.module === 'WRITING' || attempt.module === 'SPEAKING' ? attempt.gradingJson : undefined,
       dashboardSummary,
+      lang,
     });
 
     await this.prisma.testAttempt.update({

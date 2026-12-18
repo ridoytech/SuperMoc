@@ -29,17 +29,19 @@ export default function AttemptResultPage() {
   const [coach, setCoach] = useState<CoachReport | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
   const [coachError, setCoachError] = useState<string | null>(null);
+  const [coachLang, setCoachLang] = useState<'en' | 'bn'>('en');
 
-  async function runCoach(force = false, targetId?: string | number) {
+  async function runCoach(force = false, targetId?: string | number, targetLang?: 'en' | 'bn') {
     const attemptId = targetId ?? id;
     if (!attemptId) return;
+    const activeLang = targetLang || coachLang;
     setCoachLoading(true);
     setCoachError(null);
     try {
       const res = await apiFetch<{ coach: CoachReport }>(`/attempts/${attemptId}/coach`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ force }),
+        body: JSON.stringify({ force, lang: activeLang }),
       });
       if (res?.coach) setCoach(res.coach);
     } catch (e: any) {
@@ -49,14 +51,21 @@ export default function AttemptResultPage() {
     }
   }
 
+  function handleCoachLangChange(nextLang: 'en' | 'bn') {
+    if (nextLang === coachLang || coachLoading) return;
+    setCoachLang(nextLang);
+    runCoach(false, id, nextLang);
+  }
+
   async function load() {
     try {
       const data = await apiFetch(`/attempts/${id}`);
       setAttempt(data);
-      if (data?.aiCoachJson) {
+      const cachedHasBn = data?.aiCoachJson && /[\u0980-\u09FF]/.test(JSON.stringify(data.aiCoachJson));
+      if (data?.aiCoachJson && !cachedHasBn) {
         setCoach(data.aiCoachJson);
       } else if (data?.id) {
-        runCoach(false, data.id);
+        runCoach(false, data.id, 'en');
       }
       if (Array.isArray(data.gradingJson)) {
         const hasWrong = data.gradingJson.some((r: any) => !r.ok);
@@ -222,7 +231,9 @@ export default function AttemptResultPage() {
             coach={coach}
             loading={coachLoading}
             error={coachError}
-            onGenerate={(force) => runCoach(force)}
+            onGenerate={(force) => runCoach(force, id, coachLang)}
+            lang={coachLang}
+            onChangeLang={handleCoachLangChange}
           />
         </div>
       </main>
@@ -344,7 +355,9 @@ export default function AttemptResultPage() {
             coach={coach}
             loading={coachLoading}
             error={coachError}
-            onGenerate={(force) => runCoach(force)}
+            onGenerate={(force) => runCoach(force, id, coachLang)}
+            lang={coachLang}
+            onChangeLang={handleCoachLangChange}
           />
         </div>
       </main>

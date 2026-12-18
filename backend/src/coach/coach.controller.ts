@@ -6,21 +6,28 @@ export class CoachController {
   constructor(private readonly coachService: CoachService) {}
 
   @Get('coach/dashboard')
-  getDashboardCoach(@Query('userId') userId?: string) {
-    return this.coachService.getDashboardCoach(Number(userId || 0));
+  getDashboardCoach(@Query('userId') userId?: string, @Query('lang') lang?: string) {
+    return this.coachService.getDashboardCoach(Number(userId || 0), lang === 'bn' ? 'bn' : 'en');
   }
 
   @Post('coach/dashboard')
-  generateDashboardCoach(@Body() body: { userId: number }) {
-    return this.coachService.generateDashboardCoach(Number(body?.userId || 0));
+  generateDashboardCoach(@Body() body: { userId: number; lang?: 'en' | 'bn' }) {
+    return this.coachService.generateDashboardCoach(
+      Number(body?.userId || 0),
+      body?.lang === 'bn' ? 'bn' : 'en',
+    );
   }
 
   @Post('attempts/:id/coach')
   generateAttemptCoach(
     @Param('id', ParseIntPipe) id: number,
-    @Body() body?: { force?: boolean },
+    @Body() body?: { force?: boolean; lang?: 'en' | 'bn' },
   ) {
-    return this.coachService.generateAttemptCoach(id, Boolean(body?.force));
+    return this.coachService.generateAttemptCoach(
+      id,
+      Boolean(body?.force),
+      body?.lang === 'bn' ? 'bn' : 'en',
+    );
   }
 
   @Get('nikolas/history')

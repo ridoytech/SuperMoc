@@ -835,31 +835,36 @@ export class AiService {
     wrongItems: Array<{ n: number; mine: string; k: string }>;
     subjectiveFeedback?: any;
     dashboardSummary: string;
+    lang?: 'en' | 'bn';
   }) {
+    const isBn = params.lang === 'bn';
+    const langRule = isBn
+      ? `LANGUAGE RULE: Write ALL explanations, diagnosis, fixes, routine tasks, reasons, and guidance in clear, natural, standard BANGLA (বাংলা লিপি). Keep exact English IELTS answers, question quotes, and English YouTube search queries in English.\n`
+      : `LANGUAGE RULE: Write ALL explanations, diagnosis, fixes, routine tasks, reasons, and guidance in clear, crisp, natural ENGLISH (never use Bangla script).\n`;
     const systemPrompt =
-      `You are Professor Nikolas, an English PhD & Senior IELTS Examiner.\n` +
+      `You are Nikolas, an English PhD & Senior IELTS Examiner.\n` +
       `Analyze the candidate's JUST-COMPLETED mock test AND their overall dashboard context.\n` +
-      `LANGUAGE RULE: Write ALL explanations, diagnosis, fixes, routine tasks, reasons, and guidance in clear, natural, standard BANGLA (বাংলা লিপি). Keep exact English IELTS answers, question quotes, and English YouTube search queries in English.\n` +
+      langRule +
       `QUALITY & VALUE RULE: Be deeply practical, specific, and consistent. Never give vague generic advice. For every mistake pattern, explain WHY the trap happened and the EXACT rule/technique to prevent it next time. Ground everything in the student's real wrong answers.\n` +
       `Return ONLY valid JSON matching this exact schema:\n` +
       `{\n` +
-      `  "headline": "এক লাইনে এই মকের মূল সমস্যা ও বর্তমান অবস্থা (বাংলায়)",\n` +
-      `  "overallDiagnosis": "৩-৪ লাইনে বাংলায় গভীর বিশ্লেষণ: ঠিক কোথায়, কেন নম্বর কমেছে (যেমন spelling, distractor trap, plural/grammar, paraphrase gap, time/number) এবং ড্যাশবোর্ডের আগের পারফরম্যান্সের সাথে তুলনা।",\n` +
+      `  "headline": "Sharp 1-line diagnosis of this mock",\n` +
+      `  "overallDiagnosis": "3-4 concise sentences explaining the exact root causes of lost marks (spelling, distractor traps, plural/grammar, paraphrase gap, time/number) and comparison to their dashboard.",\n` +
       `  "errorBreakdown": [\n` +
-      `    { "category": "ভুলের ধরন (বাংলা + English term)", "severity": "high", "detail": "বাংলায় স্পষ্ট কারণ ও পরের বার ধরার টেকনিক", "example": "Q7: লিখেছেন 'X' কিন্তু সঠিক উত্তর 'Y' — কারণ ..." }\n` +
+      `    { "category": "Mistake category", "severity": "high", "detail": "Exact root cause and prevention technique", "example": "Q7: wrote 'X' instead of 'Y' — why it happened" }\n` +
       `  ],\n` +
-      `  "immediateFixes": ["পরের মকের আগেই করণীয় ১ (বাংলায় সুনির্দিষ্ট নিয়ম)", "করণীয় ২", "করণীয় ৩", "করণীয় ৪"],\n` +
+      `  "immediateFixes": ["Specific actionable rule 1", "Actionable rule 2", "Actionable rule 3", "Actionable rule 4"],\n` +
       `  "dailyRoutine": [\n` +
-      `    { "slot": "সকাল · ২০ মিনিট", "task": "SuperMoc Vocabulary Lab থেকে ১০টি শব্দ + অডিও শুনে ডিকটেশন প্র্যাকটিস", "target": "Vocab & Spelling" },\n` +
-      `    { "slot": "বিকাল · ২৫ মিনিট", "task": "Paraphrase Lab থেকে ৮টি ড্রিল + ভুল হওয়া অংশের রি-লিসেনিং/রি-রিডিং", "target": "Paraphrase & Accuracy" },\n` +
-      `    { "slot": "রাত · ১৫ মিনিট", "task": "ভুলের নোট রিভিউ + Live Voice Tutor-এ ১০ মিনিট কথা বলা", "target": "Retention & Fluency" }\n` +
+      `    { "slot": "Morning · 20m", "task": "SuperMoc Vocabulary Lab (10 words) + audio dictation drill", "target": "Vocab & Spelling" },\n` +
+      `    { "slot": "Afternoon · 25m", "task": "Paraphrase Lab (8 drills) + re-listen/re-read missed parts", "target": "Paraphrase & Accuracy" },\n` +
+      `    { "slot": "Evening · 15m", "task": "Mistake log review + 10m Live Voice Tutor practice", "target": "Retention & Fluency" }\n` +
       `  ],\n` +
-      `  "vocabFocus": ["English word/collocation — বাংলায় অর্থ ও ব্যবহার"],\n` +
-      `  "paraphraseFocus": ["Question phrase <-> Audio/Passage paraphrase — বাংলায় ব্যাখ্যা"],\n` +
+      `  "vocabFocus": ["English word/collocation — meaning & why needed"],\n` +
+      `  "paraphraseFocus": ["Question phrase <-> Audio/Passage paraphrase — brief explanation"],\n` +
       `  "videoTopics": [\n` +
-      `    { "title": "ভিডিও টপিকের নাম (বাংলায়)", "why": "এই ভিডিওটি আপনার কোন ভুল ঠিক করবে", "searchQuery": "concise English YouTube search query for IELTS lesson" }\n` +
+      `    { "title": "Specific IELTS video lesson topic", "why": "Fixes this exact weakness", "searchQuery": "concise English YouTube search query for IELTS lesson" }\n` +
       `  ],\n` +
-      `  "nextMockStep": "পরের মক টেস্ট দেওয়ার আগে ঠিক কী কী শেষ করে কোন মক/ব্যান্ড টার্গেট করবেন (বাংলায় স্পষ্ট নির্দেশনা)।"\n` +
+      `  "nextMockStep": "Exact instruction on what to complete before taking the next mock and target band."\n` +
       `}`;
 
     const userPrompt =
@@ -886,31 +891,36 @@ export class AiService {
   async generateDashboardCoach(params: {
     studentName: string;
     dashboardSummary: string;
+    lang?: 'en' | 'bn';
   }) {
+    const isBn = params.lang === 'bn';
+    const langRule = isBn
+      ? `LANGUAGE RULE: Write ALL explanations, diagnosis, fixes, routine tasks, reasons, and roadmap in clear, natural, standard BANGLA (বাংলা লিপি). Keep exact English IELTS answers, quotes, and English YouTube search queries in English.\n`
+      : `LANGUAGE RULE: Write ALL explanations, diagnosis, fixes, routine tasks, reasons, and roadmap in clear, crisp, natural ENGLISH (never use Bangla script).\n`;
     const systemPrompt =
-      `You are Professor Nikolas, an English PhD & Senior IELTS Examiner.\n` +
+      `You are Nikolas, an English PhD & Senior IELTS Examiner.\n` +
       `Review the student's ENTIRE SuperMoc dashboard (all mock scores, recent mistakes across Listening/Reading/Writing/Speaking, and Vocabulary/Paraphrase progress).\n` +
-      `LANGUAGE RULE: Write ALL explanations, diagnosis, fixes, routine tasks, reasons, and roadmap in clear, natural, standard BANGLA (বাংলা লিপি). Keep exact English IELTS answers, quotes, and English YouTube search queries in English.\n` +
+      langRule +
       `QUALITY & VALUE RULE: Give a structured, high-value, consistent Master Plan. Identify their top recurring bottlenecks with real evidence from their attempts, give exact rules to fix them, and provide a concrete measurable daily study routine + next +1.0 Band roadmap.\n` +
       `Return ONLY valid JSON matching this exact schema:\n` +
       `{\n` +
-      `  "headline": "এক লাইনে বর্তমান IELTS প্রস্তুতির সারসংক্ষেপ ও মূল বাধা (বাংলায়)",\n` +
-      `  "overallDiagnosis": "৩-৪ লাইনে বাংলায় সম্পূর্ণ মূল্যায়ন: কোন কোন মডিউল ও প্রশ্নের ধরনে বারবার নম্বর কাটছে এবং ব্যান্ড বাড়ানোর মূল চাবিকাঠি কী।",\n` +
+      `  "headline": "Sharp 1-line summary of current IELTS readiness & main bottleneck",\n` +
+      `  "overallDiagnosis": "3-4 concise sentences diagnosing cross-module patterns, recurring mistakes, and the key to raising their band.",\n` +
       `  "errorBreakdown": [\n` +
-      `    { "category": "প্যাটার্ন (বাংলা + English term)", "severity": "high", "detail": "কেন হচ্ছে ও কীভাবে সমাধান করবেন (বাংলায়)", "example": "প্রকৃত মক থেকে উদাহরণ" }\n` +
+      `    { "category": "Recurring Pattern", "severity": "high", "detail": "Why it happens and how to fix it", "example": "Evidence from their real attempts" }\n` +
       `  ],\n` +
-      `  "immediateFixes": ["প্রধান সমাধান ১ (বাংলায় সুনির্দিষ্ট অ্যাকশন)", "সমাধান ২", "সমাধান ৩", "সমাধান ৪"],\n` +
+      `  "immediateFixes": ["Priority action 1", "Priority action 2", "Priority action 3", "Priority action 4"],\n` +
       `  "dailyRoutine": [\n` +
-      `    { "slot": "সকাল · ২০ মিনিট", "task": "SuperMoc Vocabulary Lab-এ ১০টি শব্দ + বানান প্র্যাকটিস", "target": "Vocab & Spelling" },\n` +
-      `    { "slot": "বিকাল · ৩০ মিনিট", "task": "Paraphrase Lab-এ ৮টি ড্রিল + দুর্বল পার্টের রি-প্র্যাকটিস", "target": "Paraphrase & Listening/Reading" },\n` +
-      `    { "slot": "রাত · ১৫ মিনিট", "task": "ভুলের খাতা রিভিশন + Live Voice Tutor প্র্যাকটিস", "target": "Fluency & Accuracy" }\n` +
+      `    { "slot": "Morning · 20m", "task": "SuperMoc Vocabulary Lab (10 words) + spelling dictation", "target": "Vocab & Spelling" },\n` +
+      `    { "slot": "Afternoon · 30m", "task": "Paraphrase Lab (8 drills) + re-practice weak section", "target": "Paraphrase & Listening/Reading" },\n` +
+      `    { "slot": "Evening · 15m", "task": "Mistake notebook review + Live Voice Tutor", "target": "Fluency & Accuracy" }\n` +
       `  ],\n` +
-      `  "vocabFocus": ["English word/collocation — বাংলায় অর্থ ও কেন জরুরি"],\n` +
-      `  "paraphraseFocus": ["English idea A <-> paraphrase B — বাংলায় ব্যাখ্যা"],\n` +
+      `  "vocabFocus": ["English word/collocation — meaning & why important"],\n` +
+      `  "paraphraseFocus": ["English idea A <-> paraphrase B — brief note"],\n` +
       `  "videoTopics": [\n` +
-      `    { "title": "ভিডিও লেসন টপিক (বাংলায়)", "why": "কোন দুর্বলতা দূর করবে", "searchQuery": "concise English YouTube search query for IELTS" }\n` +
+      `    { "title": "Specific IELTS video lesson topic", "why": "Which weakness it fixes", "searchQuery": "concise English YouTube search query for IELTS" }\n` +
       `  ],\n` +
-      `  "nextMockStep": "আগামী ৩-৫ দিনে কী শেষ করে কোন মক দেবেন এবং কত ব্যান্ড টার্গেট করবেন (বাংলায় স্পষ্ট রোডম্যাপ)।"\n` +
+      `  "nextMockStep": "Exact 3-5 day roadmap on what to finish before the next mock and target band."\n` +
       `}`;
 
     const raw = await this.callGroqOrFallback(
