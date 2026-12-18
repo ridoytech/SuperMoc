@@ -15,7 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, fmtTime } from '@/lib/api';
-import AiCoachCard, { CoachReport } from '@/components/AiCoachCard';
+import type { CoachReport } from '@/components/AiCoachCard';
+import AiCoachModalCard from '@/components/AiCoachModalCard';
 
 export default function AttemptResultPage() {
   const { id } = useParams<{ id: string }>();
@@ -229,19 +230,15 @@ export default function AttemptResultPage() {
           ))}
         </div>
 
-        <div style={{ marginTop: 18 }}>
-          <AiCoachCard
-            title="AI Band Coach · Post-Mock Diagnosis"
-            subtitle="Targeted feedback, study routine, and next steps from this Speaking mock"
-            coach={coach}
-            loading={coachLoading}
-            error={coachError}
-            onGenerate={(force) => runCoach(force, id, coachLang)}
-            lang={coachLang}
-            onChangeLang={handleCoachLangChange}
-            translating={coachTranslating}
-          />
-        </div>
+        <AiCoachModalCard
+          coach={coach}
+          loading={coachLoading}
+          translating={coachTranslating}
+          error={coachError}
+          lang={coachLang}
+          onChangeLang={handleCoachLangChange}
+          onRefresh={() => runCoach(true, id, coachLang)}
+        />
       </main>
     );
   }
@@ -354,19 +351,15 @@ export default function AttemptResultPage() {
           );
         })}
 
-        <div style={{ marginTop: 18 }}>
-          <AiCoachCard
-            title="AI Band Coach · Post-Mock Diagnosis"
-            subtitle="Targeted feedback, study routine, and next steps from this Writing mock"
-            coach={coach}
-            loading={coachLoading}
-            error={coachError}
-            onGenerate={(force) => runCoach(force, id, coachLang)}
-            lang={coachLang}
-            onChangeLang={handleCoachLangChange}
-            translating={coachTranslating}
-          />
-        </div>
+        <AiCoachModalCard
+          coach={coach}
+          loading={coachLoading}
+          translating={coachTranslating}
+          error={coachError}
+          lang={coachLang}
+          onChangeLang={handleCoachLangChange}
+          onRefresh={() => runCoach(true, id, coachLang)}
+        />
       </main>
     );
   }
@@ -498,17 +491,6 @@ export default function AttemptResultPage() {
         </div>
       )}
 
-      <div style={{ marginBottom: 18 }}>
-        <AiCoachCard
-          title="AI Band Coach · Post-Mock Diagnosis"
-          subtitle="Analyzes your exact wrong answers (grammar, paraphrase, distractors) and builds your study roadmap"
-          coach={coach}
-          loading={coachLoading}
-          error={coachError}
-          onGenerate={(force) => runCoach(force)}
-        />
-      </div>
-
       {items.length > 0 && (
         <>
           <div className="seg" style={{ marginBottom: 14 }}>
@@ -565,7 +547,7 @@ export default function AttemptResultPage() {
         </>
       )}
 
-      {/* Manual Key Override / Entry when paper had no answer key */}
+      {/* Update Answer Key */}
       <details className="card" open={items.length === 0} style={{ marginTop: 18 }}>
         <summary style={{ cursor: 'pointer', fontWeight: 500 }}>
           {items.length === 0 ? 'Paste Answer Key to calculate score' : 'Update Answer Key'}
@@ -584,6 +566,17 @@ export default function AttemptResultPage() {
           <span>{busyRegrade ? 'Recalculating...' : 'Recalculate score'}</span>
         </button>
       </details>
+
+      {/* Compact AI Band Coach Card at bottom -> opens Apple-style Modal */}
+      <AiCoachModalCard
+        coach={coach}
+        loading={coachLoading}
+        translating={coachTranslating}
+        error={coachError}
+        lang={coachLang}
+        onChangeLang={handleCoachLangChange}
+        onRefresh={() => runCoach(true, id, coachLang)}
+      />
     </main>
   );
 }

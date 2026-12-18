@@ -172,7 +172,7 @@ export default function AiCoachCard({
                 onClick={() => onChangeLang('en')}
                 style={{ padding: '5px 11px', fontSize: 12, borderRadius: 999 }}
               >
-                {translating && !isBn ? '...' : 'EN'}
+                {translating ? 'EN' : 'EN'}
               </button>
               <button
                 type="button"
@@ -181,7 +181,7 @@ export default function AiCoachCard({
                 onClick={() => onChangeLang('bn')}
                 style={{ padding: '5px 11px', fontSize: 12, borderRadius: 999 }}
               >
-                {translating && isBn ? 'অনুবাদ...' : 'বাংলা'}
+                বাংলা
               </button>
             </div>
           )}
@@ -209,7 +209,7 @@ export default function AiCoachCard({
           <button
             type="button"
             onClick={() => onGenerate(Boolean(coach))}
-            disabled={loading || translating}
+            disabled={loading}
             className="btn-primary"
             style={{
               display: 'inline-flex',
@@ -219,7 +219,7 @@ export default function AiCoachCard({
               borderRadius: 999,
               fontSize: 12.5,
               fontWeight: 600,
-              opacity: loading || translating ? 0.7 : 1,
+              opacity: loading ? 0.7 : 1,
               cursor: loading ? 'wait' : 'pointer',
             }}
           >
