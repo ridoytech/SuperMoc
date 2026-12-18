@@ -81,8 +81,8 @@ function severityStyle(severity: string): { bg: string; color: string; border: s
 }
 
 export default function AiCoachCard({
-  title = 'AI Band Coach & Study Roadmap',
-  subtitle = 'Diagnoses exact mistake patterns, daily routine, and targeted lessons',
+  title = 'AI ব্যান্ড কোচ ও স্টাডি রোডম্যাপ',
+  subtitle = 'আপনার ভুলের প্যাটার্ন, দৈনিক রুটিন এবং টার্গেটেড লেসন বিশ্লেষণ',
   coach,
   loading = false,
   error = null,
@@ -183,7 +183,7 @@ export default function AiCoachCard({
             }}
           >
             <RefreshCw size={14} className={loading ? 'spin-anim' : ''} />
-            {loading ? 'Analyzing...' : coach ? 'Refresh Plan' : 'Analyze & Build Plan'}
+            {loading ? 'বিশ্লেষণ চলছে...' : coach ? 'নতুন প্ল্যান তৈরি করুন' : 'বাংলায় বিশ্লেষণ করুন'}
           </button>
         </div>
       </div>
@@ -291,7 +291,7 @@ export default function AiCoachCard({
                       color: 'var(--mut)',
                     }}
                   >
-                    <AlertTriangle size={14} /> Exact Mistake Breakdown
+                    <AlertTriangle size={14} /> ভুলের বিস্তারিত বিশ্লেষণ (Mistake Breakdown)
                   </div>
                   <div
                     style={{
@@ -388,7 +388,7 @@ export default function AiCoachCard({
                         color: 'var(--mut)',
                       }}
                     >
-                      <CheckCircle2 size={14} /> Immediate Fixes
+                      <CheckCircle2 size={14} /> তাৎক্ষণিক সমাধান (Immediate Fixes)
                     </div>
                     <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {coach.immediateFixes.map((fix, i) => (
@@ -424,7 +424,7 @@ export default function AiCoachCard({
                         color: 'var(--mut)',
                       }}
                     >
-                      <CalendarClock size={14} /> Daily Study Routine
+                      <CalendarClock size={14} /> দৈনিক স্টাডি রুটিন (Daily Routine)
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       {coach.dailyRoutine.map((r, i) => (
@@ -472,7 +472,7 @@ export default function AiCoachCard({
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--mut)' }}>
-                          <BookOpen size={14} /> Vocabulary Focus
+                          <BookOpen size={14} /> ভোকাবুলারি ফোকাস
                         </span>
                         <Link href="/vocabulary" style={{ fontSize: 12, color: 'var(--a)', textDecoration: 'none', fontWeight: 600 }}>
                           Open Lab →
@@ -502,7 +502,7 @@ export default function AiCoachCard({
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--mut)' }}>
-                          <Repeat size={14} /> Paraphrase Drills
+                          <Repeat size={14} /> প্যারাফ্রেজ ড্রিলস
                         </span>
                         <Link href="/paraphrase" style={{ fontSize: 12, color: 'var(--a)', textDecoration: 'none', fontWeight: 600 }}>
                           Open Drills →
@@ -535,7 +535,7 @@ export default function AiCoachCard({
                       color: 'var(--mut)',
                     }}
                   >
-                    <PlayCircle size={14} /> Recommended Video Lessons
+                    <PlayCircle size={14} /> প্রয়োজনীয় ভিডিও লেসন (Video Topics)
                   </div>
                   <div
                     style={{
@@ -589,7 +589,7 @@ export default function AiCoachCard({
                   }}
                 >
                   <ArrowRight size={16} style={{ color: 'var(--a)', flexShrink: 0 }} />
-                  <span>Next Mock Target: {coach.nextMockStep}</span>
+                  <span>পরবর্তী মকের টার্গেট: {coach.nextMockStep}</span>
                 </div>
               )}
             </>

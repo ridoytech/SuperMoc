@@ -9,6 +9,15 @@ export class CoachService {
     private readonly ai: AiService,
   ) {}
 
+  private hasBangla(payload: any): boolean {
+    if (!payload) return false;
+    try {
+      return /[\u0980-\u09FF]/.test(JSON.stringify(payload));
+    } catch {
+      return false;
+    }
+  }
+
   async buildStudentDbContext(userId: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -92,6 +101,9 @@ export class CoachService {
       select: { aiDashboardCoachJson: true, aiDashboardCoachAt: true },
     });
     if (!user) throw new NotFoundException('User not found');
+    if (!this.hasBangla(user.aiDashboardCoachJson)) {
+      return { coach: null, updatedAt: null };
+    }
     return {
       coach: user.aiDashboardCoachJson || null,
       updatedAt: user.aiDashboardCoachAt || null,
@@ -125,7 +137,7 @@ export class CoachService {
       },
     });
     if (!attempt) throw new NotFoundException('Attempt not found');
-    if (attempt.aiCoachJson && !force) {
+    if (attempt.aiCoachJson && !force && this.hasBangla(attempt.aiCoachJson)) {
       return { coach: attempt.aiCoachJson };
     }
 

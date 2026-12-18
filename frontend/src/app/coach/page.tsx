@@ -32,12 +32,14 @@ export default function AiCoachPage() {
       apiFetch<any>(`/attempts?userId=${auth.id}`).catch(() => ({ attempts: [], stats: null })),
     ])
       .then(([coachData, attemptData]) => {
+        setAttempts(attemptData?.attempts || []);
+        setStats(attemptData?.stats || null);
         if (coachData?.coach) {
           setCoach(coachData.coach);
           setUpdatedAt(coachData.updatedAt || null);
+        } else {
+          handleGenerate();
         }
-        setAttempts(attemptData?.attempts || []);
-        setStats(attemptData?.stats || null);
       })
       .finally(() => setLoading(false));
   }, [router]);
@@ -118,8 +120,8 @@ export default function AiCoachPage() {
       {/* Main Apple-style AI Coach Report */}
       <div style={{ marginBottom: 22 }}>
         <AiCoachCard
-          title="Overall Band Diagnosis & Study Plan"
-          subtitle="Analyzes your scores, wrong answers, and daily Vocabulary/Paraphrase habits"
+          title="সামগ্রিক ব্যান্ড ডায়াগনসিস ও স্টাডি প্ল্যান"
+          subtitle="আপনার সব মকের স্কোর, ভুল উত্তর ও দৈনিক ভোকাবুলারি/প্যারাফ্রেজ অগ্রগতির ভিত্তিতে তৈরি"
           coach={coach}
           loading={generating}
           error={error}
