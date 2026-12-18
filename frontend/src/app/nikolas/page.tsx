@@ -12,6 +12,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { apiFetch, getAuthUser } from '@/lib/api';
+import MarkdownMessage from '@/components/MarkdownMessage';
 
 interface ChatMessage {
   id: number | string;
@@ -22,8 +23,8 @@ interface ChatMessage {
 
 const STARTER_PROMPTS = [
   'Diagnose my weak areas from my mock scores',
+  'আমার ভুলগুলো বাংলায় বুঝিয়ে বলো এবং ডেইলি রুটিন দাও',
   'Build my daily IELTS study routine',
-  'Explain my recent wrong answers and patterns',
   'Quiz me on Band 8 academic vocabulary & paraphrasing',
 ];
 
@@ -60,7 +61,7 @@ export default function NikolasPage() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, sending]);
+  }, [messages.length, sending]);
 
   async function sendMessage(textOverride?: string) {
     const text = (textOverride ?? input).trim();
@@ -131,28 +132,29 @@ export default function NikolasPage() {
     <main
       className="page"
       style={{
-        maxWidth: 920,
+        maxWidth: 820,
+        margin: '0 auto',
         display: 'flex',
         flexDirection: 'column',
-        gap: 14,
-        minHeight: 'calc(100dvh - 110px)',
+        minHeight: 'calc(100dvh - 80px)',
+        paddingBottom: 24,
+        fontFamily: "'Hind Siliguri', 'Inter', system-ui, -apple-system, sans-serif",
       }}
     >
-      {/* Top Header */}
+      {/* Clean Top Bar (ChatGPT-style, no cramped inner box) */}
       <div
         style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--line)',
-          borderRadius: 20,
-          padding: '14px 18px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
+          padding: '6px 0 14px',
+          borderBottom: '1px solid var(--line)',
+          marginBottom: 18,
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
           <Link
             href="/hub"
             style={{
@@ -162,7 +164,7 @@ export default function NikolasPage() {
               width: 34,
               height: 34,
               borderRadius: 10,
-              background: 'var(--surface-2)',
+              background: 'var(--surface)',
               border: '1px solid var(--line)',
               color: 'var(--fg)',
               textDecoration: 'none',
@@ -174,14 +176,14 @@ export default function NikolasPage() {
           </Link>
 
           <img
-            src="/nikolas-avatar.jpg"
+            src="/nikolas-avatar.jpg?v=2"
             alt="Professor Nikolas"
-            width={48}
-            height={48}
+            width={42}
+            height={42}
             style={{
-              width: 48,
-              height: 48,
-              borderRadius: 14,
+              width: 42,
+              height: 42,
+              borderRadius: 12,
               objectFit: 'cover',
               border: '1px solid var(--soft-bd)',
               flexShrink: 0,
@@ -190,7 +192,7 @@ export default function NikolasPage() {
 
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--fg)', letterSpacing: '-0.02em' }}>
+              <h1 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--fg)', letterSpacing: '-0.015em' }}>
                 Professor Nikolas
               </h1>
               <span
@@ -209,7 +211,7 @@ export default function NikolasPage() {
               </span>
             </div>
             <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--mut)' }}>
-              Live-connected to {userName}&apos;s mock scores, mistakes, and daily Vocabulary/Paraphrase progress
+              Connected to {userName}&apos;s live scores, mistakes &amp; daily study progress
             </p>
           </div>
         </div>
@@ -228,68 +230,62 @@ export default function NikolasPage() {
         )}
       </div>
 
-      {/* Chat Area */}
+      {/* ChatGPT-style Open Conversation Flow (Page-level scroll, zero inner scroller) */}
       <div
         style={{
           flex: 1,
-          background: 'var(--surface)',
-          border: '1px solid var(--line)',
-          borderRadius: 20,
-          padding: 18,
           display: 'flex',
           flexDirection: 'column',
-          gap: 14,
-          overflowY: 'auto',
-          minHeight: 380,
-          maxHeight: 'calc(100dvh - 300px)',
+          gap: 22,
+          paddingBottom: 24,
         }}
       >
         {loadingHistory ? (
-          <div style={{ margin: 'auto', color: 'var(--mut)', fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ margin: '60px auto', color: 'var(--mut)', fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
             <Loader2 size={16} className="spin" /> Loading conversation with Professor Nikolas...
           </div>
         ) : messages.length === 0 ? (
           <div
             style={{
-              margin: 'auto',
-              maxWidth: 540,
+              margin: '32px auto',
+              maxWidth: 560,
               textAlign: 'center',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 12,
-              padding: '20px 10px',
+              gap: 14,
+              padding: '12px 6px',
             }}
           >
             <img
-              src="/nikolas-avatar.jpg"
+              src="/nikolas-avatar.jpg?v=2"
               alt="Professor Nikolas"
-              width={72}
-              height={72}
+              width={84}
+              height={84}
               style={{
-                width: 72,
-                height: 72,
-                borderRadius: 20,
+                width: 84,
+                height: 84,
+                borderRadius: 24,
                 objectFit: 'cover',
                 border: '2px solid var(--soft-bd)',
               }}
             />
             <div>
-              <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--fg)' }}>
+              <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--fg)' }}>
                 Hello {userName}, I&apos;m Professor Nikolas.
               </div>
-              <p style={{ margin: '6px 0 0', fontSize: 13.5, color: 'var(--fg-2)', lineHeight: 1.6 }}>
-                I can read your SuperMoc database directly — your Listening/Reading/Writing/Speaking scores, missed questions, and daily practice streaks. Ask me anything about your preparation.
+              <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--fg-2)', lineHeight: 1.65 }}>
+                Ask me in English or Bangla — I can inspect your mock scores, diagnose your exact mistakes, build a daily routine, or quiz you on Band 8+ vocabulary.
               </p>
             </div>
 
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: 8,
+                gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                gap: 10,
                 width: '100%',
-                marginTop: 6,
+                marginTop: 8,
               }}
             >
               {STARTER_PROMPTS.map((prompt) => (
@@ -299,20 +295,21 @@ export default function NikolasPage() {
                   onClick={() => sendMessage(prompt)}
                   style={{
                     textAlign: 'left',
-                    padding: '11px 13px',
+                    padding: '12px 14px',
                     borderRadius: 14,
-                    background: 'var(--surface-2)',
+                    background: 'var(--surface)',
                     border: '1px solid var(--line)',
                     color: 'var(--fg)',
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: 500,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'flex-start',
                     gap: 8,
+                    fontFamily: "'Hind Siliguri', 'Inter', sans-serif",
                   }}
                 >
-                  <Sparkles size={14} style={{ color: 'var(--a)', marginTop: 2, flexShrink: 0 }} />
+                  <Sparkles size={14} style={{ color: 'var(--a)', marginTop: 3, flexShrink: 0 }} />
                   <span>{prompt}</span>
                 </button>
               ))}
@@ -321,47 +318,61 @@ export default function NikolasPage() {
         ) : (
           messages.map((m) => {
             const isUser = m.role === 'user';
+            if (isUser) {
+              return (
+                <div
+                  key={m.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                  }}
+                >
+                  <div
+                    style={{
+                      maxWidth: '78%',
+                      padding: '11px 16px',
+                      borderRadius: '20px 20px 6px 20px',
+                      background: 'var(--a)',
+                      color: '#ffffff',
+                      fontSize: 15,
+                      lineHeight: 1.6,
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                      fontFamily: "'Hind Siliguri', 'Inter', sans-serif",
+                    }}
+                  >
+                    {m.content}
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div
                 key={m.id}
                 style={{
                   display: 'flex',
-                  justifyContent: isUser ? 'flex-end' : 'flex-start',
-                  alignItems: 'flex-end',
-                  gap: 10,
+                  alignItems: 'flex-start',
+                  gap: 14,
                 }}
               >
-                {!isUser && (
-                  <img
-                    src="/nikolas-avatar.jpg"
-                    alt="Nikolas"
-                    width={30}
-                    height={30}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 10,
-                      objectFit: 'cover',
-                      flexShrink: 0,
-                      border: '1px solid var(--line)',
-                    }}
-                  />
-                )}
-                <div
+                <img
+                  src="/nikolas-avatar.jpg?v=2"
+                  alt="Nikolas"
+                  width={34}
+                  height={34}
                   style={{
-                    maxWidth: '78%',
-                    padding: '11px 15px',
-                    borderRadius: isUser ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                    background: isUser ? 'var(--a)' : 'var(--surface-2)',
-                    color: isUser ? '#ffffff' : 'var(--fg)',
-                    border: isUser ? 'none' : '1px solid var(--line)',
-                    fontSize: 14,
-                    lineHeight: 1.6,
-                    whiteSpace: 'pre-wrap',
-                    wordBreak: 'break-word',
+                    width: 34,
+                    height: 34,
+                    borderRadius: 11,
+                    objectFit: 'cover',
+                    flexShrink: 0,
+                    marginTop: 2,
+                    border: '1px solid var(--line)',
                   }}
-                >
-                  {m.content}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <MarkdownMessage content={m.content} />
                 </div>
               </div>
             );
@@ -369,16 +380,16 @@ export default function NikolasPage() {
         )}
 
         {sending && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <img
-              src="/nikolas-avatar.jpg"
+              src="/nikolas-avatar.jpg?v=2"
               alt="Nikolas"
-              width={30}
-              height={30}
+              width={34}
+              height={34}
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 10,
+                width: 34,
+                height: 34,
+                borderRadius: 11,
                 objectFit: 'cover',
                 flexShrink: 0,
                 border: '1px solid var(--line)',
@@ -386,18 +397,14 @@ export default function NikolasPage() {
             />
             <div
               style={{
-                padding: '10px 14px',
-                borderRadius: '18px 18px 18px 4px',
-                background: 'var(--surface-2)',
-                border: '1px solid var(--line)',
                 color: 'var(--mut)',
-                fontSize: 13.5,
+                fontSize: 14,
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
               }}
             >
-              <Loader2 size={14} className="spin" /> Professor Nikolas is reviewing your records...
+              <Loader2 size={15} className="spin" /> Professor Nikolas is thinking...
             </div>
           </div>
         )}
@@ -408,6 +415,7 @@ export default function NikolasPage() {
       {error && (
         <div
           style={{
+            marginBottom: 10,
             padding: '10px 14px',
             borderRadius: 12,
             background: 'rgba(239, 68, 68, 0.1)',
@@ -420,23 +428,27 @@ export default function NikolasPage() {
         </div>
       )}
 
-      {/* Composer */}
+      {/* Sticky ChatGPT-style Composer */}
       <div
         style={{
+          position: 'sticky',
+          bottom: 14,
+          zIndex: 20,
           background: 'var(--surface)',
           border: '1px solid var(--line)',
-          borderRadius: 18,
-          padding: 10,
+          borderRadius: 20,
+          padding: '10px 12px',
           display: 'flex',
           alignItems: 'flex-end',
           gap: 10,
+          boxShadow: '0 8px 28px rgba(0, 0, 0, 0.18)',
         }}
       >
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask Professor Nikolas about your scores, mistakes, grammar, or study plan..."
+          placeholder="Ask Professor Nikolas anything (English or বাংলা)..."
           rows={1}
           style={{
             flex: 1,
@@ -445,11 +457,11 @@ export default function NikolasPage() {
             outline: 'none',
             background: 'transparent',
             color: 'var(--fg)',
-            fontFamily: 'inherit',
-            fontSize: 14.5,
-            lineHeight: 1.5,
+            fontFamily: "'Hind Siliguri', 'Inter', sans-serif",
+            fontSize: 15,
+            lineHeight: 1.55,
             padding: '8px 10px',
-            maxHeight: 120,
+            maxHeight: 140,
           }}
         />
         <button
@@ -458,7 +470,7 @@ export default function NikolasPage() {
           disabled={sending || !input.trim()}
           className="btn btn-primary"
           style={{
-            borderRadius: 12,
+            borderRadius: 14,
             padding: '10px 16px',
             display: 'inline-flex',
             alignItems: 'center',

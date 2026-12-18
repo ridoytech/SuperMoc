@@ -521,7 +521,7 @@ export default function ModuleHubPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
             <img
-              src="/nikolas-avatar.jpg"
+              src="/nikolas-avatar.jpg?v=2"
               alt="Professor Nikolas"
               width={48}
               height={48}
