@@ -22,6 +22,11 @@ import {
 import { AuthUser, clearAuthUser, getAuthUser, MODULE_CATALOG, trackTraffic } from '@/lib/api';
 import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
 import BrandLogo from '@/components/BrandLogo';
+import NikolasLogo from '@/components/NikolasLogo';
+
+function NikolasMenuIcon() {
+  return <NikolasLogo size={18} rounded={5} />;
+}
 
 const MODULE_LINKS = [
   { href: '/modules/listening', label: 'Listening', icon: Headphones },
@@ -168,7 +173,7 @@ export default function Navbar() {
             <div className="sidebar-group-lbl">Daily Practice</div>
             <div className="sidebar-list">
               <SidebarNavItem href="/voice" label="Live Voice Tutor" icon={AudioLines} active={Boolean(isVoice)} />
-              <SidebarNavItem href="/nikolas" label="Prof. Nikolas AI" icon={GraduationCap} active={Boolean(isNikolas)} />
+              <SidebarNavItem href="/nikolas" label="Prof. Nikolas AI" icon={NikolasMenuIcon} active={Boolean(isNikolas)} />
               <SidebarNavItem href="/vocabulary" label="Vocabulary" icon={BookA} active={Boolean(isVocab)} />
               <SidebarNavItem href="/paraphrase" label="Paraphrase" icon={Repeat} active={Boolean(isPara)} />
             </div>
@@ -269,7 +274,7 @@ export default function Navbar() {
         {[
           { href: '/hub', label: 'Modules', icon: LayoutGrid, active: Boolean(isHub || pathname?.startsWith('/modules/')) },
           { href: '/voice', label: 'Voice', icon: AudioLines, active: Boolean(isVoice) },
-          { href: '/nikolas', label: 'Nikolas', icon: GraduationCap, active: Boolean(isNikolas) },
+          { href: '/nikolas', label: 'Nikolas', icon: NikolasMenuIcon, active: Boolean(isNikolas) },
           { href: '/vocabulary', label: 'Vocab', icon: BookA, active: Boolean(isVocab) },
           { href: '/paraphrase', label: 'Para', icon: Repeat, active: Boolean(isPara) },
           { href: '/attempts', label: 'History', icon: History, active: Boolean(isHistory) },

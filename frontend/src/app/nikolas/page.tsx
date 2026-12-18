@@ -7,12 +7,11 @@ import {
   Send,
   Trash2,
   Sparkles,
-  GraduationCap,
-  ChevronLeft,
   Loader2,
 } from 'lucide-react';
 import { apiFetch, getAuthUser } from '@/lib/api';
 import MarkdownMessage from '@/components/MarkdownMessage';
+import NikolasLogo from '@/components/NikolasLogo';
 
 interface ChatMessage {
   id: number | string;
@@ -141,82 +140,15 @@ export default function NikolasPage() {
         fontFamily: "'Hind Siliguri', 'Inter', system-ui, -apple-system, sans-serif",
       }}
     >
-      {/* Clean Top Bar (ChatGPT-style, no cramped inner box) */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          padding: '6px 0 14px',
-          borderBottom: '1px solid var(--line)',
-          marginBottom: 18,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-          <Link
-            href="/hub"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 34,
-              height: 34,
-              borderRadius: 10,
-              background: 'var(--surface)',
-              border: '1px solid var(--line)',
-              color: 'var(--fg)',
-              textDecoration: 'none',
-              flexShrink: 0,
-            }}
-            aria-label="Back to Dashboard"
-          >
-            <ChevronLeft size={18} />
-          </Link>
-
-          <img
-            src="/nikolas-avatar.jpg?v=2"
-            alt="Professor Nikolas"
-            width={42}
-            height={42}
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 12,
-              objectFit: 'cover',
-              border: '1px solid var(--soft-bd)',
-              flexShrink: 0,
-            }}
-          />
-
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--fg)', letterSpacing: '-0.015em' }}>
-                Professor Nikolas
-              </h1>
-              <span
-                className="badge"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  fontSize: 11,
-                  background: 'var(--soft)',
-                  color: 'var(--a)',
-                  borderColor: 'var(--soft-bd)',
-                }}
-              >
-                <GraduationCap size={12} /> English PhD · IELTS Mentor
-              </span>
-            </div>
-            <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--mut)' }}>
-              Connected to {userName}&apos;s live scores, mistakes &amp; daily study progress
-            </p>
-          </div>
-        </div>
-
-        {messages.length > 0 && (
+      {/* Minimal New Chat action only when conversation exists */}
+      {messages.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            marginBottom: 12,
+          }}
+        >
           <button
             type="button"
             onClick={handleClear}
@@ -227,8 +159,8 @@ export default function NikolasPage() {
             <Trash2 size={14} />
             <span>{clearing ? 'Clearing...' : 'New Chat'}</span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* ChatGPT-style Open Conversation Flow (Page-level scroll, zero inner scroller) */}
       <div
@@ -257,19 +189,7 @@ export default function NikolasPage() {
               padding: '12px 6px',
             }}
           >
-            <img
-              src="/nikolas-avatar.jpg?v=2"
-              alt="Professor Nikolas"
-              width={84}
-              height={84}
-              style={{
-                width: 84,
-                height: 84,
-                borderRadius: 24,
-                objectFit: 'cover',
-                border: '2px solid var(--soft-bd)',
-              }}
-            />
+            <NikolasLogo size={64} rounded={18} />
             <div>
               <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--fg)' }}>
                 Hello {userName}, I&apos;m Professor Nikolas.
@@ -356,21 +276,9 @@ export default function NikolasPage() {
                   gap: 14,
                 }}
               >
-                <img
-                  src="/nikolas-avatar.jpg?v=2"
-                  alt="Nikolas"
-                  width={34}
-                  height={34}
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 11,
-                    objectFit: 'cover',
-                    flexShrink: 0,
-                    marginTop: 2,
-                    border: '1px solid var(--line)',
-                  }}
-                />
+                <div style={{ marginTop: 2 }}>
+                  <NikolasLogo size={32} rounded={10} />
+                </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <MarkdownMessage content={m.content} />
                 </div>
@@ -381,20 +289,7 @@ export default function NikolasPage() {
 
         {sending && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <img
-              src="/nikolas-avatar.jpg?v=2"
-              alt="Nikolas"
-              width={34}
-              height={34}
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 11,
-                objectFit: 'cover',
-                flexShrink: 0,
-                border: '1px solid var(--line)',
-              }}
-            />
+            <NikolasLogo size={32} rounded={10} />
             <div
               style={{
                 color: 'var(--mut)',

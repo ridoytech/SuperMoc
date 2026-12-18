@@ -11,6 +11,7 @@ import { AnimatedNumber, EASE_APPLE, SPRING_SNAPPY, StaggerGroup, StaggerItem } 
 import TenMinLogo, { TEN_MIN_RED, TEN_MIN_RED_BORDER, TEN_MIN_RED_SOFT } from '@/components/TenMinLogo';
 import { useToast } from '@/components/UiFeedback';
 import AiCoachCard, { CoachReport } from '@/components/AiCoachCard';
+import NikolasLogo from '@/components/NikolasLogo';
 
 const MODULE_ICONS: Record<ModuleKey, any> = {
   LISTENING: Headphones,
@@ -520,20 +521,7 @@ export default function ModuleHubPage() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-            <img
-              src="/nikolas-avatar.jpg?v=2"
-              alt="Professor Nikolas"
-              width={48}
-              height={48}
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 14,
-                objectFit: 'cover',
-                border: '1px solid var(--soft-bd)',
-                flexShrink: 0,
-              }}
-            />
+            <NikolasLogo size={46} rounded={14} />
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <strong style={{ fontSize: 15.5, color: 'var(--fg)' }}>Professor Nikolas</strong>
