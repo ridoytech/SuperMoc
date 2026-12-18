@@ -18,6 +18,7 @@ import {
   Plus,
   Repeat,
   Settings,
+  Sparkles,
 } from 'lucide-react';
 import { AuthUser, clearAuthUser, getAuthUser, MODULE_CATALOG, trackTraffic } from '@/lib/api';
 import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
@@ -90,6 +91,7 @@ export default function Navbar() {
   const isPara = pathname === '/paraphrase';
   const isVoice = pathname === '/voice';
   const isNikolas = pathname === '/nikolas';
+  const isCoach = pathname === '/coach';
   const isHistory = pathname?.startsWith('/attempts');
   const isSettings = pathname === '/settings';
   const activeMod = MODULE_CATALOG.find((m) => pathname === `/modules/${m.slug}`);
@@ -105,7 +107,9 @@ export default function Navbar() {
           ? 'Live Voice Tutor'
           : isNikolas
             ? 'Professor Nikolas'
-            : activeMod
+            : isCoach
+              ? 'AI Band Coach'
+              : activeMod
           ? `${activeMod.label} Practice`
           : isHistory
             ? pathname === '/attempts'
@@ -150,6 +154,7 @@ export default function Navbar() {
             <div className="sidebar-group-lbl">Studio</div>
             <div className="sidebar-list">
               <SidebarNavItem href="/hub" label="All Modules" icon={LayoutGrid} active={Boolean(isHub)} />
+              <SidebarNavItem href="/coach" label="AI Band Coach" icon={Sparkles} active={Boolean(isCoach)} />
               <SidebarNavItem href="/attempts" label="History" icon={History} active={Boolean(isHistory)} />
             </div>
           </div>
@@ -273,6 +278,7 @@ export default function Navbar() {
       <nav className="ios-tabbar" aria-label="Tab Bar">
         {[
           { href: '/hub', label: 'Modules', icon: LayoutGrid, active: Boolean(isHub || pathname?.startsWith('/modules/')) },
+          { href: '/coach', label: 'Coach', icon: Sparkles, active: Boolean(isCoach) },
           { href: '/voice', label: 'Voice', icon: AudioLines, active: Boolean(isVoice) },
           { href: '/nikolas', label: 'Nikolas', icon: NikolasMenuIcon, active: Boolean(isNikolas) },
           { href: '/vocabulary', label: 'Vocab', icon: BookA, active: Boolean(isVocab) },

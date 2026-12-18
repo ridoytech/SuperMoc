@@ -97,11 +97,12 @@ export default function AiCoachCard({
       style={{
         background: 'var(--surface)',
         border: '1px solid var(--line)',
-        borderRadius: 20,
-        padding: 20,
+        borderRadius: 22,
+        padding: 22,
         display: 'flex',
         flexDirection: 'column',
-        gap: 16,
+        gap: 18,
+        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.04)',
       }}
     >
       <div
@@ -204,16 +205,16 @@ export default function AiCoachCard({
       {!coach && !loading && !error && (
         <div
           style={{
-            padding: 16,
-            borderRadius: 14,
+            padding: '16px 18px',
+            borderRadius: 16,
             background: 'var(--surface-2)',
-            border: '1px dashed var(--line)',
+            border: '1px solid var(--line)',
             color: 'var(--fg-2)',
             fontSize: 13.5,
-            lineHeight: 1.55,
+            lineHeight: 1.6,
           }}
         >
-          Click <strong>Analyze &amp; Build Plan</strong> to inspect your real answers, mistake categories (grammar, spelling, paraphrasing, distractors, inference), daily routine, and targeted YouTube study lessons.
+          Tap <strong>Analyze &amp; Build Plan</strong> to inspect your real answers, mistake categories (grammar, spelling, paraphrasing, distractors, inference), daily routine, and targeted study lessons.
         </div>
       )}
 

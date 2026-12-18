@@ -10,8 +10,6 @@ import { PracticeGrowthChart, PracticeSeriesPoint } from '@/components/PracticeG
 import { AnimatedNumber, EASE_APPLE, SPRING_SNAPPY, StaggerGroup, StaggerItem } from '@/components/MotionPrimitives';
 import TenMinLogo, { TEN_MIN_RED, TEN_MIN_RED_BORDER, TEN_MIN_RED_SOFT } from '@/components/TenMinLogo';
 import { useToast } from '@/components/UiFeedback';
-import AiCoachCard, { CoachReport } from '@/components/AiCoachCard';
-import NikolasLogo from '@/components/NikolasLogo';
 
 const MODULE_ICONS: Record<ModuleKey, any> = {
   LISTENING: Headphones,
@@ -36,10 +34,6 @@ export default function ModuleHubPage() {
   const [tenMinBusy, setTenMinBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [userName, setUserName] = useState('');
-  const [dashboardCoach, setDashboardCoach] = useState<CoachReport | null>(null);
-  const [coachUpdatedAt, setCoachUpdatedAt] = useState<string | null>(null);
-  const [coachLoading, setCoachLoading] = useState(false);
-  const [coachError, setCoachError] = useState<string | null>(null);
 
   useEffect(() => {
     const auth = getAuthUser();
@@ -54,9 +48,8 @@ export default function ModuleHubPage() {
       apiFetch<any>(`/attempts?userId=${auth.id}`),
       apiFetch<any>(`/practice/overview?userId=${auth.id}`),
       apiFetch<any>(`/ten-min/status?userId=${auth.id}`).catch(() => ({ status: 'NONE' })),
-      apiFetch<any>(`/coach/dashboard?userId=${auth.id}`).catch(() => ({ coach: null, updatedAt: null })),
     ])
-      .then(async ([testRows, attemptData, pracData, tmStatus, coachData]) => {
+      .then(async ([testRows, attemptData, pracData, tmStatus]) => {
         const publicTests = (testRows || []).filter(
           (t) => t.isPublic !== false && !String(t.book?.slug || '').startsWith('10ms-'),
         );
@@ -64,10 +57,6 @@ export default function ModuleHubPage() {
         setAttempts(attemptData?.attempts || []);
         setStats(attemptData?.stats || null);
         setPracticeOverview(pracData || null);
-        if (coachData?.coach) {
-          setDashboardCoach(coachData.coach);
-          setCoachUpdatedAt(coachData.updatedAt || null);
-        }
         const st = tmStatus?.status || 'NONE';
         setTenMinStatus(st);
         if (st === 'APPROVED') {
@@ -97,28 +86,6 @@ export default function ModuleHubPage() {
       toast.error(err?.message || 'Unable to send request.');
     } finally {
       setTenMinBusy(false);
-    }
-  }
-
-  async function handleGenerateDashboardCoach() {
-    const auth = getAuthUser();
-    if (!auth || coachLoading) return;
-    setCoachLoading(true);
-    setCoachError(null);
-    try {
-      const res = await apiFetch<{ coach: CoachReport; updatedAt: string }>('/coach/dashboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: auth.id }),
-      });
-      if (res?.coach) {
-        setDashboardCoach(res.coach);
-        setCoachUpdatedAt(res.updatedAt || new Date().toISOString());
-      }
-    } catch (err: any) {
-      setCoachError(err?.message || 'Unable to generate AI Coach roadmap.');
-    } finally {
-      setCoachLoading(false);
     }
   }
 
@@ -496,57 +463,6 @@ export default function ModuleHubPage() {
             </motion.div>
           </div>
         </div>
-      </motion.section>
-
-      {/* AI Band Coach & Professor Nikolas */}
-      <motion.section
-        style={{ marginBottom: 26, display: 'grid', gap: 14 }}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, delay: 0.12, ease: EASE_APPLE }}
-      >
-        <Link
-          href="/nikolas"
-          className="module-tile"
-          style={{
-            padding: '16px 18px',
-            minHeight: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 14,
-            flexWrap: 'wrap',
-            background: 'var(--surface)',
-            borderColor: 'var(--soft-bd)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-            <NikolasLogo size={46} rounded={14} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: 15.5, color: 'var(--fg)' }}>Professor Nikolas</strong>
-                <span className="badge" style={{ fontSize: 11 }}>English PhD · IELTS Mentor</span>
-              </div>
-              <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 2 }}>
-                Connected to your live scores &amp; mistakes — ask for diagnosis, grammar fixes, or daily guidance.
-              </div>
-            </div>
-          </div>
-          <span className="btn btn-primary btn-sm btn-pill">
-            Chat with Nikolas <ChevronRight size={14} />
-          </span>
-        </Link>
-
-        <AiCoachCard
-          title="Overall AI Band Coach & Study Roadmap"
-          subtitle="Tracks your dashboard scores, recent mistakes, and daily vocab/paraphrase progress"
-          coach={dashboardCoach}
-          loading={coachLoading}
-          error={coachError}
-          updatedAt={coachUpdatedAt}
-          onGenerate={() => handleGenerateDashboardCoach()}
-          compact
-        />
       </motion.section>
 
       {/* iOS Inset Grouped Recent Activity */}
