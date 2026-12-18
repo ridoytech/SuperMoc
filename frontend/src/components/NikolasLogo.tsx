@@ -24,20 +24,38 @@ export default function NikolasLogo({
       aria-hidden="true"
     >
       <svg
-        width={Math.round(size * 0.6)}
-        height={Math.round(size * 0.6)}
+        width={Math.round(size * 0.66)}
+        height={Math.round(size * 0.66)}
         viewBox="0 0 24 24"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <path
-          d="M5 18.5V5.5L12 14.5L19 5.5V18.5"
+        {/* Antenna & AI spark */}
+        <line x1="12" y1="3.2" x2="12" y2="6.2" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+        <circle cx="12" cy="2.6" r="1.25" fill="currentColor" />
+        {/* Bot head */}
+        <rect
+          x="4.2"
+          y="6.4"
+          width="15.6"
+          height="12.2"
+          rx="4.2"
           stroke="currentColor"
-          strokeWidth="2.3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          strokeWidth="1.9"
         />
-        <circle cx="12" cy="5.2" r="1.6" fill="currentColor" />
+        {/* Side ears / audio nodes */}
+        <path d="M2.5 11.2V13.8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+        <path d="M21.5 11.2V13.8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+        {/* Friendly bot eyes */}
+        <circle cx="9.2" cy="11.8" r="1.35" fill="currentColor" />
+        <circle cx="14.8" cy="11.8" r="1.35" fill="currentColor" />
+        {/* Warm helpful smile */}
+        <path
+          d="M9.4 15.1C10.2 15.9 13.8 15.9 14.6 15.1"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
       </svg>
     </span>
   );

@@ -100,7 +100,7 @@ export default function NikolasPage() {
         return [...withoutTmp, uMsg, aMsg];
       });
     } catch (err: any) {
-      setError(err?.message || 'Professor Nikolas is temporarily unavailable.');
+      setError(err?.message || 'Nikolas is temporarily unavailable.');
     } finally {
       setSending(false);
     }
@@ -174,7 +174,7 @@ export default function NikolasPage() {
       >
         {loadingHistory ? (
           <div style={{ margin: '60px auto', color: 'var(--mut)', fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Loader2 size={16} className="spin" /> Loading conversation with Professor Nikolas...
+            <Loader2 size={16} className="spin" /> Loading conversation with Nikolas...
           </div>
         ) : messages.length === 0 ? (
           <div
@@ -192,7 +192,7 @@ export default function NikolasPage() {
             <NikolasLogo size={64} rounded={18} />
             <div>
               <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--fg)' }}>
-                Hello {userName}, I&apos;m Professor Nikolas.
+                Hello {userName}, I&apos;m Nikolas.
               </div>
               <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--fg-2)', lineHeight: 1.65 }}>
                 Ask me in English or Bangla — I can inspect your mock scores, diagnose your exact mistakes, build a daily routine, or quiz you on Band 8+ vocabulary.
@@ -299,7 +299,7 @@ export default function NikolasPage() {
                 gap: 8,
               }}
             >
-              <Loader2 size={15} className="spin" /> Professor Nikolas is thinking...
+              <Loader2 size={15} className="spin" /> Nikolas is thinking...
             </div>
           </div>
         )}
@@ -343,7 +343,7 @@ export default function NikolasPage() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask Professor Nikolas anything (English or বাংলা)..."
+          placeholder="Ask Nikolas anything (English or বাংলা)..."
           rows={1}
           style={{
             flex: 1,

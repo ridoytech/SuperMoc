@@ -106,7 +106,7 @@ export default function Navbar() {
         : isVoice
           ? 'Live Voice Tutor'
           : isNikolas
-            ? 'Professor Nikolas'
+            ? 'Nikolas AI'
             : isCoach
               ? 'AI Band Coach'
               : activeMod
@@ -178,7 +178,7 @@ export default function Navbar() {
             <div className="sidebar-group-lbl">Daily Practice</div>
             <div className="sidebar-list">
               <SidebarNavItem href="/voice" label="Live Voice Tutor" icon={AudioLines} active={Boolean(isVoice)} />
-              <SidebarNavItem href="/nikolas" label="Prof. Nikolas AI" icon={NikolasMenuIcon} active={Boolean(isNikolas)} />
+              <SidebarNavItem href="/nikolas" label="Nikolas AI" icon={NikolasMenuIcon} active={Boolean(isNikolas)} />
               <SidebarNavItem href="/vocabulary" label="Vocabulary" icon={BookA} active={Boolean(isVocab)} />
               <SidebarNavItem href="/paraphrase" label="Paraphrase" icon={Repeat} active={Boolean(isPara)} />
             </div>

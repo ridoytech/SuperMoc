@@ -136,7 +136,7 @@ export default function AiCoachPage() {
             <NikolasLogo size={36} rounded={10} />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--fg)' }}>
-                Ask Professor Nikolas
+                Ask Nikolas
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
                 Chat in English or বাংলা about any mistake, grammar rule, or study plan
