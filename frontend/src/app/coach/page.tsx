@@ -17,6 +17,7 @@ export default function AiCoachPage() {
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [translating, setTranslating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lang, setLang] = useState<'en' | 'bn'>('en');
 
@@ -69,19 +70,25 @@ export default function AiCoachPage() {
   }
 
   async function handleChangeLang(nextLang: 'en' | 'bn') {
-    if (nextLang === lang || generating) return;
+    if (nextLang === lang || generating || translating) return;
     setLang(nextLang);
     const auth = getAuthUser();
     if (!auth) return;
+    setTranslating(true);
+    setError(null);
     try {
-      const cached = await apiFetch<any>(`/coach/dashboard?userId=${auth.id}&lang=${nextLang}`).catch(() => null);
-      if (cached?.coach) {
-        setCoach(cached.coach);
-        setUpdatedAt(cached.updatedAt || null);
+      const res = await apiFetch<any>(`/coach/dashboard?userId=${auth.id}&lang=${nextLang}`);
+      if (res?.coach) {
+        setCoach(res.coach);
+        setUpdatedAt(res.updatedAt || null);
         return;
       }
-    } catch {}
-    handleGenerate(nextLang);
+      await handleGenerate(nextLang);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to translate plan.');
+    } finally {
+      setTranslating(false);
+    }
   }
 
   return (
@@ -151,6 +158,7 @@ export default function AiCoachPage() {
           onGenerate={() => handleGenerate(lang)}
           lang={lang}
           onChangeLang={handleChangeLang}
+          translating={translating}
         />
       </div>
 

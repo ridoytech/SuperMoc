@@ -94,10 +94,13 @@ export class CoachService {
     return { user, attempts, summary };
   }
 
-  private matchesLang(payload: any, lang: 'en' | 'bn'): boolean {
-    if (!payload) return false;
-    const isBn = this.hasBangla(payload);
-    return lang === 'bn' ? isBn : !isBn;
+  private extractBilingual(raw: any): { en?: any; bn?: any } {
+    if (!raw || typeof raw !== 'object') return {};
+    if ('en' in raw || 'bn' in raw) {
+      return { en: raw.en, bn: raw.bn };
+    }
+    // Legacy flat CoachReport object
+    return this.hasBangla(raw) ? { bn: raw } : { en: raw };
   }
 
   async getDashboardCoach(userId: number, lang: 'en' | 'bn' = 'en') {
@@ -107,13 +110,24 @@ export class CoachService {
       select: { aiDashboardCoachJson: true, aiDashboardCoachAt: true },
     });
     if (!user) throw new NotFoundException('User not found');
-    if (!this.matchesLang(user.aiDashboardCoachJson, lang)) {
-      return { coach: null, updatedAt: null };
+
+    const bag = this.extractBilingual(user.aiDashboardCoachJson);
+    if (bag[lang]) {
+      return { coach: bag[lang], updatedAt: user.aiDashboardCoachAt || null };
     }
-    return {
-      coach: user.aiDashboardCoachJson || null,
-      updatedAt: user.aiDashboardCoachAt || null,
-    };
+
+    const otherLang: 'en' | 'bn' = lang === 'bn' ? 'en' : 'bn';
+    if (bag[otherLang]) {
+      const translated = await this.ai.translateCoachReport(bag[otherLang], lang);
+      const updatedBag = { ...bag, [lang]: translated };
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { aiDashboardCoachJson: updatedBag },
+      });
+      return { coach: translated, updatedAt: user.aiDashboardCoachAt || null };
+    }
+
+    return { coach: null, updatedAt: null };
   }
 
   async generateDashboardCoach(userId: number, lang: 'en' | 'bn' = 'en') {
@@ -128,7 +142,7 @@ export class CoachService {
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
-        aiDashboardCoachJson: coach,
+        aiDashboardCoachJson: { [lang]: coach },
         aiDashboardCoachAt: now,
       },
     });
@@ -144,8 +158,21 @@ export class CoachService {
       },
     });
     if (!attempt) throw new NotFoundException('Attempt not found');
-    if (attempt.aiCoachJson && !force && this.matchesLang(attempt.aiCoachJson, lang)) {
-      return { coach: attempt.aiCoachJson };
+
+    const bag = this.extractBilingual(attempt.aiCoachJson);
+    if (!force) {
+      if (bag[lang]) {
+        return { coach: bag[lang] };
+      }
+      const otherLang: 'en' | 'bn' = lang === 'bn' ? 'en' : 'bn';
+      if (bag[otherLang]) {
+        const translated = await this.ai.translateCoachReport(bag[otherLang], lang);
+        await this.prisma.testAttempt.update({
+          where: { id: attempt.id },
+          data: { aiCoachJson: { ...bag, [lang]: translated } },
+        });
+        return { coach: translated };
+      }
     }
 
     let dashboardSummary = 'Guest student (no saved dashboard history).';
@@ -180,7 +207,7 @@ export class CoachService {
 
     await this.prisma.testAttempt.update({
       where: { id: attempt.id },
-      data: { aiCoachJson: coach },
+      data: { aiCoachJson: { [lang]: coach } },
     });
 
     return { coach };

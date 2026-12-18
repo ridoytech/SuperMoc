@@ -57,6 +57,7 @@ interface AiCoachCardProps {
   compact?: boolean;
   lang?: 'en' | 'bn';
   onChangeLang?: (lang: 'en' | 'bn') => void;
+  translating?: boolean;
 }
 
 function severityStyle(severity: string): { bg: string; color: string; border: string } {
@@ -93,6 +94,7 @@ export default function AiCoachCard({
   compact = false,
   lang = 'en',
   onChangeLang,
+  translating = false,
 }: AiCoachCardProps) {
   const [expanded, setExpanded] = useState(!compact);
   const isBn = lang === 'bn';
@@ -166,20 +168,20 @@ export default function AiCoachCard({
               <button
                 type="button"
                 className={!isBn ? 'on' : ''}
-                disabled={loading}
+                disabled={loading || translating}
                 onClick={() => onChangeLang('en')}
                 style={{ padding: '5px 11px', fontSize: 12, borderRadius: 999 }}
               >
-                EN
+                {translating && !isBn ? '...' : 'EN'}
               </button>
               <button
                 type="button"
                 className={isBn ? 'on' : ''}
-                disabled={loading}
+                disabled={loading || translating}
                 onClick={() => onChangeLang('bn')}
                 style={{ padding: '5px 11px', fontSize: 12, borderRadius: 999 }}
               >
-                বাংলা
+                {translating && isBn ? 'অনুবাদ...' : 'বাংলা'}
               </button>
             </div>
           )}
@@ -207,7 +209,7 @@ export default function AiCoachCard({
           <button
             type="button"
             onClick={() => onGenerate(Boolean(coach))}
-            disabled={loading}
+            disabled={loading || translating}
             className="btn-primary"
             style={{
               display: 'inline-flex',
@@ -217,7 +219,7 @@ export default function AiCoachCard({
               borderRadius: 999,
               fontSize: 12.5,
               fontWeight: 600,
-              opacity: loading ? 0.7 : 1,
+              opacity: loading || translating ? 0.7 : 1,
               cursor: loading ? 'wait' : 'pointer',
             }}
           >

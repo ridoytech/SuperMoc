@@ -958,4 +958,30 @@ export class AiService {
 
     return this.callGroqOrFallback(messages, false, 950, 0.35);
   }
+
+  async translateCoachReport(report: any, targetLang: 'en' | 'bn') {
+    const langInstruction =
+      targetLang === 'bn'
+        ? `Translate every text value in this JSON into clear, natural, standard BANGLA (বাংলা লিপি). Keep exact English IELTS answer quotes (e.g. 'DAY OFF', 'reference', 'Q2') and "videoTopics[].searchQuery" in English. Do NOT add, remove, or invent points—preserve the exact same meaning and JSON schema.`
+        : `Translate every text value in this JSON into clear, crisp, natural ENGLISH. Do NOT add, remove, or invent points—preserve the exact same meaning and JSON schema.`;
+
+    const raw = await this.callGroqOrFallback(
+      [
+        {
+          role: 'system',
+          content:
+            `You are a precise bilingual IELTS translator. ${langInstruction}\n` +
+            `Return ONLY valid JSON with the exact same keys and array lengths.`,
+        },
+        {
+          role: 'user',
+          content: JSON.stringify(report),
+        },
+      ],
+      true,
+      2400,
+      0.1,
+    );
+    return this.parseJsonSafe(raw);
+  }
 }

@@ -28,14 +28,16 @@ export default function AttemptResultPage() {
   const [err, setErr] = useState('');
   const [coach, setCoach] = useState<CoachReport | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
+  const [coachTranslating, setCoachTranslating] = useState(false);
   const [coachError, setCoachError] = useState<string | null>(null);
   const [coachLang, setCoachLang] = useState<'en' | 'bn'>('en');
 
-  async function runCoach(force = false, targetId?: string | number, targetLang?: 'en' | 'bn') {
+  async function runCoach(force = false, targetId?: string | number, targetLang?: 'en' | 'bn', isTranslate = false) {
     const attemptId = targetId ?? id;
     if (!attemptId) return;
     const activeLang = targetLang || coachLang;
-    setCoachLoading(true);
+    if (isTranslate) setCoachTranslating(true);
+    else setCoachLoading(true);
     setCoachError(null);
     try {
       const res = await apiFetch<{ coach: CoachReport }>(`/attempts/${attemptId}/coach`, {
@@ -48,22 +50,25 @@ export default function AttemptResultPage() {
       setCoachError(e?.message || 'Unable to generate AI Coach report.');
     } finally {
       setCoachLoading(false);
+      setCoachTranslating(false);
     }
   }
 
   function handleCoachLangChange(nextLang: 'en' | 'bn') {
-    if (nextLang === coachLang || coachLoading) return;
+    if (nextLang === coachLang || coachLoading || coachTranslating) return;
     setCoachLang(nextLang);
-    runCoach(false, id, nextLang);
+    runCoach(false, id, nextLang, true);
   }
 
   async function load() {
     try {
       const data = await apiFetch(`/attempts/${id}`);
       setAttempt(data);
-      const cachedHasBn = data?.aiCoachJson && /[\u0980-\u09FF]/.test(JSON.stringify(data.aiCoachJson));
-      if (data?.aiCoachJson && !cachedHasBn) {
-        setCoach(data.aiCoachJson);
+      const rawCoach = data?.aiCoachJson;
+      if (rawCoach && typeof rawCoach === 'object' && 'en' in rawCoach && rawCoach.en) {
+        setCoach(rawCoach.en);
+      } else if (rawCoach && !('bn' in rawCoach) && !/[\u0980-\u09FF]/.test(JSON.stringify(rawCoach))) {
+        setCoach(rawCoach);
       } else if (data?.id) {
         runCoach(false, data.id, 'en');
       }
@@ -234,6 +239,7 @@ export default function AttemptResultPage() {
             onGenerate={(force) => runCoach(force, id, coachLang)}
             lang={coachLang}
             onChangeLang={handleCoachLangChange}
+            translating={coachTranslating}
           />
         </div>
       </main>
@@ -358,6 +364,7 @@ export default function AttemptResultPage() {
             onGenerate={(force) => runCoach(force, id, coachLang)}
             lang={coachLang}
             onChangeLang={handleCoachLangChange}
+            translating={coachTranslating}
           />
         </div>
       </main>
