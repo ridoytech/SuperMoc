@@ -449,30 +449,16 @@ export default function AttemptResultPage() {
         </div>
       )}
 
-      {wrongItems.length > 0 && (
-        <div
-          className="card"
-          style={{
-            background: 'var(--bad-bg)',
-            borderColor: 'var(--bad-bd)',
-            color: 'var(--bad)',
-            marginBottom: 16,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 12,
-          }}
-        >
-          <span className="mono tnum" style={{ fontSize: 13.5, fontWeight: 500 }}>
-            Missed items: {wrongItems.map((r) => `Q${r.n}`).join(', ')}
-          </span>
-          <button type="button" className="btn btn-primary btn-sm" disabled={busyAi} onClick={handleExplainOrEvaluate}>
-            {busyAi ? <Loader2 size={14} className="spin" /> : <Lightbulb size={14} strokeWidth={1.6} />}
-            <span>{busyAi ? 'Generating explanation...' : 'Explain missed answers with AI'}</span>
-          </button>
-        </div>
-      )}
+      <AiCoachModalCard
+        coach={coach}
+        loading={coachLoading}
+        translating={coachTranslating}
+        error={coachError}
+        lang={coachLang}
+        onChangeLang={handleCoachLangChange}
+        onRefresh={() => runCoach(true, id, coachLang)}
+        missedSummary={wrongItems.length > 0 ? `Missed: ${wrongItems.map((r) => `Q${r.n}`).join(', ')}` : undefined}
+      />
 
       {err && (
         <div className="card" style={{ background: 'var(--bad-bg)', borderColor: 'var(--bad-bd)', color: 'var(--bad)', marginBottom: 14 }}>
@@ -566,17 +552,6 @@ export default function AttemptResultPage() {
           <span>{busyRegrade ? 'Recalculating...' : 'Recalculate score'}</span>
         </button>
       </details>
-
-      {/* Compact AI Band Coach Card at bottom -> opens Apple-style Modal */}
-      <AiCoachModalCard
-        coach={coach}
-        loading={coachLoading}
-        translating={coachTranslating}
-        error={coachError}
-        lang={coachLang}
-        onChangeLang={handleCoachLangChange}
-        onRefresh={() => runCoach(true, id, coachLang)}
-      />
     </main>
   );
 }

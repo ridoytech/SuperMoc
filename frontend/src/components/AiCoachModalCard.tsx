@@ -22,6 +22,7 @@ interface AiCoachModalCardProps {
   lang: 'en' | 'bn';
   onChangeLang: (lang: 'en' | 'bn') => void;
   onRefresh: () => void;
+  missedSummary?: string;
 }
 
 function severityBadge(severity: string) {
@@ -43,20 +44,21 @@ export default function AiCoachModalCard({
   lang,
   onChangeLang,
   onRefresh,
+  missedSummary,
 }: AiCoachModalCardProps) {
   const [open, setOpen] = useState(false);
   const isBn = lang === 'bn';
 
   return (
     <>
-      {/* Compact Apple-style Card at the bottom of Attempt Results */}
+      {/* Compact Apple-style Card replacing old Explain Missed Answers banner */}
       <div
         style={{
-          marginTop: 18,
+          marginBottom: 16,
           background: 'var(--surface)',
           border: '1px solid var(--line)',
           borderRadius: 20,
-          padding: '16px 18px',
+          padding: '14px 18px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -84,11 +86,11 @@ export default function AiCoachModalCard({
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--fg)' }}>
-              {isBn ? 'AI ব্যান্ড কোচ · মক বিশ্লেষণ ও ভিডিও' : 'AI Band Coach · Mistakes, Fixes & Videos'}
+              {isBn ? 'কোথায় ভুল হয়েছে ও কীভাবে উন্নতি করবেন দেখুন' : 'See Where You Lost Marks & How to Improve'}
             </div>
             <div
               style={{
-                fontSize: 13,
+                fontSize: 12.8,
                 color: 'var(--mut)',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -98,11 +100,12 @@ export default function AiCoachModalCard({
               {loading
                 ? isBn
                   ? 'আপনার ভুলগুলো বিশ্লেষণ করা হচ্ছে...'
-                  : 'Analyzing your missed questions...'
-                : coach?.headline ||
-                  (isBn
-                    ? 'কোথায় ভুল হয়েছে, কী করবেন এবং কোন ভিডিও দেখবেন — এক নজরে দেখুন'
-                    : 'See exact mistake traps, quick fixes, and targeted video lessons')}
+                  : 'Analyzing your mistakes & building fix plan...'
+                : coach?.headline
+                  ? `${coach.headline}${missedSummary ? ` · ${missedSummary}` : ''}`
+                  : isBn
+                    ? `ভুলের কারণ, সমাধান ও প্রয়োজনীয় ভিডিও লেসন এক ক্লিকে দেখুন${missedSummary ? ` · ${missedSummary}` : ''}`
+                    : `AI diagnosis of your mistakes, exact fixes & video lessons${missedSummary ? ` · ${missedSummary}` : ''}`}
             </div>
           </div>
         </div>
@@ -113,7 +116,7 @@ export default function AiCoachModalCard({
           className="btn btn-primary btn-sm btn-pill"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
         >
-          <span>{isBn ? 'বিস্তারিত দেখুন' : 'View Diagnosis'}</span>
+          <span>{isBn ? 'ভুল ও সমাধান দেখুন' : 'View Mistakes & Fix Plan'}</span>
           <ChevronRight size={14} />
         </button>
       </div>
