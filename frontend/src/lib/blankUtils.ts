@@ -3,12 +3,26 @@ export function normalizeBlankPlaceholders(
   rangeHint?: [number, number] | null,
   usedSet?: Set<number> | null,
 ): string {
-  const s = String(text || '')
+  let s = String(text || '')
+    .replace(/swimming\.ng\./g, 'swimming.')
     .replace(/\b([1-9]|[1-3]\d|40)\s*(?:_{2,}|\.{3,}|…+)/g, '{{$1}}')
     .replace(/\(([1-9]|[1-3]\d|40)\)\s*(?:_{2,}|\.{2,}|…+)/g, '{{$1}}')
     .replace(/(?:_{2,}|\.{3,}|…+)\s*\(([1-9]|[1-3]\d|40)\)/g, '{{$1}}')
     .replace(/(?:_{2,}|\.{3,}|…+)\s*\b([1-9]|[1-3]\d|40)\b/g, '{{$1}}')
     .replace(/\[([1-9]|[1-3]\d|40)\](?:\s*(?:_{2,}|\.{2,}|…+))?/g, '{{$1}}');
+
+  // If {{N}} is at the very start AND there's a ____ / . .. / ... blank later, move {{N}} into the blank
+  const lead = s.match(/^\s*\{\{(\d{1,2})\}\}\s*(.+)$/);
+  if (lead) {
+    const n = lead[1];
+    let rest = lead[2];
+    if (/_{2,}|\.\s*\.\.|\.\.\./.test(rest)) {
+      rest = rest.replace(/(?:\s*[„"'*]?\s*)?(?:_{2,}|\.\s*\.\.|\.\.\.)(?:\s*)/, ` {{${n}}} `);
+      s = `${n} ${rest.replace(/\s+/g, ' ').trim()}`;
+    }
+  }
+  // Remove leftover . ____ / „ ____ right after {{N}}
+  s = s.replace(/(\{\{\d{1,2}\}\})\s*[.,„"'*]*\s*_{2,}(?:\s*\.\s*_{2,})*/g, '$1');
 
   if (rangeHint && !/\{\{\d{1,2}\}\}/.test(s)) {
     const [rStart, rEnd] = rangeHint;
