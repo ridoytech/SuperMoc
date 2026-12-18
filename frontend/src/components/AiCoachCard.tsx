@@ -103,6 +103,7 @@ export default function AiCoachCard({
         flexDirection: 'column',
         gap: 18,
         boxShadow: '0 4px 20px rgba(0, 0, 0, 0.04)',
+        fontFamily: "'Hind Siliguri', 'Inter', system-ui, -apple-system, sans-serif",
       }}
     >
       <div
