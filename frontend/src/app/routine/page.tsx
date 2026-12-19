@@ -149,6 +149,31 @@ export default function RoutinePage() {
   const [spelling, setSpelling] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dayStripRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef({ active: false, startX: 0, scrollLeft: 0, moved: false });
+
+  function onStripPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    const el = dayStripRef.current;
+    if (!el || e.pointerType === 'touch') return;
+    dragStateRef.current = {
+      active: true,
+      startX: e.clientX,
+      scrollLeft: el.scrollLeft,
+      moved: false,
+    };
+  }
+
+  function onStripPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const el = dayStripRef.current;
+    if (!el || !dragStateRef.current.active) return;
+    const dx = e.clientX - dragStateRef.current.startX;
+    if (Math.abs(dx) > 4) dragStateRef.current.moved = true;
+    el.scrollLeft = dragStateRef.current.scrollLeft - dx;
+  }
+
+  function onStripPointerUp() {
+    dragStateRef.current.active = false;
+  }
 
   useEffect(() => {
     const auth = getAuthUser();
@@ -419,14 +444,24 @@ export default function RoutinePage() {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.22, ease: EASE_APPLE }}
           >
-            {/* Horizontal Day Pill Strip */}
+            {/* Horizontal Draggable Day Pill Strip (no visible scrollbar) */}
             <div
+              ref={dayStripRef}
+              className="no-scrollbar"
+              onPointerDown={onStripPointerDown}
+              onPointerMove={onStripPointerMove}
+              onPointerUp={onStripPointerUp}
+              onPointerCancel={onStripPointerUp}
+              onPointerLeave={onStripPointerUp}
               style={{
                 display: 'flex',
                 gap: 8,
                 overflowX: 'auto',
-                paddingBottom: 10,
+                paddingBottom: 6,
                 marginBottom: 14,
+                cursor: 'grab',
+                userSelect: 'none',
+                WebkitOverflowScrolling: 'touch',
               }}
             >
               {ROUTINE_DAYS.map((d) => {
@@ -438,7 +473,13 @@ export default function RoutinePage() {
                     type="button"
                     whileTap={{ scale: 0.96 }}
                     transition={SPRING_SNAPPY}
-                    onClick={() => setActiveDayNum(d.day)}
+                    onClick={() => {
+                      if (dragStateRef.current.moved) {
+                        dragStateRef.current.moved = false;
+                        return;
+                      }
+                      setActiveDayNum(d.day);
+                    }}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',

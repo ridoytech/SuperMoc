@@ -3040,3 +3040,11 @@ mark.exam-mark-underline {
     font-size: 11.5px;
   }
 }
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
