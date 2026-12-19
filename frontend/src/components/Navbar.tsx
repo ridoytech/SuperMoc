@@ -8,6 +8,7 @@ import {
   AudioLines,
   BookA,
   BookOpen,
+  CalendarDays,
   GraduationCap,
   Headphones,
   History,
@@ -20,7 +21,7 @@ import {
   Settings,
   Sparkles,
 } from 'lucide-react';
-import { AuthUser, clearAuthUser, getAuthUser, MODULE_CATALOG, trackTraffic } from '@/lib/api';
+import { apiFetch, AuthUser, clearAuthUser, getAuthUser, MODULE_CATALOG, trackTraffic } from '@/lib/api';
 import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
 import BrandLogo from '@/components/BrandLogo';
 import NikolasLogo from '@/components/NikolasLogo';
@@ -67,9 +68,18 @@ export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [routineEnabled, setRoutineEnabled] = useState(false);
 
   useEffect(() => {
-    setUser(getAuthUser());
+    const auth = getAuthUser();
+    setUser(auth);
+    if (auth?.id && !pathname?.startsWith('/admin')) {
+      apiFetch<any>(`/routine?userId=${auth.id}`)
+        .then((res) => setRoutineEnabled(Boolean(res?.enabled)))
+        .catch(() => setRoutineEnabled(false));
+    } else {
+      setRoutineEnabled(false);
+    }
     if (pathname && !pathname.startsWith('/admin')) {
       trackTraffic('PAGE_VIEW', pathname);
     }
@@ -92,6 +102,7 @@ export default function Navbar() {
   const isVoice = pathname === '/voice';
   const isNikolas = pathname === '/nikolas';
   const isCoach = pathname === '/coach';
+  const isRoutine = pathname === '/routine';
   const isHistory = pathname?.startsWith('/attempts');
   const isSettings = pathname === '/settings';
   const activeMod = MODULE_CATALOG.find((m) => pathname === `/modules/${m.slug}`);
@@ -109,7 +120,9 @@ export default function Navbar() {
             ? 'Nikolas AI'
             : isCoach
               ? 'AI Band Coach'
-              : activeMod
+              : isRoutine
+                ? 'Special Routine'
+                : activeMod
           ? `${activeMod.label} Practice`
           : isHistory
             ? pathname === '/attempts'
@@ -154,6 +167,9 @@ export default function Navbar() {
             <div className="sidebar-group-lbl">Studio</div>
             <div className="sidebar-list">
               <SidebarNavItem href="/hub" label="All Modules" icon={LayoutGrid} active={Boolean(isHub)} />
+              {routineEnabled && (
+                <SidebarNavItem href="/routine" label="11-Day Routine" icon={CalendarDays} active={Boolean(isRoutine)} />
+              )}
               <SidebarNavItem href="/coach" label="AI Band Coach" icon={Sparkles} active={Boolean(isCoach)} />
               <SidebarNavItem href="/attempts" label="History" icon={History} active={Boolean(isHistory)} />
             </div>

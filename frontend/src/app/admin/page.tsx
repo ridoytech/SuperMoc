@@ -7,6 +7,7 @@ import {
   Activity,
   BookA,
   BookOpen,
+  CalendarDays,
   CheckCircle2,
   Cpu,
   Database,
@@ -349,6 +350,27 @@ export default function AdminPortalPage() {
       await loadDashboardData();
     } catch (err: any) {
       toast.error(err?.message || 'Action failed');
+    } finally {
+      setBusyActionId(null);
+    }
+  }
+
+  async function handleToggleRoutine(userId: number, name: string, nextEnabled: boolean) {
+    setBusyActionId(`routine-${userId}`);
+    try {
+      await adminFetch(`/admin/users/${userId}/routine/toggle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      toast.success(
+        nextEnabled
+          ? `Special Routine enabled for "${name}".`
+          : `Special Routine removed from "${name}".`,
+      );
+      await loadDashboardData();
+    } catch (err: any) {
+      toast.error(err?.message || 'Routine toggle failed');
     } finally {
       setBusyActionId(null);
     }
@@ -1707,6 +1729,35 @@ export default function AdminPortalPage() {
                       </td>
                       <td data-label="Actions" style={{ textAlign: 'right' }}>
                         <div className="admin-actions-row">
+                          <motion.button
+                            type="button"
+                            whileHover={{ scale: 1.04 }}
+                            whileTap={{ scale: 0.95 }}
+                            transition={SPRING_SNAPPY}
+                            title={u.routineEnabled ? 'Disable 11-Day Special Routine' : 'Grant 11-Day Special Routine'}
+                            aria-label={`Toggle Special Routine for ${u.name}`}
+                            className="btn btn-sm btn-pill"
+                            style={{
+                              height: 32,
+                              minWidth: 34,
+                              padding: '0 10px',
+                              gap: 5,
+                              background: u.routineEnabled ? 'var(--soft)' : 'var(--surface-2)',
+                              color: u.routineEnabled ? 'var(--a)' : 'var(--mut)',
+                              border: `1px solid ${u.routineEnabled ? 'var(--soft-bd)' : 'var(--line)'}`,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                            disabled={busyActionId === `routine-${u.id}`}
+                            onClick={() => handleToggleRoutine(u.id, u.name, !u.routineEnabled)}
+                          >
+                            {busyActionId === `routine-${u.id}` ? (
+                              <Loader2 size={14} className="spin" />
+                            ) : (
+                              <CalendarDays size={15} />
+                            )}
+                          </motion.button>
                           {(tmStatus === 'NONE' || tmStatus === 'REJECTED') && (
                             <motion.button
                               type="button"

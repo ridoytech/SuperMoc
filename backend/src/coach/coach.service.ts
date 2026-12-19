@@ -272,4 +272,47 @@ export class CoachService {
       assistantMessage: assistantRow,
     };
   }
+
+  async getRoutine(userId: number) {
+    if (!userId) throw new BadRequestException('userId is required');
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        routineEnabled: true,
+        routineProgressJson: true,
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    const raw = (user.routineProgressJson as any) || {};
+    return {
+      enabled: Boolean(user.routineEnabled),
+      userName: user.name,
+      progress: {
+        checked: raw.checked && typeof raw.checked === 'object' ? raw.checked : {},
+        spelling: raw.spelling && typeof raw.spelling === 'object' ? raw.spelling : {},
+        errorLogs: Array.isArray(raw.errorLogs) ? raw.errorLogs : [],
+      },
+    };
+  }
+
+  async saveRoutineProgress(userId: number, progress: any) {
+    if (!userId) throw new BadRequestException('userId is required');
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, routineEnabled: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    const safe = {
+      checked: progress?.checked && typeof progress.checked === 'object' ? progress.checked : {},
+      spelling: progress?.spelling && typeof progress.spelling === 'object' ? progress.spelling : {},
+      errorLogs: Array.isArray(progress?.errorLogs) ? progress.errorLogs.slice(0, 100) : [],
+    };
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { routineProgressJson: safe },
+    });
+    return { ok: true, progress: safe };
+  }
 }

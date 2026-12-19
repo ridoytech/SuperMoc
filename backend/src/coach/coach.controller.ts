@@ -44,4 +44,14 @@ export class CoachController {
   clearNikolasHistory(@Query('userId') userId?: string) {
     return this.coachService.clearNikolasHistory(Number(userId || 0));
   }
+
+  @Get('routine')
+  getRoutine(@Query('userId') userId?: string) {
+    return this.coachService.getRoutine(Number(userId || 0));
+  }
+
+  @Post('routine/progress')
+  saveRoutineProgress(@Body() body: { userId: number; progress: any }) {
+    return this.coachService.saveRoutineProgress(Number(body?.userId || 0), body?.progress || {});
+  }
 }

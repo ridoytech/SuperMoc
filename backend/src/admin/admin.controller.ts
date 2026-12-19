@@ -81,6 +81,15 @@ export class AdminController {
   }
 
   @UseGuards(AdminGuard)
+  @Post('users/:id/routine/toggle')
+  toggleUserRoutine(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body?: { enabled?: boolean },
+  ) {
+    return this.adminService.toggleUserRoutine(id, body?.enabled);
+  }
+
+  @UseGuards(AdminGuard)
   @Get('tests')
   listAllTests() {
     return this.adminService.listAllTests();

@@ -381,6 +381,7 @@ export class AdminService {
         tenMinOfferedAt: true,
         tenMinRequestedAt: true,
         tenMinApprovedAt: true,
+        routineEnabled: true,
         createdAt: true,
         _count: { select: { attempts: true } },
       },
@@ -441,9 +442,24 @@ export class AdminService {
         tenMinOfferedAt: true,
         tenMinRequestedAt: true,
         tenMinApprovedAt: true,
+        routineEnabled: true,
         createdAt: true,
         _count: { select: { attempts: true } },
       },
+    });
+  }
+
+  async toggleUserRoutine(userId: number, enabled?: boolean) {
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, routineEnabled: true },
+    });
+    if (!existing) throw new NotFoundException('User not found');
+    const nextEnabled = typeof enabled === 'boolean' ? enabled : !existing.routineEnabled;
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { routineEnabled: nextEnabled },
+      select: { id: true, name: true, routineEnabled: true },
     });
   }
 
