@@ -689,55 +689,54 @@ export class AiService {
     synonyms?: string | null;
     sentence: string;
   }): Promise<{ valid: boolean; issue: string; corrected: string }> {
-    const apiKey = this.getApiKey();
-    if (!apiKey) {
-      throw new Error('OPENROUTER_API_KEY missing');
-    }
-
     const prompt =
-      `You are a strict IELTS English grammar & vocabulary teacher.\n` +
+      `You are a fair, accurate IELTS English grammar & vocabulary teacher.\n` +
       `Evaluate the student's practice sentence carefully.\n` +
       `Practice mode: ${params.kind}\n` +
       (params.kind === 'VOCABULARY'
         ? `Target word: "${params.targetText}"\nAllowed synonyms: ${params.synonyms || '(none)'}\nBangla meaning: ${params.banglaMeaning || '(n/a)'}\n`
         : `Original idea: "${params.promptText}"\nTarget paraphrase: "${params.targetText}"\nBangla meaning: ${params.banglaMeaning || '(n/a)'}\n`) +
       `Student's sentence: "${params.sentence}"\n\n` +
-      `Reject ("valid": false) if ANY of these are true:\n` +
+      `Reject ("valid": false) ONLY if there is a REAL error:\n` +
       `1. Spelling mistakes or typos (e.g. "ma" instead of "is", "teh", "improtant").\n` +
-      `2. Grammar mistakes: missing verb/subject, fragment, wrong tense, wrong subject-verb agreement, wrong article/preposition, or wrong part of speech.\n` +
-      `3. Meaningless, broken, or unnatural English phrasing.\n` +
-      `4. ${params.kind === 'VOCABULARY' ? 'The word (or one of its allowed synonyms) is used in the wrong sense or grammatically wrong role.' : 'The sentence does not form a valid, natural IELTS sentence.'}\n\n` +
-      `Accept ("valid": true) ONLY when the sentence is grammatically accurate, spelled right, and natural.\n` +
+      `2. Clear grammar mistakes: missing verb/subject, fragment, wrong tense, wrong subject-verb agreement, wrong article/preposition, or wrong part of speech.\n` +
+      `3. Meaningless or clearly broken English.\n` +
+      `4. ${params.kind === 'VOCABULARY' ? 'The word (or allowed synonym) is used with the wrong meaning or wrong part of speech.' : 'The sentence is not a valid English sentence.'}\n\n` +
+      `Accept ("valid": true) when the sentence is grammatically correct, spelled right, and uses the word accurately — even if it is simple.\n` +
+      `CRITICAL: If you mark "valid": false, your "corrected" sentence MUST actually fix the mistake and be DIFFERENT from the student's sentence.\n` +
       `Return ONLY valid JSON:\n` +
       `{"valid": true|false, "issue": "If false: brief clear explanation of the exact mistake in Bangla + simple English (1-2 lines). If true: empty string.", "corrected": "If false: one natural grammatically correct version preserving the student's meaning. If true: empty string."}`;
 
-    const pool = this.getModelPool(false).slice(0, 4);
-    let lastErr: any = null;
-    for (const model of pool) {
-      try {
-        const raw = await this.callOpenRouterOnce(
-          [{ type: 'text', text: prompt }],
-          true,
-          model,
-          apiKey,
-          500,
-          true,
-          10000,
-        );
-        const parsed = this.parseJsonSafe(raw);
-        if (typeof parsed?.valid === 'boolean') {
-          return {
-            valid: parsed.valid,
-            issue: String(parsed.issue || '').trim(),
-            corrected: String(parsed.corrected || '').trim(),
-          };
-        }
-      } catch (err: any) {
-        lastErr = err;
-        this.logger.warn(`Sentence check failed on ${model}: ${err?.message}`);
+    const raw = await this.callGroqOrFallback(
+      [
+        { role: 'system', content: 'You are an accurate IELTS grammar checker. Return ONLY valid JSON.' },
+        { role: 'user', content: prompt },
+      ],
+      true,
+      450,
+      0.1,
+    );
+    const parsed = this.parseJsonSafe(raw);
+    if (typeof parsed?.valid === 'boolean') {
+      const issue = String(parsed.issue || '').trim();
+      const corrected = String(parsed.corrected || '').trim();
+      const norm = (s: string) =>
+        s
+          .toLowerCase()
+          .replace(/[^\w\s]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      // Safeguard: if AI returned the exact same sentence as "corrected", it is actually valid!
+      if (!parsed.valid && corrected && norm(corrected) === norm(params.sentence)) {
+        return { valid: true, issue: '', corrected: '' };
       }
+      return {
+        valid: parsed.valid,
+        issue: parsed.valid ? '' : issue,
+        corrected: parsed.valid ? '' : corrected,
+      };
     }
-    throw lastErr || new Error('Sentence check failed across AI models');
+    throw new Error('Sentence check failed to return valid JSON');
   }
 
   private getGroqKey(): string {
