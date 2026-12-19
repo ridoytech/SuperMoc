@@ -461,6 +461,8 @@ export default function RoutinePage() {
                 marginBottom: 14,
                 cursor: 'grab',
                 userSelect: 'none',
+                scrollbarWidth: 'none',
+                msOverflowStyle: 'none',
                 WebkitOverflowScrolling: 'touch',
               }}
             >
