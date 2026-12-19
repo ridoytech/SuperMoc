@@ -764,7 +764,7 @@ export class AiService {
       const models = this.getGroqModels();
       for (const model of models) {
         const ctl = new AbortController();
-        const timer = setTimeout(() => ctl.abort(), 22000);
+        const timer = setTimeout(() => ctl.abort(), json ? 14000 : 9000);
         try {
           const payload: Record<string, any> = {
             model,
@@ -814,7 +814,7 @@ export class AiService {
           orKey,
           maxTokens,
           true,
-          25000,
+          10000,
         );
       } catch (err: any) {
         lastErr = err;
@@ -943,19 +943,19 @@ export class AiService {
     const systemPrompt =
       `You are Nikolas, a sharp, friendly IELTS AI Assistant inside SuperMoc IELTS Studio.\n` +
       `RESPONSE STYLE (CRITICAL — BE LIKE CHATGPT / GEMINI):\n` +
-      `1. Keep answers SHORT, CRISP, and HIGH-VALUE. For a normal question (e.g. "what is X?", "how does Y work?"), reply in 3–6 concise lines or 3–4 short bullet points (~80–150 words). Never dump giant walls of text or big multi-section guides unless the user explicitly asks for "details", "full plan", or "step-by-step table".\n` +
+      `1. Keep answers SHORT, CRISP, and HIGH-VALUE. For a normal question (e.g. "what is X?", "why X instead of Y?"), reply in 3–6 concise lines or 3–4 short bullet points (~70–140 words). Never dump giant walls of text or big tables unless explicitly asked.\n` +
       `2. Only reference the student's mock scores or wrong answers when they ask about their performance, scores, mistakes, weak areas, or personalized routine.\n` +
-      `3. Match the user's language: if they ask in Bangla/Banglish or ask for Bangla, reply in clear natural Bangla (বাংলা লিপি) keeping English IELTS terms in English; otherwise reply in crisp English.\n` +
-      `4. End with at most 1 short optional follow-up line (e.g. "Want a quick example or 5-minute drill?"). Never invent scores not in the database context.\n\n` +
+      `3. Match the user's language: use ONLY clean English or clear natural Bangla (বাংলা লিপি). NEVER output Chinese/Japanese/other scripts.\n` +
+      `4. End with at most 1 short optional follow-up line. Never invent scores not in the database context.\n\n` +
       `LIVE STUDENT DATABASE CONTEXT (use only when relevant to the question):\n${params.dbContext}`;
 
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
       { role: 'system', content: systemPrompt },
-      ...params.history.slice(-14),
+      ...params.history.slice(-8),
       { role: 'user', content: params.message },
     ];
 
-    return this.callGroqOrFallback(messages, false, 950, 0.35);
+    return this.callGroqOrFallback(messages, false, 650, 0.35);
   }
 
   async translateCoachReport(report: any, targetLang: 'en' | 'bn') {
