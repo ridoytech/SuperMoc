@@ -167,9 +167,6 @@ export default function Navbar() {
             <div className="sidebar-group-lbl">Studio</div>
             <div className="sidebar-list">
               <SidebarNavItem href="/hub" label="All Modules" icon={LayoutGrid} active={Boolean(isHub)} />
-              {routineEnabled && (
-                <SidebarNavItem href="/routine" label="11-Day Routine" icon={CalendarDays} active={Boolean(isRoutine)} />
-              )}
               <SidebarNavItem href="/coach" label="AI Band Coach" icon={Sparkles} active={Boolean(isCoach)} />
               <SidebarNavItem href="/attempts" label="History" icon={History} active={Boolean(isHistory)} />
             </div>
@@ -252,6 +249,24 @@ export default function Navbar() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {routineEnabled && (
+              <Link
+                href="/routine"
+                title="11-Day Routine"
+                aria-label="11-Day Routine"
+                className={`btn btn-sm btn-pill ${isRoutine ? 'btn-primary' : 'btn-ghost'}`}
+                style={{
+                  width: 34,
+                  height: 32,
+                  padding: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <CalendarDays size={15} strokeWidth={1.9} />
+              </Link>
+            )}
             <Link href="/custom" className="btn btn-soft btn-sm btn-pill">
               <Plus size={14} strokeWidth={2} />
               <span>Custom Paper</span>
@@ -273,6 +288,25 @@ export default function Navbar() {
         <div className="mobile-nav-center">{sectionTitle}</div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>
+          {routineEnabled && (
+            <Link
+              href="/routine"
+              title="11-Day Routine"
+              aria-label="11-Day Routine"
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 999,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: isRoutine ? '#fff' : 'var(--fg)',
+                background: isRoutine ? 'var(--a)' : 'transparent',
+              }}
+            >
+              <CalendarDays size={16} strokeWidth={1.9} />
+            </Link>
+          )}
           <Link href="/custom" className="btn btn-soft btn-sm btn-pill" style={{ padding: '5px 10px', fontSize: 12 }} title="Add Custom Paper">
             <Plus size={13} strokeWidth={2.2} />
             <span>Custom</span>
