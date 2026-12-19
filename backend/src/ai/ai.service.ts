@@ -713,7 +713,7 @@ export class AiService {
         { role: 'user', content: prompt },
       ],
       true,
-      450,
+      1000,
       0.1,
     );
     const parsed = this.parseJsonSafe(raw);
@@ -746,11 +746,14 @@ export class AiService {
   private getGroqModels(): string[] {
     const raw =
       this.config.get<string>('GROQ_MODELS') ||
-      'llama-3.3-70b-versatile,openai/gpt-oss-120b,llama-3.1-8b-instant';
-    return raw
+      'openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b';
+    const parsed = raw
       .split(',')
       .map((s) => s.trim())
-      .filter(Boolean);
+      .filter((m) => m && !/^llama-3\.(3-70b-versatile|1-8b-instant)$/.test(m));
+    return parsed.length
+      ? parsed
+      : ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
   }
 
   async callGroqOrFallback(
@@ -766,12 +769,14 @@ export class AiService {
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), json ? 14000 : 9000);
         try {
+          const isGptOss = model.startsWith('openai/gpt-oss');
           const payload: Record<string, any> = {
             model,
             messages,
             temperature: json ? 0.15 : temperature,
-            max_tokens: maxTokens,
+            max_tokens: isGptOss ? Math.max(maxTokens, 1200) : maxTokens,
           };
+          if (isGptOss) payload.reasoning_effort = 'low';
           if (json) payload.response_format = { type: 'json_object' };
           const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
@@ -955,7 +960,7 @@ export class AiService {
       { role: 'user', content: params.message },
     ];
 
-    return this.callGroqOrFallback(messages, false, 650, 0.35);
+    return this.callGroqOrFallback(messages, false, 1200, 0.25);
   }
 
   async translateCoachReport(report: any, targetLang: 'en' | 'bn') {
