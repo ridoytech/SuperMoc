@@ -166,6 +166,31 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
   const [targetDeckId, setTargetDeckId] = useState<number | null>(null);
   const [deckMenuOpen, setDeckMenuOpen] = useState(false);
   const deckDropdownRef = useRef<HTMLDivElement | null>(null);
+  const serialStripRef = useRef<HTMLDivElement | null>(null);
+  const serialDragRef = useRef({ active: false, startX: 0, scrollLeft: 0, moved: false });
+
+  function onSerialPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    const el = serialStripRef.current;
+    if (!el || e.pointerType === 'touch') return;
+    serialDragRef.current = {
+      active: true,
+      startX: e.clientX,
+      scrollLeft: el.scrollLeft,
+      moved: false,
+    };
+  }
+
+  function onSerialPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const el = serialStripRef.current;
+    if (!el || !serialDragRef.current.active) return;
+    const dx = e.clientX - serialDragRef.current.startX;
+    if (Math.abs(dx) > 4) serialDragRef.current.moved = true;
+    el.scrollLeft = serialDragRef.current.scrollLeft - dx;
+  }
+
+  function onSerialPointerUp() {
+    serialDragRef.current.active = false;
+  }
   const [manDeckTitle, setManDeckTitle] = useState('');
   const [manPrompt, setManPrompt] = useState('');
   const [manTarget, setManTarget] = useState('');
@@ -878,14 +903,37 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                 </button>
               </div>
 
-              <div className="scroll-strip" style={{ maxWidth: '100%', paddingBottom: 2 }}>
+              <div
+                ref={serialStripRef}
+                className="scroll-strip no-scrollbar"
+                onPointerDown={onSerialPointerDown}
+                onPointerMove={onSerialPointerMove}
+                onPointerUp={onSerialPointerUp}
+                onPointerCancel={onSerialPointerUp}
+                onPointerLeave={onSerialPointerUp}
+                style={{
+                  maxWidth: '100%',
+                  paddingBottom: 2,
+                  cursor: 'grab',
+                  userSelect: 'none',
+                  scrollbarWidth: 'none',
+                  msOverflowStyle: 'none',
+                  WebkitOverflowScrolling: 'touch',
+                }}
+              >
                 {batchItems.map((it, idx) => {
                   const isActive = idx === safeActiveIdx;
                   return (
                     <button
                       key={it.id}
                       type="button"
-                      onClick={() => setActiveItemIdx(idx)}
+                      onClick={() => {
+                        if (serialDragRef.current.moved) {
+                          serialDragRef.current.moved = false;
+                          return;
+                        }
+                        setActiveItemIdx(idx);
+                      }}
                       className={`btn btn-sm btn-pill tnum ${
                         isActive ? 'btn-primary' : it.completed ? 'btn-soft' : 'btn-ghost'
                       }`}
