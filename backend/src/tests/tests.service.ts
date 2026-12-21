@@ -339,6 +339,7 @@ export class TestsService {
     const l2Main = bySlug.get('10ms-lecture-2');
     const l2Comp = bySlug.get('10ms-lecture-2-completion');
     const l3Main = bySlug.get('10ms-lecture-3');
+    const l4Main = bySlug.get('10ms-lecture-4');
 
     const lectures = [
       {
@@ -377,6 +378,22 @@ export class TestsService {
             badge: 'Table Completion',
             description: 'Lecture 3 table completion practice sets',
             tests: l3Main ? mapTests(l3Main.tests) : [],
+          },
+        ].filter((c) => c.tests.length > 0),
+      },
+      {
+        id: 'lecture-4',
+        number: 4,
+        title: 'Lecture 4 · Sentence, Summary & Gap Fill',
+        topic: 'Sentence, Summary & Gap Fill',
+        subtitle: 'Short answer, sentence completion, summary completion & table note practices',
+        categories: [
+          {
+            id: 'l4-practice',
+            label: 'Class Practice',
+            badge: 'Gap Fill & Summary',
+            description: 'Lecture 4 sentence, summary, short-answer & gap fill practice sets',
+            tests: l4Main ? mapTests(l4Main.tests) : [],
           },
         ].filter((c) => c.tests.length > 0),
       },
