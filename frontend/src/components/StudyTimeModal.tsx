@@ -1,0 +1,371 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { Clock, Flame, Target, X } from 'lucide-react';
+import { apiFetch } from '@/lib/api';
+
+function dateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function fmtDuration(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${sec}s`;
+  return `${sec}s`;
+}
+
+function fmtShortHM(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const h = s / 3600;
+  if (h >= 1) return `${h.toFixed(1).replace(/\.0$/, '')}h`;
+  const m = Math.round(s / 60);
+  return `${m}m`;
+}
+
+function storageKey(userId: number) {
+  return `supermoc_study_time_v1_${userId}`;
+}
+
+function goalKey(userId: number) {
+  return `supermoc_study_goal_h_${userId}`;
+}
+
+function readDailyMap(userId: number): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(storageKey(userId));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function useStudyTimeTracker(userId: number | null) {
+  const [todaySec, setTodaySec] = useState(0);
+
+  useEffect(() => {
+    if (!userId) return;
+    const syncNow = () => {
+      const map = readDailyMap(userId);
+      setTodaySec(Number(map[dateKey(new Date())] || 0));
+    };
+    syncNow();
+
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const key = dateKey(new Date());
+      const map = readDailyMap(userId);
+      const next = Number(map[key] || 0) + 1;
+      map[key] = next;
+      try {
+        localStorage.setItem(storageKey(userId), JSON.stringify(map));
+      } catch {}
+      setTodaySec(next);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [userId]);
+
+  return todaySec;
+}
+
+export default function StudyTimeModal({
+  open,
+  onClose,
+  userId,
+  todaySec,
+}: {
+  open: boolean;
+  onClose: () => void;
+  userId: number;
+  todaySec: number;
+}) {
+  const [attemptDaily, setAttemptDaily] = useState<Record<string, number>>({});
+  const [goalHours, setGoalHours] = useState(4);
+
+  useEffect(() => {
+    if (!open || !userId) return;
+    try {
+      const savedGoal = Number(localStorage.getItem(goalKey(userId)) || 4);
+      if ([2, 4, 6, 8].includes(savedGoal)) setGoalHours(savedGoal);
+    } catch {}
+
+    apiFetch<any>(`/attempts?userId=${userId}`)
+      .then((res) => {
+        const list: any[] = res?.attempts || [];
+        const byDay: Record<string, number> = {};
+        for (const a of list) {
+          const dt = a.completedAt || a.createdAt;
+          if (!dt) continue;
+          const k = dateKey(new Date(dt));
+          byDay[k] = (byDay[k] || 0) + Math.max(0, Number(a.timeSpentSec || 0));
+        }
+        setAttemptDaily(byDay);
+      })
+      .catch(() => {});
+  }, [open, userId]);
+
+  const localMap = useMemo(() => (open ? readDailyMap(userId) : {}), [open, userId, todaySec]);
+
+  const last7 = useMemo(() => {
+    const days: Array<{ key: string; label: string; sec: number; isToday: boolean }> = [];
+    const now = new Date();
+    const todayK = dateKey(now);
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const k = dateKey(d);
+      const liveSec = Number(k === todayK ? todaySec : localMap[k] || 0);
+      const mockSec = Number(attemptDaily[k] || 0);
+      const sec = Math.max(liveSec, mockSec);
+      days.push({
+        key: k,
+        label: i === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' }),
+        sec,
+        isToday: i === 0,
+      });
+    }
+    return days;
+  }, [localMap, attemptDaily, todaySec]);
+
+  if (!open) return null;
+
+  const todayDisplaySec = last7[last7.length - 1]?.sec || 0;
+  const weekTotalSec = last7.reduce((sum, d) => sum + d.sec, 0);
+  const avgSec = weekTotalSec / 7;
+  const bestSec = Math.max(0, ...last7.map((d) => d.sec));
+  const maxBarSec = Math.max(bestSec, goalHours * 3600, 1800);
+  const goalPct = Math.min(100, (todayDisplaySec / (goalHours * 3600)) * 100);
+
+  function updateGoal(h: number) {
+    setGoalHours(h);
+    try {
+      localStorage.setItem(goalKey(userId), String(h));
+    } catch {}
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1000,
+        background: 'rgba(0, 0, 0, 0.52)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: 460,
+          background: 'var(--surface)',
+          border: '1px solid var(--line)',
+          borderRadius: 24,
+          padding: 22,
+          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.36)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 18,
+        }}
+      >
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                background: 'var(--soft)',
+                color: 'var(--a)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Clock size={18} />
+            </div>
+            <div>
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--fg)' }}>Daily Study Time</div>
+              <div style={{ fontSize: 12, color: 'var(--ok, #22c55e)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
+                Tracking active session
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 999,
+              background: 'var(--surface-2)',
+              border: '1px solid var(--line)',
+              color: 'var(--fg)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+
+        {/* Today Hero Stat */}
+        <div
+          style={{
+            padding: '18px 16px',
+            borderRadius: 18,
+            background: 'var(--surface-2)',
+            border: '1px solid var(--line)',
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--mut)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            Today&apos;s Study Time
+          </div>
+          <div className="tnum" style={{ fontSize: 38, fontWeight: 700, color: 'var(--a)', lineHeight: 1.15, marginTop: 4 }}>
+            {fmtDuration(todayDisplaySec)}
+          </div>
+
+          {/* Goal Progress */}
+          <div style={{ marginTop: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--mut)', marginBottom: 5 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Target size={12} /> Goal: {goalHours}h / day
+              </span>
+              <span className="tnum" style={{ fontWeight: 600, color: 'var(--fg)' }}>{Math.round(goalPct)}%</span>
+            </div>
+            <div style={{ height: 7, borderRadius: 999, background: 'var(--surface)', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${goalPct}%`,
+                  height: '100%',
+                  borderRadius: 999,
+                  background: goalPct >= 100 ? '#22c55e' : 'var(--a)',
+                  transition: 'width 0.35s ease',
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Quick Goal Pills */}
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 12 }}>
+            {[2, 4, 6, 8].map((h) => (
+              <button
+                key={h}
+                type="button"
+                onClick={() => updateGoal(h)}
+                className="btn btn-sm btn-pill"
+                style={{
+                  padding: '3px 10px',
+                  fontSize: 11.5,
+                  background: goalHours === h ? 'var(--a)' : 'var(--surface)',
+                  color: goalHours === h ? '#fff' : 'var(--mut)',
+                  border: `1px solid ${goalHours === h ? 'var(--a)' : 'var(--line)'}`,
+                }}
+              >
+                {h}h
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 7-Day Bar Chart */}
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--mut)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+            Last 7 Days
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(7, 1fr)',
+              gap: 8,
+              alignItems: 'end',
+              height: 118,
+              padding: '10px 8px 0',
+              borderRadius: 16,
+              background: 'var(--surface-2)',
+              border: '1px solid var(--line)',
+            }}
+          >
+            {last7.map((d) => {
+              const barPct = d.sec > 0 ? Math.max(8, (d.sec / maxBarSec) * 100) : 3;
+              return (
+                <div
+                  key={d.key}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 5,
+                    height: '100%',
+                    justifyContent: 'flex-end',
+                    paddingBottom: 8,
+                  }}
+                >
+                  <span className="tnum" style={{ fontSize: 10, color: d.isToday ? 'var(--a)' : 'var(--mut)', fontWeight: 600 }}>
+                    {d.sec > 0 ? fmtShortHM(d.sec) : '—'}
+                  </span>
+                  <div
+                    style={{
+                      width: '100%',
+                      maxWidth: 26,
+                      height: `${barPct}%`,
+                      borderRadius: 6,
+                      background: d.isToday ? 'var(--a)' : d.sec > 0 ? 'var(--soft-bd)' : 'var(--surface)',
+                      minHeight: 4,
+                      transition: 'height 0.3s ease',
+                    }}
+                  />
+                  <span style={{ fontSize: 10.5, fontWeight: d.isToday ? 700 : 500, color: d.isToday ? 'var(--fg)' : 'var(--mut)' }}>
+                    {d.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Summary Strip */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <div style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--surface-2)', border: '1px solid var(--line)', textAlign: 'center' }}>
+            <div className="tnum" style={{ fontSize: 15, fontWeight: 700, color: 'var(--fg)' }}>{fmtShortHM(weekTotalSec)}</div>
+            <div style={{ fontSize: 11, color: 'var(--mut)' }}>7-Day Total</div>
+          </div>
+          <div style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--surface-2)', border: '1px solid var(--line)', textAlign: 'center' }}>
+            <div className="tnum" style={{ fontSize: 15, fontWeight: 700, color: 'var(--fg)' }}>{fmtShortHM(avgSec)}</div>
+            <div style={{ fontSize: 11, color: 'var(--mut)' }}>Daily Avg</div>
+          </div>
+          <div style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--surface-2)', border: '1px solid var(--line)', textAlign: 'center' }}>
+            <div className="tnum" style={{ fontSize: 15, fontWeight: 700, color: 'var(--a)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+              <Flame size={13} /> {fmtShortHM(bestSec)}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--mut)' }}>Best Day</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

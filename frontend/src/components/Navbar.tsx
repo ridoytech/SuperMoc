@@ -9,6 +9,7 @@ import {
   BookA,
   BookOpen,
   CalendarDays,
+  Clock,
   GraduationCap,
   Headphones,
   History,
@@ -25,6 +26,7 @@ import { apiFetch, AuthUser, clearAuthUser, getAuthUser, MODULE_CATALOG, trackTr
 import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
 import BrandLogo from '@/components/BrandLogo';
 import NikolasLogo from '@/components/NikolasLogo';
+import StudyTimeModal, { useStudyTimeTracker } from '@/components/StudyTimeModal';
 
 function NikolasMenuIcon() {
   return <NikolasLogo size={18} rounded={5} />;
@@ -69,6 +71,8 @@ export default function Navbar() {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [routineEnabled, setRoutineEnabled] = useState(false);
+  const [clockOpen, setClockOpen] = useState(false);
+  const todayStudySec = useStudyTimeTracker(user?.id ?? null);
 
   useEffect(() => {
     const auth = getAuthUser();
@@ -249,6 +253,25 @@ export default function Navbar() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {user && (
+              <button
+                type="button"
+                onClick={() => setClockOpen(true)}
+                title="Daily Study Time"
+                aria-label="Daily Study Time"
+                className="btn btn-sm btn-pill btn-ghost"
+                style={{
+                  width: 34,
+                  height: 32,
+                  padding: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Clock size={15} strokeWidth={1.9} />
+              </button>
+            )}
             {routineEnabled && (
               <Link
                 href="/routine"
@@ -288,6 +311,28 @@ export default function Navbar() {
         <div className="mobile-nav-center">{sectionTitle}</div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>
+          {user && (
+            <button
+              type="button"
+              onClick={() => setClockOpen(true)}
+              title="Daily Study Time"
+              aria-label="Daily Study Time"
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 999,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--fg)',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              <Clock size={16} strokeWidth={1.9} />
+            </button>
+          )}
           {routineEnabled && (
             <Link
               href="/routine"
@@ -360,6 +405,15 @@ export default function Navbar() {
           );
         })}
       </nav>
+
+      {user && (
+        <StudyTimeModal
+          open={clockOpen}
+          onClose={() => setClockOpen(false)}
+          userId={user.id}
+          todaySec={todayStudySec}
+        />
+      )}
     </>
   );
 }
