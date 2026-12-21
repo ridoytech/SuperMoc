@@ -25,6 +25,7 @@ import TenMinLogo, { TEN_MIN_RED, TEN_MIN_RED_BORDER, TEN_MIN_RED_SOFT } from '@
 import {
   ExamMarkFloatingPopover,
   ExamMarkToolbar,
+  ExamPenOverlay,
   useExamMarks,
 } from '@/components/ExamMarkTools';
 
@@ -540,7 +541,12 @@ export default function ExamPage() {
             hlColor={markTools.hlColor}
             setHlColor={markTools.setHlColor}
             partMarksCount={markTools.partMarksCount}
-            onClearPart={markTools.clearPartMarks}
+            onClearPart={() => {
+              markTools.clearPartMarks();
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('supermoc:clear-pen'));
+              }
+            }}
           />
         )}
 
@@ -911,6 +917,13 @@ export default function ExamPage() {
           </div>
         </div>
       )}
+      <ExamPenOverlay
+        enabled={marksEnabled}
+        toolMode={markTools.toolMode}
+        hlColor={markTools.hlColor}
+        partIdx={partIdx}
+        testId={String(id || '')}
+      />
     </div>
   );
 }

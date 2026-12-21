@@ -2904,28 +2904,46 @@ mark.exam-mark {
   padding: 0 1px;
 }
 
+mark.exam-mark-red {
+  background: rgba(239, 68, 68, 0.34);
+  color: #7f1d1d;
+}
+
+mark.exam-mark-blue {
+  background: rgba(59, 130, 246, 0.32);
+  color: #1e3a8a;
+}
+
 mark.exam-mark-yellow {
-  background: rgba(254, 240, 138, 0.85);
+  background: rgba(250, 204, 21, 0.65);
 }
 
 mark.exam-mark-green {
-  background: rgba(167, 243, 208, 0.72);
+  background: rgba(34, 197, 94, 0.42);
 }
 
 mark.exam-mark-orange {
-  background: rgba(254, 215, 170, 0.82);
+  background: rgba(249, 115, 22, 0.45);
 }
 
+[data-theme='dark'] mark.exam-mark-red {
+  background: rgba(239, 68, 68, 0.46);
+  color: #fee2e2;
+}
+[data-theme='dark'] mark.exam-mark-blue {
+  background: rgba(59, 130, 246, 0.48);
+  color: #dbeafe;
+}
 [data-theme='dark'] mark.exam-mark-yellow {
-  background: rgba(250, 204, 21, 0.34);
+  background: rgba(250, 204, 21, 0.46);
   color: #fef9c3;
 }
 [data-theme='dark'] mark.exam-mark-green {
-  background: rgba(74, 222, 128, 0.28);
+  background: rgba(34, 197, 94, 0.44);
   color: #dcfce7;
 }
 [data-theme='dark'] mark.exam-mark-orange {
-  background: rgba(251, 146, 60, 0.34);
+  background: rgba(249, 115, 22, 0.48);
   color: #ffedd5;
 }
 

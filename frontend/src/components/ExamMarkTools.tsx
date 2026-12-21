@@ -6,6 +6,7 @@ import {
   Highlighter,
   Languages,
   MousePointer2,
+  PenTool,
   Trash2,
   Underline,
 } from 'lucide-react';
@@ -18,8 +19,8 @@ import {
   unwrapExamMarks,
 } from '@/lib/examMarks';
 
-export type MarkToolMode = 'cursor' | 'highlight' | 'underline' | 'eraser';
-export type HighlightColor = 'yellow' | 'green' | 'orange';
+export type MarkToolMode = 'cursor' | 'highlight' | 'underline' | 'pen' | 'eraser';
+export type HighlightColor = 'red' | 'blue' | 'green' | 'yellow' | 'orange';
 
 interface SelectionPopover {
   mode: 'selection';
@@ -42,10 +43,20 @@ interface InspectMarkPopover {
 type ActivePopover = SelectionPopover | InspectMarkPopover | null;
 
 const HL_COLORS: Array<{ key: HighlightColor; label: string; dot: string }> = [
-  { key: 'yellow', label: 'Yellow', dot: '#facc15' },
-  { key: 'green', label: 'Green', dot: '#4ade80' },
-  { key: 'orange', label: 'Peach', dot: '#fb923c' },
+  { key: 'red', label: 'Red', dot: '#ef4444' },
+  { key: 'blue', label: 'Blue', dot: '#3b82f6' },
+  { key: 'green', label: 'Green', dot: '#22c55e' },
+  { key: 'yellow', label: 'Yellow', dot: '#eab308' },
+  { key: 'orange', label: 'Orange', dot: '#f97316' },
 ];
+
+export const PEN_HEX: Record<HighlightColor, string> = {
+  red: '#ef4444',
+  blue: '#3b82f6',
+  green: '#22c55e',
+  yellow: '#eab308',
+  orange: '#f97316',
+};
 
 export function useExamMarks(params: {
   testId: string;
@@ -61,7 +72,7 @@ export function useExamMarks(params: {
   const [marks, setMarks] = useState<ExamMark[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [toolMode, setToolMode] = useState<MarkToolMode>('cursor');
-  const [hlColor, setHlColor] = useState<HighlightColor>('yellow');
+  const [hlColor, setHlColor] = useState<HighlightColor>('red');
   const [popover, setPopover] = useState<ActivePopover>(null);
 
   useEffect(() => {
@@ -329,6 +340,15 @@ export function ExamMarkToolbar({
             </button>
             <button
               type="button"
+              className={toolMode === 'pen' ? 'on' : ''}
+              onClick={() => setToolMode('pen')}
+              title="Freehand pen to draw or circle on maps & questions"
+            >
+              <PenTool size={13} strokeWidth={1.8} />
+              <span>Pen</span>
+            </button>
+            <button
+              type="button"
               className={toolMode === 'eraser' ? 'on' : ''}
               onClick={() => setToolMode('eraser')}
               title="Click or select marked text to remove"
@@ -348,11 +368,11 @@ export function ExamMarkToolbar({
                 onClick={() => {
                   setHlColor(c.key);
                   if (toolMode === 'cursor' || toolMode === 'eraser') {
-                    setToolMode('highlight');
+                    setToolMode('pen');
                   }
                 }}
-                title={`${c.label} highlight`}
-                aria-label={`${c.label} highlight`}
+                title={`${c.label} pen / highlight`}
+                aria-label={`${c.label} pen / highlight`}
               />
             ))}
           </div>
@@ -364,9 +384,11 @@ export function ExamMarkToolbar({
               ? 'Drag text to highlight'
               : toolMode === 'underline'
                 ? 'Drag text to underline'
-                : toolMode === 'eraser'
-                  ? 'Click any mark to erase'
-                  : 'Select any text to highlight, underline, or translate'}
+                : toolMode === 'pen'
+                  ? 'Draw directly on maps & questions'
+                  : toolMode === 'eraser'
+                    ? 'Click any mark to erase'
+                    : 'Select any text to highlight, underline, or translate'}
           </span>
           {partMarksCount > 0 && (
             <button
@@ -482,5 +504,146 @@ export function ExamMarkFloatingPopover({
         <Languages size={13} />
       </button>
     </div>
+  );
+}
+
+interface PenStroke {
+  id: string;
+  color: string;
+  points: string;
+}
+
+export function ExamPenOverlay({
+  enabled,
+  toolMode,
+  hlColor,
+  partIdx,
+  testId,
+}: {
+  enabled: boolean;
+  toolMode: MarkToolMode;
+  hlColor: HighlightColor;
+  partIdx: number;
+  testId: string;
+}) {
+  const [strokesByPart, setStrokesByPart] = useState<Record<number, PenStroke[]>>({});
+  const [activeStroke, setActiveStroke] = useState<PenStroke | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  const storageKey = `ims_exam_pen_${testId}`;
+
+  useEffect(() => {
+    if (!enabled || typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') setStrokesByPart(parsed);
+      }
+    } catch {}
+    setLoaded(true);
+  }, [enabled, storageKey]);
+
+  useEffect(() => {
+    if (!enabled || !loaded || typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(strokesByPart));
+    } catch {}
+  }, [enabled, loaded, storageKey, strokesByPart]);
+
+  // Listen for Clear event from toolbar
+  useEffect(() => {
+    const onClear = () => {
+      setStrokesByPart((prev) => {
+        const next = { ...prev };
+        delete next[partIdx];
+        return next;
+      });
+    };
+    window.addEventListener('supermoc:clear-pen', onClear);
+    return () => window.removeEventListener('supermoc:clear-pen', onClear);
+  }, [partIdx]);
+
+  if (!enabled) return null;
+
+  const strokes = strokesByPart[partIdx] || [];
+  const isDrawing = toolMode === 'pen';
+  const isErasing = toolMode === 'eraser';
+
+  const getPoint = (e: React.PointerEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return `${Math.round(e.clientX - rect.left)},${Math.round(e.clientY - rect.top)}`;
+  };
+
+  return (
+    <svg
+      onPointerDown={(e) => {
+        if (!isDrawing) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const pt = getPoint(e);
+        setActiveStroke({
+          id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          color: PEN_HEX[hlColor] || '#ef4444',
+          points: pt,
+        });
+      }}
+      onPointerMove={(e) => {
+        if (!isDrawing || !activeStroke) return;
+        const pt = getPoint(e);
+        setActiveStroke((prev) => (prev ? { ...prev, points: `${prev.points} ${pt}` } : null));
+      }}
+      onPointerUp={() => {
+        if (!activeStroke) return;
+        setStrokesByPart((prev) => ({
+          ...prev,
+          [partIdx]: [...(prev[partIdx] || []), activeStroke],
+        }));
+        setActiveStroke(null);
+      }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100vw',
+        height: '100vh',
+        zIndex: isDrawing ? 45 : 35,
+        pointerEvents: isDrawing ? 'auto' : 'none',
+        cursor: isDrawing ? 'crosshair' : 'default',
+        touchAction: isDrawing ? 'none' : 'auto',
+      }}
+      aria-hidden="true"
+    >
+      {strokes.map((s) => (
+        <polyline
+          key={s.id}
+          points={s.points}
+          fill="none"
+          stroke={s.color}
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{
+            pointerEvents: isErasing ? 'stroke' : 'none',
+            cursor: isErasing ? 'pointer' : 'default',
+          }}
+          onClick={() => {
+            if (!isErasing) return;
+            setStrokesByPart((prev) => ({
+              ...prev,
+              [partIdx]: (prev[partIdx] || []).filter((x) => x.id !== s.id),
+            }));
+          }}
+        />
+      ))}
+      {activeStroke && (
+        <polyline
+          points={activeStroke.points}
+          fill="none"
+          stroke={activeStroke.color}
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
   );
 }

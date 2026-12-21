@@ -1,4 +1,4 @@
-export type MarkKind = 'yellow' | 'green' | 'orange' | 'underline';
+export type MarkKind = 'red' | 'blue' | 'yellow' | 'green' | 'orange' | 'underline';
 export type MarkPane = 'passage' | 'questions';
 
 export interface ExamMark {
