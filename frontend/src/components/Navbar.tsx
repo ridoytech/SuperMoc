@@ -72,7 +72,7 @@ export default function Navbar() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [routineEnabled, setRoutineEnabled] = useState(false);
   const [clockOpen, setClockOpen] = useState(false);
-  const todayStudySec = useStudyTimeTracker(user?.id ?? null);
+  const { todaySec: todayStudySec, paused: studyPaused, togglePause: toggleStudyPause } = useStudyTimeTracker(user?.id ?? null);
 
   useEffect(() => {
     const auth = getAuthUser();
@@ -412,6 +412,8 @@ export default function Navbar() {
           onClose={() => setClockOpen(false)}
           userId={user.id}
           todaySec={todayStudySec}
+          paused={studyPaused}
+          onTogglePause={toggleStudyPause}
         />
       )}
     </>

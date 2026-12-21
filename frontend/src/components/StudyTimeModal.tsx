@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Clock, Flame, Target, X } from 'lucide-react';
+import { Clock, Flame, Pause, Play, Target, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
 function dateKey(d: Date): string {
@@ -37,6 +37,10 @@ function goalKey(userId: number) {
   return `supermoc_study_goal_h_${userId}`;
 }
 
+function pausedKey(userId: number) {
+  return `supermoc_study_paused_${userId}`;
+}
+
 function readDailyMap(userId: number): Record<string, number> {
   try {
     const raw = localStorage.getItem(storageKey(userId));
@@ -50,14 +54,22 @@ function readDailyMap(userId: number): Record<string, number> {
 
 export function useStudyTimeTracker(userId: number | null) {
   const [todaySec, setTodaySec] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
+    try {
+      setPaused(localStorage.getItem(pausedKey(userId)) === '1');
+    } catch {}
     const syncNow = () => {
       const map = readDailyMap(userId);
       setTodaySec(Number(map[dateKey(new Date())] || 0));
     };
     syncNow();
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || paused) return;
 
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
@@ -72,9 +84,21 @@ export function useStudyTimeTracker(userId: number | null) {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [userId]);
+  }, [userId, paused]);
 
-  return todaySec;
+  const togglePause = () => {
+    setPaused((prev) => {
+      const next = !prev;
+      if (userId) {
+        try {
+          localStorage.setItem(pausedKey(userId), next ? '1' : '0');
+        } catch {}
+      }
+      return next;
+    });
+  };
+
+  return { todaySec, paused, togglePause };
 }
 
 export default function StudyTimeModal({
@@ -82,11 +106,15 @@ export default function StudyTimeModal({
   onClose,
   userId,
   todaySec,
+  paused,
+  onTogglePause,
 }: {
   open: boolean;
   onClose: () => void;
   userId: number;
   todaySec: number;
+  paused: boolean;
+  onTogglePause: () => void;
 }) {
   const [attemptDaily, setAttemptDaily] = useState<Record<string, number>>({});
   const [goalHours, setGoalHours] = useState(4);
@@ -204,9 +232,9 @@ export default function StudyTimeModal({
             </div>
             <div>
               <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--fg)' }}>Daily Study Time</div>
-              <div style={{ fontSize: 12, color: 'var(--ok, #22c55e)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
-                Tracking active session
+              <div style={{ fontSize: 12, color: paused ? '#f59e0b' : 'var(--ok, #22c55e)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: paused ? '#f59e0b' : '#22c55e', display: 'inline-block' }} />
+                {paused ? 'Paused' : 'Tracking active session'}
               </div>
             </div>
           </div>
@@ -247,6 +275,25 @@ export default function StudyTimeModal({
           </div>
           <div className="tnum" style={{ fontSize: 38, fontWeight: 700, color: 'var(--a)', lineHeight: 1.15, marginTop: 4 }}>
             {fmtDuration(todayDisplaySec)}
+          </div>
+
+          <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center' }}>
+            <button
+              type="button"
+              onClick={onTogglePause}
+              className={`btn btn-sm btn-pill ${paused ? 'btn-primary' : 'btn-ghost'}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '7px 18px',
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              {paused ? <Play size={14} fill="currentColor" /> : <Pause size={14} />}
+              <span>{paused ? 'Resume Timer' : 'Pause Timer'}</span>
+            </button>
           </div>
 
           {/* Goal Progress */}
