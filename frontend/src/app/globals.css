@@ -1409,6 +1409,10 @@ textarea.textarea {
   z-index: 60;
 }
 
+.exam-shell {
+  position: relative;
+}
+
 .mobile-pane-bar {
   display: none;
 }

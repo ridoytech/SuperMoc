@@ -619,13 +619,11 @@ export function ExamPenOverlay({
           setActiveStroke(null);
         }}
         style={{
-          position: 'fixed',
+          position: 'absolute',
           top: 0,
           left: 0,
-          right: 0,
-          bottom: 0,
-          width: '100vw',
-          height: '100vh',
+          width: '100%',
+          height: '100%',
           zIndex: 18,
           pointerEvents: isDrawing ? 'auto' : 'none',
           cursor: isDrawing ? 'crosshair' : 'default',
