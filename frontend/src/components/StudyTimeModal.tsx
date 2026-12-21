@@ -41,6 +41,14 @@ function pausedKey(userId: number) {
   return `supermoc_study_paused_${userId}`;
 }
 
+function runningSinceKey(userId: number) {
+  return `supermoc_study_running_since_${userId}`;
+}
+
+function runningDayKey(userId: number) {
+  return `supermoc_study_running_day_${userId}`;
+}
+
 function readDailyMap(userId: number): Record<string, number> {
   try {
     const raw = localStorage.getItem(storageKey(userId));
@@ -52,50 +60,115 @@ function readDailyMap(userId: number): Record<string, number> {
   }
 }
 
+function writeDailyMap(userId: number, map: Record<string, number>) {
+  try {
+    localStorage.setItem(storageKey(userId), JSON.stringify(map));
+  } catch {}
+}
+
+/** Flush elapsed real wall-clock seconds into localStorage for the active day (works across background tabs & reloads). */
+function flushElapsed(userId: number): { todaySec: number; paused: boolean } {
+  let isPaused = false;
+  try {
+    isPaused = localStorage.getItem(pausedKey(userId)) === '1';
+  } catch {}
+
+  const map = readDailyMap(userId);
+  const nowMs = Date.now();
+  const todayK = dateKey(new Date(nowMs));
+
+  if (isPaused) {
+    return { todaySec: Number(map[todayK] || 0), paused: true };
+  }
+
+  let sinceMs = 0;
+  let storedDay = '';
+  try {
+    sinceMs = Number(localStorage.getItem(runningSinceKey(userId)) || 0);
+    storedDay = localStorage.getItem(runningDayKey(userId)) || '';
+  } catch {}
+
+  if (!sinceMs || sinceMs > nowMs) {
+    try {
+      localStorage.setItem(runningSinceKey(userId), String(nowMs));
+      localStorage.setItem(runningDayKey(userId), todayK);
+    } catch {}
+    return { todaySec: Number(map[todayK] || 0), paused: false };
+  }
+
+  const deltaSec = Math.floor((nowMs - sinceMs) / 1000);
+  if (deltaSec >= 1) {
+    // Cap absurd gap (e.g. PC slept for >16 hours) to avoid fake inflated numbers
+    const safeDelta = Math.min(deltaSec, 16 * 3600);
+    const targetDay = storedDay || todayK;
+    if (targetDay === todayK) {
+      map[todayK] = Number(map[todayK] || 0) + safeDelta;
+    } else {
+      // Crossed midnight: credit seconds up to midnight to previous day, rest to today
+      const midnight = new Date(nowMs);
+      midnight.setHours(0, 0, 0, 0);
+      const secToday = Math.max(0, Math.floor((nowMs - midnight.getTime()) / 1000));
+      const secPrev = Math.max(0, safeDelta - secToday);
+      map[targetDay] = Number(map[targetDay] || 0) + secPrev;
+      map[todayK] = Number(map[todayK] || 0) + secToday;
+    }
+    writeDailyMap(userId, map);
+    try {
+      // Keep sub-second remainder for accurate ticking
+      localStorage.setItem(runningSinceKey(userId), String(sinceMs + deltaSec * 1000));
+      localStorage.setItem(runningDayKey(userId), todayK);
+    } catch {}
+  }
+
+  return { todaySec: Number(map[todayK] || 0), paused: false };
+}
+
 export function useStudyTimeTracker(userId: number | null) {
   const [todaySec, setTodaySec] = useState(0);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
-    try {
-      setPaused(localStorage.getItem(pausedKey(userId)) === '1');
-    } catch {}
-    const syncNow = () => {
-      const map = readDailyMap(userId);
-      setTodaySec(Number(map[dateKey(new Date())] || 0));
+    const state = flushElapsed(userId);
+    setTodaySec(state.todaySec);
+    setPaused(state.paused);
+
+    const tick = () => {
+      const next = flushElapsed(userId);
+      setTodaySec(next.todaySec);
+      setPaused(next.paused);
     };
-    syncNow();
+
+    const interval = setInterval(tick, 1000);
+    const onVisible = () => tick();
+    const onFocus = () => tick();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [userId]);
 
-  useEffect(() => {
-    if (!userId || paused) return;
-
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      const key = dateKey(new Date());
-      const map = readDailyMap(userId);
-      const next = Number(map[key] || 0) + 1;
-      map[key] = next;
-      try {
-        localStorage.setItem(storageKey(userId), JSON.stringify(map));
-      } catch {}
-      setTodaySec(next);
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [userId, paused]);
-
   const togglePause = () => {
-    setPaused((prev) => {
-      const next = !prev;
-      if (userId) {
-        try {
-          localStorage.setItem(pausedKey(userId), next ? '1' : '0');
-        } catch {}
+    if (!userId) return;
+    const current = flushElapsed(userId);
+    const nextPaused = !current.paused;
+    try {
+      localStorage.setItem(pausedKey(userId), nextPaused ? '1' : '0');
+      if (nextPaused) {
+        localStorage.removeItem(runningSinceKey(userId));
+        localStorage.removeItem(runningDayKey(userId));
+      } else {
+        const now = Date.now();
+        localStorage.setItem(runningSinceKey(userId), String(now));
+        localStorage.setItem(runningDayKey(userId), dateKey(new Date(now)));
       }
-      return next;
-    });
+    } catch {}
+    setTodaySec(current.todaySec);
+    setPaused(nextPaused);
   };
 
   return { todaySec, paused, togglePause };
