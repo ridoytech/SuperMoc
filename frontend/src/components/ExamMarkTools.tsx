@@ -587,6 +587,13 @@ export function ExamPenOverlay({
   const isDrawing = toolMode === 'pen';
   const isErasing = toolMode === 'eraser';
 
+  const eraseStroke = (strokeId: string) => {
+    setStrokesByPart((prev) => ({
+      ...prev,
+      [partIdx]: (prev[partIdx] || []).filter((x) => x.id !== strokeId),
+    }));
+  };
+
   const getPoint = (e: React.PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     return `${Math.round(e.clientX - rect.left)},${Math.round(e.clientY - rect.top)}`;
@@ -624,34 +631,43 @@ export function ExamPenOverlay({
           left: 0,
           width: '100%',
           height: '100%',
-          zIndex: 18,
+          zIndex: isDrawing ? 18 : isErasing ? 20 : 18,
           pointerEvents: isDrawing ? 'auto' : 'none',
-          cursor: isDrawing ? 'crosshair' : 'default',
+          cursor: isDrawing ? 'crosshair' : isErasing ? 'cell' : 'default',
           touchAction: isDrawing ? 'none' : 'auto',
         }}
         aria-hidden="true"
       >
         {strokes.map((s) => (
-          <polyline
-            key={s.id}
-            points={s.points}
-            fill="none"
-            stroke={s.color}
-            strokeWidth={3}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{
-              pointerEvents: isErasing ? 'stroke' : 'none',
-              cursor: isErasing ? 'pointer' : 'default',
-            }}
-            onClick={() => {
-              if (!isErasing) return;
-              setStrokesByPart((prev) => ({
-                ...prev,
-                [partIdx]: (prev[partIdx] || []).filter((x) => x.id !== s.id),
-              }));
-            }}
-          />
+          <g key={s.id}>
+            <polyline
+              points={s.points}
+              fill="none"
+              stroke={s.color}
+              strokeWidth={3}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{ pointerEvents: 'none' }}
+            />
+            {isErasing && (
+              <polyline
+                points={s.points}
+                fill="none"
+                stroke="transparent"
+                strokeWidth={26}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  eraseStroke(s.id);
+                }}
+                onPointerEnter={(e) => {
+                  if (e.buttons === 1) eraseStroke(s.id);
+                }}
+              />
+            )}
+          </g>
         ))}
         {activeStroke && (
           <polyline
@@ -664,6 +680,43 @@ export function ExamPenOverlay({
           />
         )}
       </svg>
+
+      {isErasing && strokes.length > 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 72,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 90,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '7px 12px',
+            borderRadius: 999,
+            background: 'var(--surface)',
+            border: '1px solid var(--line)',
+            boxShadow: '0 10px 28px rgba(0,0,0,0.28)',
+          }}
+        >
+          <Eraser size={14} style={{ color: 'var(--a)' }} />
+          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--fg)' }}>Click or drag over ink to erase</span>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm btn-pill"
+            onClick={() =>
+              setStrokesByPart((prev) => {
+                const next = { ...prev };
+                delete next[partIdx];
+                return next;
+              })
+            }
+            style={{ padding: '4px 12px', fontSize: 12 }}
+          >
+            Clear All Ink
+          </button>
+        </div>
+      )}
 
       {isDrawing && (
         <div
