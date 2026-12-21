@@ -1,11 +1,13 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
+  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   Clock,
   Headphones,
@@ -27,6 +29,18 @@ function TenMinuteModulesInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const [status, setStatus] = useState<'NONE' | 'OFFERED' | 'REQUESTED' | 'APPROVED' | 'REJECTED'>('NONE');
   const [lectures, setLectures] = useState<any[]>([]);
@@ -258,30 +272,105 @@ function TenMinuteModulesInner() {
         </div>
       ) : (
         <>
-          {/* Lecture Module Switcher */}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-            {[
-              { id: 'ALL', label: 'All Modules' },
-              ...lectures.map((l) => ({ id: l.id, label: l.title })),
-            ].map((tab) => {
-              const active = selectedLecture === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setSelectedLecture(tab.id)}
-                  className="btn btn-sm btn-pill"
+          {/* Right-Aligned Apple-style Lecture Filter Dropdown */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 20 }}>
+            <div ref={dropdownRef} style={{ position: 'relative', minWidth: 230, maxWidth: '100%' }}>
+              <button
+                type="button"
+                onClick={() => setDropdownOpen((v) => !v)}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '9px 14px',
+                  borderRadius: 12,
+                  background: 'var(--surface)',
+                  color: 'var(--fg)',
+                  border: `1px solid ${dropdownOpen ? TEN_MIN_RED : 'var(--line)'}`,
+                  boxShadow: dropdownOpen ? `0 0 0 3px ${TEN_MIN_RED_SOFT}` : 'none',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+                }}
+              >
+                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {selectedLecture === 'ALL'
+                    ? 'All Modules'
+                    : lectures.find((l) => l.id === selectedLecture)?.title || 'All Modules'}
+                </span>
+                <ChevronDown
+                  size={16}
                   style={{
-                    background: active ? TEN_MIN_RED : 'var(--surface)',
-                    color: active ? '#ffffff' : 'var(--fg)',
-                    border: `1px solid ${active ? TEN_MIN_RED : 'var(--line)'}`,
-                    fontWeight: 600,
+                    color: 'var(--mut)',
+                    flexShrink: 0,
+                    transform: dropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                    transition: 'transform 0.18s ease',
+                  }}
+                />
+              </button>
+
+              {dropdownOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: 'calc(100% + 6px)',
+                    minWidth: 280,
+                    maxWidth: 'calc(100vw - 32px)',
+                    background: 'var(--surface)',
+                    border: '1px solid var(--line)',
+                    borderRadius: 14,
+                    padding: 6,
+                    boxShadow: '0 14px 36px rgba(0, 0, 0, 0.24)',
+                    zIndex: 60,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 2,
                   }}
                 >
-                  {tab.label}
-                </button>
-              );
-            })}
+                  {[
+                    { id: 'ALL', label: 'All Modules' },
+                    ...lectures.map((l) => ({ id: l.id, label: l.title })),
+                  ].map((opt) => {
+                    const active = selectedLecture === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedLecture(opt.id);
+                          setDropdownOpen(false);
+                        }}
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          padding: '9px 11px',
+                          borderRadius: 9,
+                          background: active ? TEN_MIN_RED_SOFT : 'transparent',
+                          color: active ? TEN_MIN_RED : 'var(--fg)',
+                          border: 'none',
+                          fontSize: 13.5,
+                          fontWeight: active ? 600 : 500,
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          fontFamily: 'inherit',
+                        }}
+                      >
+                        <span>{opt.label}</span>
+                        {active && <Check size={14} strokeWidth={2.4} style={{ flexShrink: 0 }} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Module by Module Lecture Sections */}
