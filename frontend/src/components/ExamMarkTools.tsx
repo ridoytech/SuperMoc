@@ -6,7 +6,7 @@ import {
   Highlighter,
   Languages,
   MousePointer2,
-  PenTool,
+  Pen,
   Trash2,
   Underline,
 } from 'lucide-react';
@@ -122,6 +122,12 @@ export function useExamMarks(params: {
   useEffect(() => {
     setPopover(null);
   }, [partIdx, readingLeft, viewMode]);
+
+  useEffect(() => {
+    const onExit = () => setToolMode('cursor');
+    window.addEventListener('supermoc:exit-pen', onExit);
+    return () => window.removeEventListener('supermoc:exit-pen', onExit);
+  }, []);
 
   const addMark = useCallback(
     (pane: MarkPane, kind: MarkKind, start: number, end: number) => {
@@ -344,7 +350,7 @@ export function ExamMarkToolbar({
               onClick={() => setToolMode('pen')}
               title="Freehand pen to draw or circle on maps & questions"
             >
-              <PenTool size={13} strokeWidth={1.8} />
+              <Pen size={13} strokeWidth={1.9} />
               <span>Pen</span>
             </button>
             <button
@@ -564,6 +570,17 @@ export function ExamPenOverlay({
     return () => window.removeEventListener('supermoc:clear-pen', onClear);
   }, [partIdx]);
 
+  // Press Escape to exit Pen mode cleanly
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && toolMode === 'pen') {
+        window.dispatchEvent(new CustomEvent('supermoc:exit-pen'));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toolMode]);
+
   if (!enabled) return null;
 
   const strokes = strokesByPart[partIdx] || [];
@@ -576,74 +593,134 @@ export function ExamPenOverlay({
   };
 
   return (
-    <svg
-      onPointerDown={(e) => {
-        if (!isDrawing) return;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        const pt = getPoint(e);
-        setActiveStroke({
-          id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-          color: PEN_HEX[hlColor] || '#ef4444',
-          points: pt,
-        });
-      }}
-      onPointerMove={(e) => {
-        if (!isDrawing || !activeStroke) return;
-        const pt = getPoint(e);
-        setActiveStroke((prev) => (prev ? { ...prev, points: `${prev.points} ${pt}` } : null));
-      }}
-      onPointerUp={() => {
-        if (!activeStroke) return;
-        setStrokesByPart((prev) => ({
-          ...prev,
-          [partIdx]: [...(prev[partIdx] || []), activeStroke],
-        }));
-        setActiveStroke(null);
-      }}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        zIndex: isDrawing ? 45 : 35,
-        pointerEvents: isDrawing ? 'auto' : 'none',
-        cursor: isDrawing ? 'crosshair' : 'default',
-        touchAction: isDrawing ? 'none' : 'auto',
-      }}
-      aria-hidden="true"
-    >
-      {strokes.map((s) => (
-        <polyline
-          key={s.id}
-          points={s.points}
-          fill="none"
-          stroke={s.color}
-          strokeWidth={3}
-          strokeLinecap="round"
-          strokeLinejoin="round"
+    <>
+      <svg
+        onPointerDown={(e) => {
+          if (!isDrawing) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const pt = getPoint(e);
+          setActiveStroke({
+            id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+            color: PEN_HEX[hlColor] || '#ef4444',
+            points: pt,
+          });
+        }}
+        onPointerMove={(e) => {
+          if (!isDrawing || !activeStroke) return;
+          const pt = getPoint(e);
+          setActiveStroke((prev) => (prev ? { ...prev, points: `${prev.points} ${pt}` } : null));
+        }}
+        onPointerUp={() => {
+          if (!activeStroke) return;
+          setStrokesByPart((prev) => ({
+            ...prev,
+            [partIdx]: [...(prev[partIdx] || []), activeStroke],
+          }));
+          setActiveStroke(null);
+        }}
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          width: '100vw',
+          height: '100vh',
+          zIndex: 18,
+          pointerEvents: isDrawing ? 'auto' : 'none',
+          cursor: isDrawing ? 'crosshair' : 'default',
+          touchAction: isDrawing ? 'none' : 'auto',
+        }}
+        aria-hidden="true"
+      >
+        {strokes.map((s) => (
+          <polyline
+            key={s.id}
+            points={s.points}
+            fill="none"
+            stroke={s.color}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{
+              pointerEvents: isErasing ? 'stroke' : 'none',
+              cursor: isErasing ? 'pointer' : 'default',
+            }}
+            onClick={() => {
+              if (!isErasing) return;
+              setStrokesByPart((prev) => ({
+                ...prev,
+                [partIdx]: (prev[partIdx] || []).filter((x) => x.id !== s.id),
+              }));
+            }}
+          />
+        ))}
+        {activeStroke && (
+          <polyline
+            points={activeStroke.points}
+            fill="none"
+            stroke={activeStroke.color}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+      </svg>
+
+      {isDrawing && (
+        <div
           style={{
-            pointerEvents: isErasing ? 'stroke' : 'none',
-            cursor: isErasing ? 'pointer' : 'default',
+            position: 'fixed',
+            bottom: 72,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 90,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '7px 12px',
+            borderRadius: 999,
+            background: 'var(--surface)',
+            border: '1px solid var(--line)',
+            boxShadow: '0 10px 28px rgba(0,0,0,0.28)',
           }}
-          onClick={() => {
-            if (!isErasing) return;
-            setStrokesByPart((prev) => ({
-              ...prev,
-              [partIdx]: (prev[partIdx] || []).filter((x) => x.id !== s.id),
-            }));
-          }}
-        />
-      ))}
-      {activeStroke && (
-        <polyline
-          points={activeStroke.points}
-          fill="none"
-          stroke={activeStroke.color}
-          strokeWidth={3}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        >
+          <span
+            style={{
+              width: 10,
+              height: 10,
+              borderRadius: '50%',
+              background: PEN_HEX[hlColor] || '#ef4444',
+              display: 'inline-block',
+            }}
+          />
+          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--fg)' }}>Pen Active</span>
+          {strokes.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-pill"
+              onClick={() =>
+                setStrokesByPart((prev) => {
+                  const next = { ...prev };
+                  delete next[partIdx];
+                  return next;
+                })
+              }
+              style={{ padding: '4px 10px', fontSize: 12 }}
+            >
+              Clear Ink
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-sm btn-pill"
+            onClick={() => window.dispatchEvent(new CustomEvent('supermoc:exit-pen'))}
+            style={{ padding: '4px 12px', fontSize: 12 }}
+          >
+            Done
+          </button>
+        </div>
       )}
-    </svg>
+    </>
   );
 }
