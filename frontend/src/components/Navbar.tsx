@@ -26,7 +26,7 @@ import { apiFetch, AuthUser, clearAuthUser, getAuthUser, MODULE_CATALOG, trackTr
 import { SPRING_SNAPPY } from '@/components/MotionPrimitives';
 import BrandLogo from '@/components/BrandLogo';
 import NikolasLogo from '@/components/NikolasLogo';
-import StudyTimeModal, { useStudyTimeTracker } from '@/components/StudyTimeModal';
+import { useStudyTimeTracker } from '@/components/StudyTimeModal';
 
 function NikolasMenuIcon() {
   return <NikolasLogo size={18} rounded={5} />;
@@ -71,8 +71,7 @@ export default function Navbar() {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [routineEnabled, setRoutineEnabled] = useState(false);
-  const [clockOpen, setClockOpen] = useState(false);
-  const { todaySec: todayStudySec, paused: studyPaused, togglePause: toggleStudyPause } = useStudyTimeTracker(user?.id ?? null);
+  useStudyTimeTracker(user?.id ?? null);
 
   useEffect(() => {
     const auth = getAuthUser();
@@ -107,6 +106,7 @@ export default function Navbar() {
   const isNikolas = pathname === '/nikolas';
   const isCoach = pathname === '/coach';
   const isRoutine = pathname === '/routine';
+  const isStudyTime = pathname === '/study-time';
   const isHistory = pathname?.startsWith('/attempts');
   const isSettings = pathname === '/settings';
   const activeMod = MODULE_CATALOG.find((m) => pathname === `/modules/${m.slug}`);
@@ -126,7 +126,9 @@ export default function Navbar() {
               ? 'AI Band Coach'
               : isRoutine
                 ? 'Special Routine'
-                : activeMod
+                : isStudyTime
+                  ? 'Study Time'
+                  : activeMod
           ? `${activeMod.label} Practice`
           : isHistory
             ? pathname === '/attempts'
@@ -254,12 +256,11 @@ export default function Navbar() {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {user && (
-              <button
-                type="button"
-                onClick={() => setClockOpen(true)}
-                title="Daily Study Time"
-                aria-label="Daily Study Time"
-                className="btn btn-sm btn-pill btn-ghost"
+              <Link
+                href="/study-time"
+                title="Study Time & Analytics"
+                aria-label="Study Time & Analytics"
+                className={`btn btn-sm btn-pill ${isStudyTime ? 'btn-primary' : 'btn-ghost'}`}
                 style={{
                   width: 34,
                   height: 32,
@@ -270,7 +271,7 @@ export default function Navbar() {
                 }}
               >
                 <Clock size={15} strokeWidth={1.9} />
-              </button>
+              </Link>
             )}
             {routineEnabled && (
               <Link
@@ -312,11 +313,10 @@ export default function Navbar() {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>
           {user && (
-            <button
-              type="button"
-              onClick={() => setClockOpen(true)}
-              title="Daily Study Time"
-              aria-label="Daily Study Time"
+            <Link
+              href="/study-time"
+              title="Study Time & Analytics"
+              aria-label="Study Time & Analytics"
               style={{
                 width: 28,
                 height: 28,
@@ -324,14 +324,12 @@ export default function Navbar() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'var(--fg)',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
+                color: isStudyTime ? '#fff' : 'var(--fg)',
+                background: isStudyTime ? 'var(--a)' : 'transparent',
               }}
             >
               <Clock size={16} strokeWidth={1.9} />
-            </button>
+            </Link>
           )}
           {routineEnabled && (
             <Link
@@ -405,17 +403,6 @@ export default function Navbar() {
           );
         })}
       </nav>
-
-      {user && (
-        <StudyTimeModal
-          open={clockOpen}
-          onClose={() => setClockOpen(false)}
-          userId={user.id}
-          todaySec={todayStudySec}
-          paused={studyPaused}
-          onTogglePause={toggleStudyPause}
-        />
-      )}
     </>
   );
 }
