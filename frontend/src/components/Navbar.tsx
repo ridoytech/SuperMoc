@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import {
   AudioLines,
   BookA,
+  BookMarked,
   BookOpen,
   CalendarDays,
   Clock,
@@ -102,6 +103,7 @@ export default function Navbar() {
   const isTenMin = pathname === '/ten-minute';
   const isVocab = pathname === '/vocabulary';
   const isPara = pathname === '/paraphrase';
+  const isBooks = pathname?.startsWith('/books');
   const isVoice = pathname === '/voice';
   const isNikolas = pathname === '/nikolas';
   const isCoach = pathname === '/coach';
@@ -116,9 +118,11 @@ export default function Navbar() {
       ? '10 Minute School'
       : isVocab
       ? 'Vocabulary Lab'
-      : isPara
-        ? 'Paraphrase Lab'
-        : isVoice
+        : isPara
+          ? 'Paraphrase Lab'
+          : isBooks
+            ? 'Books Library'
+            : isVoice
           ? 'Live Voice Tutor'
           : isNikolas
             ? 'Nikolas AI'
@@ -200,6 +204,7 @@ export default function Navbar() {
               <SidebarNavItem href="/nikolas" label="Nikolas AI" icon={NikolasMenuIcon} active={Boolean(isNikolas)} />
               <SidebarNavItem href="/vocabulary" label="Vocabulary" icon={BookA} active={Boolean(isVocab)} />
               <SidebarNavItem href="/paraphrase" label="Paraphrase" icon={Repeat} active={Boolean(isPara)} />
+              <SidebarNavItem href="/books" label="Books" icon={BookMarked} active={Boolean(isBooks)} />
             </div>
           </div>
 
@@ -376,6 +381,7 @@ export default function Navbar() {
           { href: '/nikolas', label: 'Nikolas', icon: NikolasMenuIcon, active: Boolean(isNikolas) },
           { href: '/vocabulary', label: 'Vocab', icon: BookA, active: Boolean(isVocab) },
           { href: '/paraphrase', label: 'Para', icon: Repeat, active: Boolean(isPara) },
+          { href: '/books', label: 'Books', icon: BookMarked, active: Boolean(isBooks) },
           { href: '/attempts', label: 'History', icon: History, active: Boolean(isHistory) },
           { href: '/settings', label: 'Settings', icon: Settings, active: Boolean(isSettings) },
         ].map((tab) => {

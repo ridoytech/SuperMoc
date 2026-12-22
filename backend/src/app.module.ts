@@ -11,6 +11,7 @@ import { PracticeModule } from './practice/practice.module';
 import { VoiceModule } from './voice/voice.module';
 import { TranslateModule } from './translate/translate.module';
 import { CoachModule } from './coach/coach.module';
+import { BooksModule } from './books/books.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -27,6 +28,7 @@ import { HealthController } from './health.controller';
     VoiceModule,
     TranslateModule,
     CoachModule,
+    BooksModule,
   ],
   controllers: [HealthController],
 })

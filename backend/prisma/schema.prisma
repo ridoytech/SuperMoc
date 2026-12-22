@@ -69,6 +69,7 @@ model User {
   practiceDecks        PracticeDeck[]
   practiceProgress     UserPracticeProgress[]
   nikolasMessages      NikolasMessage[]
+  bookStates           UserBookState[]
 
   @@map("users")
 }
@@ -255,4 +256,21 @@ model NikolasMessage {
 
   @@index([userId, createdAt])
   @@map("nikolas_messages")
+}
+
+model UserBookState {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookSlug      String   @db.VarChar(120)
+  lastPage      Int      @default(1)
+  totalPages    Int      @default(0)
+  bookmarksJson Json?
+  marksJson     Json?
+  penJson       Json?
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, bookSlug])
+  @@index([userId])
+  @@map("user_book_states")
 }
