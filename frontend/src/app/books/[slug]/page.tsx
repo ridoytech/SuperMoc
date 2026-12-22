@@ -22,7 +22,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { apiFetch, getAuthUser } from '@/lib/api';
+import { apiFetch, assetUrl, getAuthUser } from '@/lib/api';
 import { useToast } from '@/components/UiFeedback';
 
 type ReaderTheme = 'light' | 'sepia' | 'dark';
@@ -199,7 +199,8 @@ export default function BookReaderPage() {
       try {
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
-        const doc = await pdfjs.getDocument({ url: book.pdfUrl, withCredentials: false }).promise;
+        const proxyUrl = assetUrl(`/api/books/${encodeURIComponent(book.slug)}/pdf`);
+        const doc = await pdfjs.getDocument({ url: proxyUrl, withCredentials: false }).promise;
         if (cancelled) return;
         setPdfDoc(doc);
         setTotalPages(doc.numPages);

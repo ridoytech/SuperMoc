@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface LibraryBookMeta {
@@ -73,7 +75,10 @@ export const BOOKS_CATALOG: LibraryBookMeta[] = [
 
 @Injectable()
 export class BooksService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+  ) {}
 
   async listBooks(userId?: number) {
     const states = userId
@@ -156,5 +161,40 @@ export class BooksService {
     });
 
     return { ok: true, lastPage: saved.lastPage, totalPages: saved.totalPages };
+  }
+
+  async fetchSignedPdf(slug: string): Promise<{ buffer: Buffer; filename: string }> {
+    const book = BOOKS_CATALOG.find((b) => b.slug === slug);
+    if (!book) throw new NotFoundException('Book not found');
+
+    const cloudName = String(this.config.get<string>('CLOUDINARY_CLOUD_NAME') || 'dfzhgjtcb').trim();
+    const apiKey = String(this.config.get<string>('CLOUDINARY_API_KEY') || '').trim();
+    const apiSecret = String(this.config.get<string>('CLOUDINARY_API_SECRET') || '').trim();
+
+    if (!apiKey || !apiSecret) {
+      const directRes = await fetch(book.pdfUrl);
+      if (!directRes.ok) {
+        throw new NotFoundException(`Could not fetch PDF (${directRes.status})`);
+      }
+      return {
+        buffer: Buffer.from(await directRes.arrayBuffer()),
+        filename: `${book.slug}.pdf`,
+      };
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const publicId = `supermoc/books/${book.slug}.pdf`;
+    const toSign = `attachment=false&public_id=${publicId}&timestamp=${timestamp}&type=upload`;
+    const signature = crypto.createHash('sha1').update(toSign + apiSecret).digest('hex');
+    const signedUrl = `https://api.cloudinary.com/v1_1/${cloudName}/raw/download?api_key=${apiKey}&attachment=false&public_id=${encodeURIComponent(publicId)}&timestamp=${timestamp}&type=upload&signature=${signature}`;
+
+    const res = await fetch(signedUrl);
+    if (!res.ok) {
+      throw new NotFoundException(`Cloudinary PDF fetch failed (${res.status})`);
+    }
+    return {
+      buffer: Buffer.from(await res.arrayBuffer()),
+      filename: `${book.slug}.pdf`,
+    };
   }
 }
