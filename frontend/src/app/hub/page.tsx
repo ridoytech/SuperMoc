@@ -201,7 +201,7 @@ export default function ModuleHubPage() {
                       ? 'Admin unlocked an invitation for you. Request access to unlock Lecture 2 & Lecture 3 Listening practices.'
                       : tenMinStatus === 'REQUESTED'
                         ? 'Your request has been sent to Admin. Once approved, all modules will unlock automatically.'
-                        : 'Unlocked module by module: Lecture 2 (Form Completion & Extra Practice) + Lecture 3 (Table Completion).'}
+                        : 'Unlocked module by module: Lectures 2–5 (Form, Table, Gap Fill & MCQ).'}
                   </p>
                 </div>
               </div>
@@ -266,7 +266,7 @@ export default function ModuleHubPage() {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
                   gap: 12,
                   marginTop: 16,
                   paddingTop: 14,
@@ -281,37 +281,39 @@ export default function ModuleHubPage() {
                       href={`/ten-minute?lecture=${lec.id}`}
                       style={{
                         display: 'flex',
+                        flexDirection: 'column',
                         justifyContent: 'space-between',
-                        alignItems: 'center',
                         gap: 10,
-                        padding: '12px 14px',
+                        padding: '14px 16px',
                         borderRadius: 14,
                         background: 'var(--surface-2)',
                         border: '1px solid var(--line)',
                         color: 'var(--fg)',
+                        minHeight: 92,
                       }}
                     >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                          <CheckCircle2 size={14} color={TEN_MIN_RED} />
-                          <strong style={{ fontSize: 14.5, color: 'var(--fg)' }}>{lec.title}</strong>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <CheckCircle2 size={15} color={TEN_MIN_RED} style={{ flexShrink: 0 }} />
+                          <strong style={{ fontSize: 14.5, lineHeight: 1.3, color: 'var(--fg)' }}>{lec.title}</strong>
                         </div>
-                        <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
-                          {(lec.categories || []).map((c: any) => `${c.label} (${c.tests?.length || 0})`).join(' · ')}
-                        </div>
+                        <span
+                          className="badge tnum"
+                          style={{
+                            background: TEN_MIN_RED_SOFT,
+                            color: TEN_MIN_RED,
+                            borderColor: TEN_MIN_RED_BORDER,
+                            fontWeight: 600,
+                            flexShrink: 0,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {totalItems} sets →
+                        </span>
                       </div>
-                      <span
-                        className="badge tnum"
-                        style={{
-                          background: TEN_MIN_RED_SOFT,
-                          color: TEN_MIN_RED,
-                          borderColor: TEN_MIN_RED_BORDER,
-                          fontWeight: 600,
-                          flex: 'none',
-                        }}
-                      >
-                        {totalItems} sets →
-                      </span>
+                      <div style={{ fontSize: 12.5, lineHeight: 1.4, color: 'var(--mut)', paddingLeft: 23 }}>
+                        {(lec.categories || []).map((c: any) => `${c.label} (${c.tests?.length || 0})`).join(' · ')}
+                      </div>
                     </Link>
                   );
                 })}
