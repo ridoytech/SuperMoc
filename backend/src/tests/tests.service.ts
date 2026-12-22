@@ -340,6 +340,8 @@ export class TestsService {
     const l2Comp = bySlug.get('10ms-lecture-2-completion');
     const l3Main = bySlug.get('10ms-lecture-3');
     const l4Main = bySlug.get('10ms-lecture-4');
+    const l5Main = bySlug.get('10ms-lecture-5');
+    const l5Extra = bySlug.get('10ms-lecture-5-extra');
 
     const lectures = [
       {
@@ -394,6 +396,29 @@ export class TestsService {
             badge: 'Gap Fill & Summary',
             description: 'Lecture 4 sentence, summary, short-answer & gap fill practice sets',
             tests: l4Main ? mapTests(l4Main.tests) : [],
+          },
+        ].filter((c) => c.tests.length > 0),
+      },
+      {
+        id: 'lecture-5',
+        number: 5,
+        title: 'Lecture 5 · MCQ',
+        topic: 'Multiple Choice Questions',
+        subtitle: 'Class MCQ practices plus extra MCQ, multi-select & matching drills',
+        categories: [
+          {
+            id: 'l5-practice',
+            label: 'Class Practice',
+            badge: 'MCQ',
+            description: 'Lecture 5 multiple choice question class practice sets (IV–XIII)',
+            tests: l5Main ? mapTests(l5Main.tests) : [],
+          },
+          {
+            id: 'l5-extra',
+            label: 'Extra MCQ Practice',
+            badge: 'Extra Practice',
+            description: 'Additional MCQ, multi-select & matching drills with matched audio',
+            tests: l5Extra ? mapTests(l5Extra.tests) : [],
           },
         ].filter((c) => c.tests.length > 0),
       },
