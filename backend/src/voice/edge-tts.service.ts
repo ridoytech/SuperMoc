@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EdgeTTS } from 'node-edge-tts';
 
 export interface EdgeVoiceOption {
-  id: 'us-female' | 'uk-female' | 'us-male' | 'uk-male';
+  id: 'us-female' | 'uk-female' | 'us-male' | 'uk-male' | 'bn-female' | 'bn-male';
   label: string;
   edgeVoice: string;
   lang: string;
@@ -32,6 +32,18 @@ export const EDGE_NEURAL_VOICES: EdgeVoiceOption[] = [
     label: 'Ryan (UK British Male)',
     edgeVoice: 'en-GB-RyanNeural',
     lang: 'en-GB',
+  },
+  {
+    id: 'bn-female',
+    label: 'Nabanita (Bangla Female)',
+    edgeVoice: 'bn-BD-NabanitaNeural',
+    lang: 'bn-BD',
+  },
+  {
+    id: 'bn-male',
+    label: 'Pradeep (Bangla Male)',
+    edgeVoice: 'bn-BD-PradeepNeural',
+    lang: 'bn-BD',
   },
 ];
 

@@ -460,6 +460,8 @@ export default function VoiceAssistantWorkspace() {
     { id: 'uk-female', label: 'Sonia (UK IELTS Examiner)', available: true },
     { id: 'us-male', label: 'Andrew (US Warm Male)', available: true },
     { id: 'uk-male', label: 'Ryan (UK British Male)', available: true },
+    { id: 'bn-female', label: 'Nabanita (Bangla Female)', available: true },
+    { id: 'bn-male', label: 'Pradeep (Bangla Male)', available: true },
     BROWSER_VOICE_OPTION,
   ]);
   const [selectedVoiceId, setSelectedVoiceId] = useState('us-female');
@@ -709,7 +711,7 @@ export default function VoiceAssistantWorkspace() {
       const rec = new SR();
       rec.continuous = !isMobileDevice;
       rec.interimResults = true;
-      rec.lang = 'en-US';
+      rec.lang = selectedVoiceIdRef.current.startsWith('bn-') ? 'bn-BD' : 'en-US';
       rec.maxAlternatives = 1;
 
       rec.onresult = (ev: any) => {
@@ -1176,6 +1178,7 @@ export default function VoiceAssistantWorkspace() {
             modeContext: {
               ...modeContextRef.current,
               wantsFeedback: Boolean(opts?.wantsFeedback),
+              language: selectedVoiceIdRef.current.startsWith('bn-') ? 'bn' : 'en',
             },
             userName: userNameRef.current || undefined,
             history: historySnapshot,
@@ -2104,7 +2107,11 @@ export default function VoiceAssistantWorkspace() {
               className="inp"
               value={typedDraft}
               onChange={(e) => setTypedDraft(e.target.value)}
-              placeholder="Type your English response here (AI replies in voice)..."
+              placeholder={
+                selectedVoiceId.startsWith('bn-')
+                  ? 'বাংলায় বা ইংরেজিতে লিখুন (AI বাংলা ভয়েসে উত্তর দেবে)...'
+                  : 'Type your English response here (AI replies in voice)...'
+              }
               style={{ flex: 1, borderRadius: 999, padding: '9px 14px', fontSize: 13.5 }}
             />
             <button
