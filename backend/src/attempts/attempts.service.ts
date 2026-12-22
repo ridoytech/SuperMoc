@@ -130,7 +130,19 @@ export class AttemptsService {
       where,
       orderBy: { completedAt: 'desc' },
       take: 40,
-      include: {
+      select: {
+        id: true,
+        mockTestId: true,
+        userId: true,
+        studentName: true,
+        module: true,
+        status: true,
+        rawScore: true,
+        totalQuestions: true,
+        bandScore: true,
+        timeSpentSec: true,
+        startedAt: true,
+        completedAt: true,
         mockTest: {
           select: { id: true, title: true, module: true, testNumber: true, origin: true },
         },

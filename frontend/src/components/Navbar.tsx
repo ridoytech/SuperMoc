@@ -89,6 +89,14 @@ export default function Navbar() {
     }
   }, [pathname]);
 
+  useEffect(() => {
+    const ping = () => {
+      apiFetch('/health').catch(() => {});
+    };
+    const timer = window.setInterval(ping, 9 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   if (pathname === '/' || pathname?.startsWith('/exam/') || pathname?.startsWith('/admin')) {
     return null;
   }

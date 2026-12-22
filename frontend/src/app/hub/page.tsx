@@ -43,6 +43,21 @@ export default function ModuleHubPage() {
     }
     setUserName(auth.name);
 
+    const cacheKey = `supermoc_hub_cache_v1_${auth.id}`;
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const c = JSON.parse(raw);
+        if (Array.isArray(c.tests)) setTests(c.tests);
+        if (Array.isArray(c.attempts)) setAttempts(c.attempts);
+        if (c.stats) setStats(c.stats);
+        if (c.practiceOverview) setPracticeOverview(c.practiceOverview);
+        if (c.tenMinStatus) setTenMinStatus(c.tenMinStatus);
+        if (Array.isArray(c.tenMinLectures)) setTenMinLectures(c.tenMinLectures);
+        setLoading(false);
+      }
+    } catch {}
+
     Promise.all([
       apiFetch<any[]>('/tests'),
       apiFetch<any>(`/attempts?userId=${auth.id}`),
@@ -53,18 +68,37 @@ export default function ModuleHubPage() {
         const publicTests = (testRows || []).filter(
           (t) => t.isPublic !== false && !String(t.book?.slug || '').startsWith('10ms-'),
         );
-        setTests(publicTests);
-        setAttempts(attemptData?.attempts || []);
-        setStats(attemptData?.stats || null);
-        setPracticeOverview(pracData || null);
+        const attList = attemptData?.attempts || [];
+        const stObj = attemptData?.stats || null;
         const st = tmStatus?.status || 'NONE';
+        let lecturesList: any[] = [];
+
+        setTests(publicTests);
+        setAttempts(attList);
+        setStats(stObj);
+        setPracticeOverview(pracData || null);
         setTenMinStatus(st);
         if (st === 'APPROVED') {
           try {
             const mods = await apiFetch<any>(`/ten-min/modules?userId=${auth.id}`);
-            setTenMinLectures(mods?.lectures || []);
+            lecturesList = mods?.lectures || [];
+            setTenMinLectures(lecturesList);
           } catch {}
         }
+
+        try {
+          localStorage.setItem(
+            cacheKey,
+            JSON.stringify({
+              tests: publicTests,
+              attempts: attList,
+              stats: stObj,
+              practiceOverview: pracData || null,
+              tenMinStatus: st,
+              tenMinLectures: lecturesList,
+            }),
+          );
+        } catch {}
       })
       .catch(() => {})
       .finally(() => setLoading(false));

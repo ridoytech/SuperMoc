@@ -165,21 +165,29 @@ export class TestsService {
     const rows = await this.prisma.mockTest.findMany({
       where,
       orderBy: [{ origin: 'asc' }, { createdAt: 'desc' }],
-      include: {
+      select: {
+        id: true,
+        bookId: true,
+        testNumber: true,
+        module: true,
+        title: true,
+        origin: true,
+        isPublic: true,
+        durationSec: true,
+        reviewSec: true,
+        createdAt: true,
+        updatedAt: true,
         book: { select: { id: true, title: true, slug: true } },
-        audioTracks: { orderBy: { sortOrder: 'asc' } },
-        assets: { orderBy: { sortOrder: 'asc' } },
+        audioTracks: { select: { id: true, partNumber: true, durationSec: true }, orderBy: { sortOrder: 'asc' } },
+        assets: { select: { id: true, partNumber: true, kind: true }, orderBy: { sortOrder: 'asc' } },
         _count: { select: { attempts: true } },
       },
     });
 
-    return rows.map(({ answerKeyJson, ...rest }) => {
-      const answers = (answerKeyJson as any)?.answers;
-      return {
-        ...rest,
-        hasAnswerKey: Boolean(answers && Object.keys(answers).length > 0),
-      };
-    });
+    return rows.map((rest) => ({
+      ...rest,
+      hasAnswerKey: true,
+    }));
   }
 
   async getTestById(id: number, includeKey = false, userId?: number) {
