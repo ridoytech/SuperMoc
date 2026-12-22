@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { BookMarked, Bookmark, BookOpen, Highlighter, Loader2, Search } from 'lucide-react';
-import { apiFetch, getAuthUser } from '@/lib/api';
+import { apiFetch, assetUrl, getAuthUser } from '@/lib/api';
 import { EASE_APPLE } from '@/components/MotionPrimitives';
 
 interface BookItem {
@@ -21,6 +21,121 @@ interface BookItem {
   totalPages: number;
   bookmarksCount: number;
   marksCount: number;
+}
+
+function RealBookCover({ book }: { book: BookItem }) {
+  const [coverSrc, setCoverSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const cacheKey = `supermoc_book_cover_v1_${book.slug}`;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        setCoverSrc(cached);
+        return;
+      }
+    } catch {}
+
+    (async () => {
+      try {
+        const pdfjs = await import('pdfjs-dist');
+        pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+        const proxyUrl = assetUrl(`/api/books/${encodeURIComponent(book.slug)}/pdf`);
+        const doc = await pdfjs.getDocument({ url: proxyUrl, withCredentials: false }).promise;
+        if (cancelled) return;
+        const page = await doc.getPage(1);
+        if (cancelled) return;
+        const baseVp = page.getViewport({ scale: 1 });
+        const targetW = 320;
+        const vp = page.getViewport({ scale: targetW / baseVp.width });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(vp.width);
+        canvas.height = Math.floor(vp.height);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        if (cancelled) return;
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        setCoverSrc(dataUrl);
+        try {
+          localStorage.setItem(cacheKey, dataUrl);
+        } catch {}
+        try {
+          doc.destroy?.();
+        } catch {}
+      } catch {
+        // Fallback to styled cover if PDF thumbnail fails
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [book.slug]);
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        aspectRatio: '3 / 4.15',
+        borderRadius: 14,
+        overflow: 'hidden',
+        background: coverSrc ? '#ffffff' : book.accentBg,
+        boxShadow:
+          '0 14px 30px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.12)',
+      }}
+    >
+      {coverSrc ? (
+        <img
+          src={coverSrc}
+          alt={`${book.title} cover`}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: 'top center',
+            display: 'block',
+          }}
+        />
+      ) : (
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            padding: 16,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            color: '#ffffff',
+          }}
+        >
+          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', opacity: 0.8 }}>
+            {book.category}
+          </span>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.25 }}>{book.title}</div>
+            <div style={{ fontSize: 12, opacity: 0.85, marginTop: 4 }}>{book.author}</div>
+          </div>
+        </div>
+      )}
+
+      {/* Subtle Apple Books spine crease highlight */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width: 10,
+          background: 'linear-gradient(90deg, rgba(0,0,0,0.22) 0%, rgba(255,255,255,0.18) 45%, rgba(0,0,0,0) 100%)',
+          pointerEvents: 'none',
+        }}
+      />
+    </div>
+  );
 }
 
 export default function BooksLibraryPage() {
@@ -52,10 +167,10 @@ export default function BooksLibraryPage() {
       <div
         className="card"
         style={{
-          padding: '22px 24px',
-          marginBottom: 22,
+          padding: '20px 24px',
+          marginBottom: 24,
           borderRadius: 22,
-          background: 'radial-gradient(circle at 0% 0%, rgba(var(--a-rgb), 0.14), transparent 55%), var(--surface)',
+          background: 'radial-gradient(circle at 0% 0%, rgba(var(--a-rgb), 0.12), transparent 55%), var(--surface)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -66,9 +181,9 @@ export default function BooksLibraryPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div
             style={{
-              width: 46,
-              height: 46,
-              borderRadius: 14,
+              width: 44,
+              height: 44,
+              borderRadius: 13,
               background: 'var(--a-soft)',
               color: 'var(--a)',
               display: 'grid',
@@ -76,24 +191,24 @@ export default function BooksLibraryPage() {
               flex: 'none',
             }}
           >
-            <BookMarked size={22} strokeWidth={1.9} />
+            <BookMarked size={21} strokeWidth={1.9} />
           </div>
           <div>
-            <h1 className="app-title" style={{ fontSize: 25, margin: 0, letterSpacing: '-0.025em' }}>
+            <h1 className="app-title" style={{ fontSize: 24, margin: 0, letterSpacing: '-0.03em' }}>
               Books Library
             </h1>
-            <p style={{ margin: '3px 0 0', fontSize: 13.5, color: 'var(--mut)' }}>
-              Read, highlight passages, draw notes, translate &amp; bookmark your progress across devices
+            <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--mut)' }}>
+              Apple Books-style reader with highlights, notes, Bangla translation &amp; bookmarks
             </p>
           </div>
         </div>
 
-        <div style={{ position: 'relative', minWidth: 230, flex: '0 1 280px' }}>
+        <div style={{ position: 'relative', minWidth: 220, flex: '0 1 280px' }}>
           <Search
             size={15}
             style={{
               position: 'absolute',
-              left: 12,
+              left: 13,
               top: '50%',
               transform: 'translateY(-50%)',
               color: 'var(--mut)',
@@ -105,7 +220,7 @@ export default function BooksLibraryPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search books or authors..."
-            style={{ paddingLeft: 35, borderRadius: 999, height: 38 }}
+            style={{ paddingLeft: 36, borderRadius: 999, height: 38 }}
           />
         </div>
       </div>
@@ -123,8 +238,8 @@ export default function BooksLibraryPage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
-            gap: 18,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(225px, 1fr))',
+            gap: 20,
           }}
         >
           {filtered.map((book, idx) => {
@@ -141,79 +256,55 @@ export default function BooksLibraryPage() {
                 transition={{ duration: 0.3, delay: idx * 0.04, ease: EASE_APPLE }}
                 className="card"
                 style={{
-                  padding: 18,
-                  borderRadius: 20,
+                  padding: 16,
+                  borderRadius: 22,
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 14,
                   justifyContent: 'space-between',
+                  gap: 14,
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-                    {/* Apple Books style mini cover */}
-                    <div
-                      style={{
-                        width: 72,
-                        height: 102,
-                        borderRadius: 10,
-                        background: book.accentBg,
-                        color: '#fff',
-                        padding: '10px 8px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        boxShadow: '0 8px 18px rgba(0, 0, 0, 0.22), inset 4px 0 0 rgba(255, 255, 255, 0.22)',
-                        flex: 'none',
-                      }}
-                    >
-                      <span style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.85 }}>
-                        PDF
-                      </span>
-                      <div style={{ fontSize: 11, fontWeight: 700, lineHeight: 1.2, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
-                        {book.title}
-                      </div>
-                      <span style={{ fontSize: 9, opacity: 0.85 }}>{book.sizeLabel}</span>
-                    </div>
+                  <Link href={`/books/${book.slug}`} style={{ display: 'block', marginBottom: 14 }}>
+                    <RealBookCover book={book} />
+                  </Link>
 
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <span className="badge neutral" style={{ fontSize: 11, marginBottom: 6 }}>
-                        {book.category}
-                      </span>
-                      <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, lineHeight: 1.25 }}>
-                        {book.title}
-                      </h2>
-                      <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 3 }}>{book.author}</div>
-                      <div style={{ display: 'flex', gap: 10, marginTop: 8, flexWrap: 'wrap', fontSize: 12, color: 'var(--mut)' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <Bookmark size={13} />
-                          {book.bookmarksCount} saved
-                        </span>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <Highlighter size={13} />
-                          {book.marksCount} marks
-                        </span>
-                      </div>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
+                    <span className="badge neutral" style={{ fontSize: 10.5, padding: '2px 8px' }}>
+                      {book.category}
+                    </span>
+                    <span style={{ fontSize: 11, color: 'var(--mut)' }}>{book.sizeLabel}</span>
                   </div>
 
-                  <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--mut)', lineHeight: 1.5 }}>
-                    {book.description}
-                  </p>
+                  <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, lineHeight: 1.28, letterSpacing: '-0.015em' }}>
+                    {book.title}
+                  </h2>
+                  <div style={{ fontSize: 12.5, color: 'var(--mut)', marginTop: 2 }}>{book.author}</div>
+
+                  <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 11.5, color: 'var(--mut)' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Bookmark size={12} />
+                      {book.bookmarksCount}
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Highlighter size={12} />
+                      {book.marksCount} marks
+                    </span>
+                  </div>
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--mut)', marginBottom: 6 }}>
-                    <span>{started ? `Page ${book.lastPage}${book.totalPages ? ` of ${book.totalPages}` : ''}` : 'Not started yet'}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--mut)', marginBottom: 6 }}>
+                    <span>{started ? `Page ${book.lastPage}${book.totalPages ? ` of ${book.totalPages}` : ''}` : 'Not started'}</span>
                     {book.totalPages > 0 && <span className="mono">{pct}%</span>}
                   </div>
-                  <div style={{ height: 5, borderRadius: 999, background: 'var(--surface-2)', overflow: 'hidden', marginBottom: 12 }}>
+                  <div style={{ height: 4, borderRadius: 999, background: 'var(--surface-2)', overflow: 'hidden', marginBottom: 12 }}>
                     <div
                       style={{
                         width: `${pct}%`,
                         height: '100%',
                         borderRadius: 999,
-                        background: book.coverColor,
+                        background: 'var(--a)',
                         transition: 'width 0.3s ease',
                       }}
                     />
@@ -222,10 +313,10 @@ export default function BooksLibraryPage() {
                   <Link
                     href={`/books/${book.slug}`}
                     className="btn btn-primary btn-full btn-sm"
-                    style={{ borderRadius: 12, height: 38, fontWeight: 600 }}
+                    style={{ borderRadius: 999, height: 36, fontWeight: 600 }}
                   >
-                    <BookOpen size={15} />
-                    <span>{started && book.lastPage > 1 ? `Continue · Page ${book.lastPage}` : 'Read & Mark'}</span>
+                    <BookOpen size={14} />
+                    <span>{started && book.lastPage > 1 ? `Continue · P.${book.lastPage}` : 'Read Book'}</span>
                   </Link>
                 </div>
               </motion.div>

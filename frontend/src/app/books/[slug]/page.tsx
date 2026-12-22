@@ -101,7 +101,7 @@ export default function BookReaderPage() {
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState('1');
   const [totalPages, setTotalPages] = useState(0);
-  const [scale, setScale] = useState(1.25);
+  const [scale, setScale] = useState(1.2);
   const [theme, setTheme] = useState<ReaderTheme>('light');
 
   const [toolMode, setToolMode] = useState<ToolMode>('select');
@@ -123,6 +123,7 @@ export default function BookReaderPage() {
   const [translation, setTranslation] = useState<{ word: string; bn: string } | null>(null);
   const [translating, setTranslating] = useState(false);
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const pageBoxRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textLayerRef = useRef<HTMLDivElement | null>(null);
@@ -137,7 +138,6 @@ export default function BookReaderPage() {
     return `supermoc_book_${auth?.id || 'guest'}_${slug}`;
   }, [slug]);
 
-  // 1. Load book metadata + saved user state
   useEffect(() => {
     if (!slug) return;
     let cancelled = false;
@@ -149,7 +149,6 @@ export default function BookReaderPage() {
         if (cancelled) return;
         setBook(data);
 
-        // Merge with localStorage if newer/present
         let mergedLast = data.lastPage || 1;
         let mergedBookmarks = Array.isArray(data.bookmarks) ? data.bookmarks : [];
         let mergedMarks = Array.isArray(data.marks) ? data.marks : [];
@@ -188,9 +187,8 @@ export default function BookReaderPage() {
     };
   }, [slug, localKey]);
 
-  // 2. Load PDF document via pdfjs-dist
   useEffect(() => {
-    if (!book?.pdfUrl) return;
+    if (!book?.slug) return;
     let cancelled = false;
     setLoadingPdf(true);
     setPdfError(null);
@@ -217,9 +215,8 @@ export default function BookReaderPage() {
     return () => {
       cancelled = true;
     };
-  }, [book?.pdfUrl]);
+  }, [book?.slug]);
 
-  // 3. Auto-save state (localStorage + debounced DB sync)
   useEffect(() => {
     if (!stateLoaded || !slug) return;
     const payload = {
@@ -255,7 +252,6 @@ export default function BookReaderPage() {
     return () => clearTimeout(timer);
   }, [stateLoaded, slug, localKey, page, totalPages, bookmarks, marks, penStrokes]);
 
-  // 4. Render current PDF page + selectable text layer
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current || !textLayerRef.current || !pageBoxRef.current) return;
     let cancelled = false;
@@ -272,11 +268,10 @@ export default function BookReaderPage() {
         const pdfPage = await pdfDoc.getPage(page);
         if (cancelled) return;
 
-        // Fit nicely on mobile/narrow viewports
-        const containerW = Math.max(300, (pageBoxRef.current?.parentElement?.clientWidth || 820) - 32);
+        const containerW = Math.max(280, (stageRef.current?.clientWidth || 720) - 24);
         const baseVp = pdfPage.getViewport({ scale: 1 });
-        const responsiveScale = Math.min(scale, (containerW / baseVp.width) * (scale > 1.25 ? scale / 1.25 : 1));
-        const effectiveScale = window.innerWidth < 760 ? Math.min(scale, containerW / baseVp.width) : responsiveScale;
+        const fitScale = containerW / baseVp.width;
+        const effectiveScale = window.innerWidth < 960 ? Math.min(scale, fitScale) : Math.min(scale, fitScale * 1.04);
         const viewport = pdfPage.getViewport({ scale: effectiveScale });
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -298,7 +293,6 @@ export default function BookReaderPage() {
         await task.promise;
         if (cancelled) return;
 
-        // Render selectable text layer
         const tlDiv = textLayerRef.current!;
         tlDiv.innerHTML = '';
         tlDiv.style.width = `${viewport.width}px`;
@@ -318,11 +312,7 @@ export default function BookReaderPage() {
           });
           await tl.render();
         }
-      } catch (e: any) {
-        if (e?.name !== 'RenderingCancelledException') {
-          // ignore cancelled renders
-        }
-      }
+      } catch {}
     })();
 
     return () => {
@@ -330,7 +320,6 @@ export default function BookReaderPage() {
     };
   }, [pdfDoc, page, scale]);
 
-  // Keyboard navigation
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'TEXTAREA') return;
@@ -341,7 +330,6 @@ export default function BookReaderPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [totalPages]);
 
-  // Handle text selection inside PDF text layer
   const handleTextMouseUp = useCallback(() => {
     if (toolMode === 'pen' || toolMode === 'eraser') return;
     const sel = window.getSelection();
@@ -375,7 +363,6 @@ export default function BookReaderPage() {
     const popupTop = Math.max(12, first.top - 52);
     const popupLeft = Math.min(window.innerWidth - 260, Math.max(12, first.left));
 
-    // If user is in direct Highlight mode, apply immediately!
     if (toolMode === 'highlight') {
       const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       setMarks((prev) => [
@@ -443,7 +430,6 @@ export default function BookReaderPage() {
     }
   }
 
-  // Pen & Eraser handlers in normalized 0..1 page coordinates
   function getNormPoint(e: React.PointerEvent<SVGSVGElement>): [number, number] | null {
     const el = svgRef.current;
     if (!el) return null;
@@ -533,46 +519,245 @@ export default function BookReaderPage() {
         : 'none';
 
   return (
-    <main className="page" style={{ maxWidth: 1180 }}>
-      {/* Top Reader Toolbar */}
-      <div
-        className="card"
-        style={{
-          padding: '10px 14px',
-          marginBottom: 14,
-          borderRadius: 18,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 10,
-          position: 'sticky',
-          top: 66,
-          zIndex: 30,
-          backdropFilter: 'blur(16px)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          <Link href="/books" className="btn btn-ghost btn-sm btn-pill" style={{ padding: '5px 10px' }}>
-            <ChevronLeft size={16} />
+    <main className="page" style={{ maxWidth: 1360, paddingTop: 12 }}>
+      <div className="reader-shell">
+        {/* LEFT RAIL: Book info, Page Nav, Zoom, Theme, Bookmarks */}
+        <aside className="reader-rail reader-rail-left card">
+          <Link href="/books" className="btn btn-soft btn-sm btn-pill" style={{ alignSelf: 'flex-start' }}>
+            <ChevronLeft size={15} />
             <span>Books</span>
           </Link>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 260 }}>
-              {book?.title || 'Loading book...'}
-            </div>
-            <div style={{ fontSize: 11.5, color: 'var(--mut)' }}>{book?.author}</div>
-          </div>
-        </div>
 
-        {/* Marking Tools */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <div style={{ display: 'inline-flex', background: 'var(--surface-2)', padding: 3, borderRadius: 999, gap: 2 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.28, letterSpacing: '-0.015em' }}>
+              {book?.title || 'Loading...'}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>{book?.author}</div>
+          </div>
+
+          <div style={{ height: 1, background: 'var(--line)' }} />
+
+          {/* Page Navigation */}
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--mut)', marginBottom: 8 }}>
+              Page Navigation
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const n = Number(pageInput);
+                if (n >= 1 && n <= totalPages) setPage(n);
+              }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}
+            >
+              <input
+                className="inp mono"
+                value={pageInput}
+                onChange={(e) => setPageInput(e.target.value)}
+                style={{ width: 62, height: 34, textAlign: 'center', borderRadius: 10, padding: '0 6px' }}
+              />
+              <span style={{ fontSize: 12.5, color: 'var(--mut)' }}>of {totalPages || '—'}</span>
+            </form>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-soft btn-sm btn-pill"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft size={15} />
+                <span>Prev</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-soft btn-sm btn-pill"
+                disabled={!totalPages || page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                <span>Next</span>
+                <ChevronRight size={15} />
+              </button>
+            </div>
+          </div>
+
+          <div style={{ height: 1, background: 'var(--line)' }} />
+
+          {/* View Controls */}
+          <div style={{ display: 'grid', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-soft btn-sm btn-pill"
+                onClick={() => setScale((s) => Math.max(0.75, Number((s - 0.15).toFixed(2))))}
+                title="Zoom out"
+              >
+                <ZoomOut size={14} />
+              </button>
+              <span className="mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                {Math.round(scale * 100)}%
+              </span>
+              <button
+                type="button"
+                className="btn btn-soft btn-sm btn-pill"
+                onClick={() => setScale((s) => Math.min(2.1, Number((s + 0.15).toFixed(2))))}
+                title="Zoom in"
+              >
+                <ZoomIn size={14} />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-soft btn-sm btn-pill"
+              onClick={() => setTheme((t) => (t === 'light' ? 'sepia' : t === 'sepia' ? 'dark' : 'light'))}
+              style={{ justifyContent: 'center' }}
+            >
+              {theme === 'dark' ? <Moon size={14} /> : <Sun size={14} />}
+              <span style={{ textTransform: 'capitalize' }}>{theme} Paper</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleBookmark}
+              className={`btn btn-sm btn-pill ${isBookmarked ? 'btn-primary' : 'btn-soft'}`}
+              style={{ justifyContent: 'center' }}
+            >
+              <Bookmark size={14} fill={isBookmarked ? 'currentColor' : 'none'} />
+              <span>{isBookmarked ? 'Bookmarked' : 'Bookmark Page'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowDrawer(true)}
+              className="btn btn-soft btn-sm btn-pill"
+              style={{ justifyContent: 'center' }}
+            >
+              <ListChecks size={14} />
+              <span>All Marks ({marks.length + bookmarks.length})</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* CENTER: Unobstructed Book Stage */}
+        <section ref={stageRef} className="reader-stage">
+          {loadingPdf ? (
+            <div className="card" style={{ padding: 48, display: 'flex', alignItems: 'center', gap: 12, color: 'var(--mut)' }}>
+              <Loader2 size={20} className="spin" />
+              <span>Opening book PDF...</span>
+            </div>
+          ) : pdfError ? (
+            <div className="card" style={{ padding: 36, color: '#ef4444' }}>
+              {pdfError}
+            </div>
+          ) : (
+            <div
+              ref={pageBoxRef}
+              onMouseUp={handleTextMouseUp}
+              style={{
+                position: 'relative',
+                background: '#fff',
+                borderRadius: 14,
+                boxShadow: '0 18px 46px rgba(0, 0, 0, 0.28)',
+                overflow: 'hidden',
+                userSelect: toolMode === 'select' || toolMode === 'highlight' ? 'text' : 'none',
+              }}
+            >
+              <canvas
+                ref={canvasRef}
+                style={{
+                  display: 'block',
+                  filter: pageFilter,
+                  transition: 'filter 0.2s ease',
+                }}
+              />
+
+              <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
+                {pageMarks.map((m) =>
+                  m.rects.map((r, ri) => (
+                    <div
+                      key={`${m.id}-${ri}`}
+                      style={{
+                        position: 'absolute',
+                        left: `${r.x * 100}%`,
+                        top: `${r.y * 100}%`,
+                        width: `${r.w * 100}%`,
+                        height: `${r.h * 100}%`,
+                        background: m.kind === 'highlight' ? COLOR_MAP[m.color]?.fill : 'transparent',
+                        borderBottom: m.kind === 'underline' ? `2.5px solid ${COLOR_MAP[m.color]?.hex}` : 'none',
+                        borderRadius: 2,
+                      }}
+                    />
+                  )),
+                )}
+              </div>
+
+              <div
+                ref={textLayerRef}
+                className="pdf-text-layer"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  zIndex: 3,
+                  pointerEvents: toolMode === 'select' || toolMode === 'highlight' ? 'auto' : 'none',
+                }}
+              />
+
+              <svg
+                ref={svgRef}
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                onPointerDown={onSvgPointerDown}
+                onPointerMove={onSvgPointerMove}
+                onPointerUp={onSvgPointerUp}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  zIndex: 4,
+                  touchAction: toolMode === 'pen' || toolMode === 'eraser' ? 'none' : 'auto',
+                  pointerEvents: toolMode === 'pen' || toolMode === 'eraser' ? 'auto' : 'none',
+                  cursor: toolMode === 'pen' ? 'crosshair' : toolMode === 'eraser' ? 'cell' : 'default',
+                }}
+              >
+                {pageStrokes.map((s) => (
+                  <polyline
+                    key={s.id}
+                    fill="none"
+                    stroke={COLOR_MAP[s.color]?.hex || '#ef4444'}
+                    strokeWidth={0.45}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={s.points.map(([x, y]) => `${x * 100},${y * 100}`).join(' ')}
+                  />
+                ))}
+                {liveStroke && (
+                  <polyline
+                    fill="none"
+                    stroke={COLOR_MAP[activeColor]?.hex || '#ef4444'}
+                    strokeWidth={0.45}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={liveStroke.map(([x, y]) => `${x * 100},${y * 100}`).join(' ')}
+                  />
+                )}
+              </svg>
+            </div>
+          )}
+        </section>
+
+        {/* RIGHT RAIL: Marking Tools (Select, Highlight, Pen, Eraser, Colors) */}
+        <aside className="reader-rail reader-rail-right card">
+          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--mut)' }}>
+            Marking Tools
+          </div>
+
+          <div className="reader-tool-list">
             {(
               [
-                { id: 'select', label: 'Select', icon: MousePointer2 },
+                { id: 'select', label: 'Select Text', icon: MousePointer2 },
                 { id: 'highlight', label: 'Highlight', icon: Highlighter },
-                { id: 'pen', label: 'Pen', icon: Pen },
+                { id: 'pen', label: 'Freehand Pen', icon: Pen },
                 { id: 'eraser', label: 'Eraser', icon: Eraser },
               ] as const
             ).map((t) => {
@@ -583,253 +768,47 @@ export default function BookReaderPage() {
                   key={t.id}
                   type="button"
                   onClick={() => setToolMode(t.id)}
-                  className={`btn btn-sm btn-pill ${on ? 'btn-primary' : 'btn-ghost'}`}
-                  style={{ height: 28, padding: '0 10px', fontSize: 12 }}
+                  className={`btn btn-sm btn-pill ${on ? 'btn-primary' : 'btn-soft'}`}
+                  style={{ justifyContent: 'flex-start', height: 36, padding: '0 14px' }}
                 >
-                  <Icon size={13} />
+                  <Icon size={15} />
                   <span>{t.label}</span>
                 </button>
               );
             })}
           </div>
 
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 4px' }}>
-            {COLORS.map((c) => (
-              <button
-                key={c.key}
-                type="button"
-                title={c.label}
-                onClick={() => setActiveColor(c.key)}
-                style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: '50%',
-                  background: c.hex,
-                  border: activeColor === c.key ? '2px solid var(--fg)' : '2px solid transparent',
-                  transform: activeColor === c.key ? 'scale(1.15)' : 'scale(1)',
-                  transition: 'transform 0.15s ease',
-                }}
-              />
-            ))}
-          </div>
-        </div>
+          <div style={{ height: 1, background: 'var(--line)' }} />
 
-        {/* Zoom, Theme, Bookmark & Marks Drawer */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm btn-pill"
-            onClick={() => setScale((s) => Math.max(0.75, Number((s - 0.15).toFixed(2))))}
-            title="Zoom out"
-          >
-            <ZoomOut size={14} />
-          </button>
-          <span className="mono" style={{ fontSize: 12, minWidth: 40, textAlign: 'center' }}>
-            {Math.round(scale * 100)}%
-          </span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm btn-pill"
-            onClick={() => setScale((s) => Math.min(2.1, Number((s + 0.15).toFixed(2))))}
-            title="Zoom in"
-          >
-            <ZoomIn size={14} />
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm btn-pill"
-            onClick={() =>
-              setTheme((t) => (t === 'light' ? 'sepia' : t === 'sepia' ? 'dark' : 'light'))
-            }
-            title={`Reading theme: ${theme}`}
-          >
-            {theme === 'dark' ? <Moon size={14} /> : <Sun size={14} />}
-            <span style={{ textTransform: 'capitalize', fontSize: 12 }}>{theme}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleBookmark}
-            className={`btn btn-sm btn-pill ${isBookmarked ? 'btn-primary' : 'btn-soft'}`}
-            title="Bookmark this page"
-          >
-            <Bookmark size={14} fill={isBookmarked ? 'currentColor' : 'none'} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowDrawer((v) => !v)}
-            className={`btn btn-sm btn-pill ${showDrawer ? 'btn-primary' : 'btn-soft'}`}
-          >
-            <ListChecks size={14} />
-            <span>Marks ({marks.length + bookmarks.length})</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main PDF Page Stage */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-        {loadingPdf ? (
-          <div className="card" style={{ padding: 48, display: 'flex', alignItems: 'center', gap: 12, color: 'var(--mut)' }}>
-            <Loader2 size={20} className="spin" />
-            <span>Opening book PDF...</span>
-          </div>
-        ) : pdfError ? (
-          <div className="card" style={{ padding: 36, color: '#ef4444' }}>
-            {pdfError}
-          </div>
-        ) : (
-          <div
-            ref={pageBoxRef}
-            onMouseUp={handleTextMouseUp}
-            style={{
-              position: 'relative',
-              background: '#fff',
-              borderRadius: 12,
-              boxShadow: '0 14px 40px rgba(0, 0, 0, 0.24)',
-              overflow: 'hidden',
-              userSelect: toolMode === 'select' || toolMode === 'highlight' ? 'text' : 'none',
-            }}
-          >
-            <canvas
-              ref={canvasRef}
-              style={{
-                display: 'block',
-                filter: pageFilter,
-                transition: 'filter 0.2s ease',
-              }}
-            />
-
-            {/* Saved Text Highlights & Underlines */}
-            <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
-              {pageMarks.map((m) =>
-                m.rects.map((r, ri) => (
-                  <div
-                    key={`${m.id}-${ri}`}
-                    style={{
-                      position: 'absolute',
-                      left: `${r.x * 100}%`,
-                      top: `${r.y * 100}%`,
-                      width: `${r.w * 100}%`,
-                      height: `${r.h * 100}%`,
-                      background: m.kind === 'highlight' ? COLOR_MAP[m.color]?.fill : 'transparent',
-                      borderBottom: m.kind === 'underline' ? `2.5px solid ${COLOR_MAP[m.color]?.hex}` : 'none',
-                      borderRadius: 2,
-                    }}
-                  />
-                )),
-              )}
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--mut)', marginBottom: 8 }}>
+              Ink Color
             </div>
-
-            {/* Selectable PDF Text Layer */}
-            <div
-              ref={textLayerRef}
-              className="pdf-text-layer"
-              style={{
-                position: 'absolute',
-                inset: 0,
-                zIndex: 3,
-                pointerEvents: toolMode === 'select' || toolMode === 'highlight' ? 'auto' : 'none',
-              }}
-            />
-
-            {/* Freehand Pen / Eraser SVG Overlay */}
-            <svg
-              ref={svgRef}
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              onPointerDown={onSvgPointerDown}
-              onPointerMove={onSvgPointerMove}
-              onPointerUp={onSvgPointerUp}
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                zIndex: 4,
-                touchAction: toolMode === 'pen' || toolMode === 'eraser' ? 'none' : 'auto',
-                pointerEvents: toolMode === 'pen' || toolMode === 'eraser' ? 'auto' : 'none',
-                cursor: toolMode === 'pen' ? 'crosshair' : toolMode === 'eraser' ? 'cell' : 'default',
-              }}
-            >
-              {pageStrokes.map((s) => (
-                <polyline
-                  key={s.id}
-                  fill="none"
-                  stroke={COLOR_MAP[s.color]?.hex || '#ef4444'}
-                  strokeWidth={0.45}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={s.points.map(([x, y]) => `${x * 100},${y * 100}`).join(' ')}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {COLORS.map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  title={c.label}
+                  onClick={() => setActiveColor(c.key)}
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: '50%',
+                    background: c.hex,
+                    border: activeColor === c.key ? '2.5px solid var(--fg)' : '2px solid transparent',
+                    transform: activeColor === c.key ? 'scale(1.15)' : 'scale(1)',
+                    transition: 'transform 0.15s ease',
+                  }}
                 />
               ))}
-              {liveStroke && (
-                <polyline
-                  fill="none"
-                  stroke={COLOR_MAP[activeColor]?.hex || '#ef4444'}
-                  strokeWidth={0.45}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={liveStroke.map(([x, y]) => `${x * 100},${y * 100}`).join(' ')}
-                />
-              )}
-            </svg>
+            </div>
           </div>
-        )}
 
-        {/* Bottom Page Navigator */}
-        {totalPages > 0 && (
-          <div
-            className="card"
-            style={{
-              padding: '8px 14px',
-              borderRadius: 999,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 10,
-              marginBottom: 20,
-            }}
-          >
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm btn-pill"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              <ChevronLeft size={16} />
-              <span>Prev</span>
-            </button>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const n = Number(pageInput);
-                if (n >= 1 && n <= totalPages) setPage(n);
-              }}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}
-            >
-              <span>Page</span>
-              <input
-                className="inp mono"
-                value={pageInput}
-                onChange={(e) => setPageInput(e.target.value)}
-                style={{ width: 54, height: 30, textAlign: 'center', padding: '0 6px', borderRadius: 8 }}
-              />
-              <span style={{ color: 'var(--mut)' }}>of {totalPages}</span>
-            </form>
-
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm btn-pill"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              <span>Next</span>
-              <ChevronRight size={16} />
-            </button>
+          <div style={{ fontSize: 12, color: 'var(--mut)', lineHeight: 1.45 }}>
+            Tip: Select text for Highlight, Underline, Note, or Bangla translation.
           </div>
-        )}
+        </aside>
       </div>
 
       {/* Floating Text Selection Popover */}
@@ -887,7 +866,7 @@ export default function BookReaderPage() {
         </div>
       )}
 
-      {/* Quick Bangla Translation Toast Card */}
+      {/* Quick Bangla Translation Card */}
       {translation && (
         <div
           className="card"
@@ -920,7 +899,7 @@ export default function BookReaderPage() {
             position: 'fixed',
             inset: 0,
             zIndex: 90,
-            background: 'rgba(0,0,0,0.4)',
+            background: 'rgba(0,0,0,0.42)',
             display: 'flex',
             justifyContent: 'flex-end',
           }}
@@ -1014,7 +993,7 @@ export default function BookReaderPage() {
               )
             ) : bookmarks.length === 0 ? (
               <div style={{ fontSize: 13, color: 'var(--mut)', padding: '20px 0' }}>
-                Tap the Bookmark icon on any page to save it here.
+                Tap Bookmark Page to save pages here.
               </div>
             ) : (
               <div style={{ display: 'grid', gap: 8 }}>
@@ -1061,6 +1040,45 @@ export default function BookReaderPage() {
       )}
 
       <style jsx global>{`
+        .reader-shell {
+          display: grid;
+          grid-template-columns: 225px minmax(0, 1fr) 215px;
+          gap: 18px;
+          align-items: start;
+        }
+        .reader-rail {
+          position: sticky;
+          top: 74px;
+          padding: 16px;
+          border-radius: 20px;
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          backdrop-filter: blur(18px);
+        }
+        .reader-tool-list {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .reader-stage {
+          display: flex;
+          justify-content: center;
+          align-items: flex-start;
+          min-width: 0;
+        }
+        @media (max-width: 1120px) {
+          .reader-shell {
+            grid-template-columns: 1fr;
+          }
+          .reader-rail {
+            position: static;
+          }
+          .reader-tool-list {
+            flex-direction: row;
+            flex-wrap: wrap;
+          }
+        }
         .pdf-text-layer {
           overflow: hidden;
           opacity: 0.25;
