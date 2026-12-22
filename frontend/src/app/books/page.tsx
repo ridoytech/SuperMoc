@@ -16,6 +16,7 @@ interface BookItem {
   accentBg: string;
   description: string;
   pdfUrl: string;
+  coverImageUrl?: string;
   sizeLabel: string;
   lastPage: number;
   totalPages: number;
@@ -24,9 +25,13 @@ interface BookItem {
 }
 
 function RealBookCover({ book }: { book: BookItem }) {
-  const [coverSrc, setCoverSrc] = useState<string | null>(null);
+  const [coverSrc, setCoverSrc] = useState<string | null>(book.coverImageUrl || null);
 
   useEffect(() => {
+    if (book.coverImageUrl) {
+      setCoverSrc(book.coverImageUrl);
+      return;
+    }
     let cancelled = false;
     const cacheKey = `supermoc_book_cover_v1_${book.slug}`;
     try {
@@ -72,7 +77,7 @@ function RealBookCover({ book }: { book: BookItem }) {
     return () => {
       cancelled = true;
     };
-  }, [book.slug]);
+  }, [book.slug, book.coverImageUrl]);
 
   return (
     <div

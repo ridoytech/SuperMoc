@@ -268,10 +268,10 @@ export default function BookReaderPage() {
         const pdfPage = await pdfDoc.getPage(page);
         if (cancelled) return;
 
-        const containerW = Math.max(280, (stageRef.current?.clientWidth || 720) - 24);
+        const containerW = Math.max(280, (stageRef.current?.clientWidth || 780) - 16);
         const baseVp = pdfPage.getViewport({ scale: 1 });
         const fitScale = containerW / baseVp.width;
-        const effectiveScale = window.innerWidth < 960 ? Math.min(scale, fitScale) : Math.min(scale, fitScale * 1.04);
+        const effectiveScale = window.innerWidth < 960 ? Math.min(scale, fitScale) : fitScale * (scale / 1.15);
         const viewport = pdfPage.getViewport({ scale: effectiveScale });
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -519,7 +519,7 @@ export default function BookReaderPage() {
         : 'none';
 
   return (
-    <main className="page" style={{ maxWidth: 1360, paddingTop: 12 }}>
+    <main className="page reader-page" style={{ maxWidth: '100%', padding: '12px 12px 28px' }}>
       <div className="reader-shell">
         {/* LEFT RAIL: Book info, Page Nav, Zoom, Theme, Bookmarks */}
         <aside className="reader-rail reader-rail-left card">
@@ -1042,30 +1042,33 @@ export default function BookReaderPage() {
       <style jsx global>{`
         .reader-shell {
           display: grid;
-          grid-template-columns: 225px minmax(0, 1fr) 215px;
-          gap: 18px;
+          grid-template-columns: 186px minmax(0, 1fr) 172px;
+          gap: 12px;
           align-items: start;
+          width: 100%;
         }
         .reader-rail {
           position: sticky;
-          top: 74px;
-          padding: 16px;
-          border-radius: 20px;
+          top: 68px;
+          padding: 13px 12px;
+          border-radius: 18px;
           display: flex;
           flex-direction: column;
-          gap: 14px;
+          gap: 11px;
           backdrop-filter: blur(18px);
         }
         .reader-tool-list {
           display: flex;
           flex-direction: column;
-          gap: 8px;
+          gap: 7px;
         }
         .reader-stage {
           display: flex;
           justify-content: center;
           align-items: flex-start;
           min-width: 0;
+          overflow-x: auto;
+          padding: 2px 4px 18px;
         }
         @media (max-width: 1120px) {
           .reader-shell {

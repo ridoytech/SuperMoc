@@ -12,6 +12,7 @@ export interface LibraryBookMeta {
   accentBg: string;
   description: string;
   pdfUrl: string;
+  coverImageUrl?: string;
   sizeLabel: string;
 }
 
@@ -25,6 +26,7 @@ export const BOOKS_CATALOG: LibraryBookMeta[] = [
     accentBg: 'linear-gradient(145deg, #991b1b 0%, #ef4444 100%)',
     description: 'A sharp allegorical novella on power, language, and society — great for IELTS reading stamina and vocabulary.',
     pdfUrl: 'https://res.cloudinary.com/dfzhgjtcb/raw/upload/v1797946541/supermoc/books/animal-farm.pdf',
+    coverImageUrl: 'https://res.cloudinary.com/dfzhgjtcb/image/upload/v1797950943/supermoc/book-covers/animal-farm_cover.jpg',
     sizeLabel: '119 KB',
   },
   {
@@ -36,6 +38,7 @@ export const BOOKS_CATALOG: LibraryBookMeta[] = [
     accentBg: 'linear-gradient(145deg, #1e3a8a 0%, #3b82f6 100%)',
     description: 'Twelve classic detective stories rich in formal British phrasing, deduction, and narrative detail.',
     pdfUrl: 'https://res.cloudinary.com/dfzhgjtcb/raw/upload/v1797946542/supermoc/books/sherlock-holmes.pdf',
+    coverImageUrl: 'https://res.cloudinary.com/dfzhgjtcb/image/upload/v1797950951/supermoc/book-covers/sherlock-holmes_cover.jpg',
     sizeLabel: '1.1 MB',
   },
   {
@@ -47,6 +50,7 @@ export const BOOKS_CATALOG: LibraryBookMeta[] = [
     accentBg: 'linear-gradient(145deg, #92400e 0%, #f59e0b 100%)',
     description: 'Mark Twain’s timeless coming-of-age novel full of lively dialogue and descriptive storytelling.',
     pdfUrl: 'https://res.cloudinary.com/dfzhgjtcb/raw/upload/v1797946544/supermoc/books/tom-sawyer.pdf',
+    coverImageUrl: 'https://res.cloudinary.com/dfzhgjtcb/image/upload/v1797950960/supermoc/book-covers/tom-sawyer_cover.jpg',
     sizeLabel: '882 KB',
   },
   {
@@ -58,6 +62,7 @@ export const BOOKS_CATALOG: LibraryBookMeta[] = [
     accentBg: 'linear-gradient(145deg, #4c1d95 0%, #8b5cf6 100%)',
     description: 'H. G. Wells’s pioneering sci-fi novella exploring evolution, time, and human civilization.',
     pdfUrl: 'https://res.cloudinary.com/dfzhgjtcb/raw/upload/v1797946545/supermoc/books/the-time-machine.pdf',
+    coverImageUrl: 'https://res.cloudinary.com/dfzhgjtcb/image/upload/v1797950970/supermoc/book-covers/the-time-machine_cover.jpg',
     sizeLabel: '387 KB',
   },
   {
