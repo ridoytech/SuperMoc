@@ -120,6 +120,11 @@ export class PracticeController {
     });
   }
 
+  @Post('items/:id/suggest')
+  suggestSentences(@Param('id', ParseIntPipe) id: number) {
+    return this.practiceService.suggestSentences(id);
+  }
+
   @Post('items/:id/complete')
   completeItem(
     @Param('id', ParseIntPipe) id: number,

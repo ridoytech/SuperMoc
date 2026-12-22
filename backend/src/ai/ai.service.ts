@@ -739,6 +739,64 @@ export class AiService {
     throw new Error('Sentence check failed to return valid JSON');
   }
 
+  async suggestPracticeSentences(params: {
+    kind: 'VOCABULARY' | 'PARAPHRASE';
+    promptText: string;
+    targetText: string;
+    banglaMeaning?: string | null;
+    synonyms?: string | null;
+    exampleNote?: string | null;
+  }): Promise<{ suggestions: Array<{ en: string; bn: string }> }> {
+    const prompt =
+      `Give 3 natural, clear, IELTS Band 7-8 example sentences for a student practicing "${params.targetText}".\n` +
+      `Mode: ${params.kind}\n` +
+      `Meaning (Bangla): ${params.banglaMeaning || '(n/a)'}\n` +
+      (params.exampleNote ? `Part of speech / Note: ${params.exampleNote}\n` : '') +
+      (params.synonyms ? `Synonyms: ${params.synonyms}\n` : '') +
+      `Rules:\n` +
+      `- Every sentence MUST literally include the exact word/phrase "${params.targetText}" (natural form).\n` +
+      `- Keep each sentence 9–16 words long, practical for IELTS Speaking/Writing, and easy to remember.\n` +
+      `- Include a natural 1-line Bangla translation for each.\n` +
+      `Return ONLY valid JSON: {"suggestions":[{"en":"...","bn":"..."},{"en":"...","bn":"..."},{"en":"...","bn":"..."}]}`;
+
+    try {
+      const raw = await this.callGroqOrFallback(
+        [
+          { role: 'system', content: 'You are a helpful IELTS vocabulary tutor. Return ONLY valid JSON.' },
+          { role: 'user', content: prompt },
+        ],
+        true,
+        700,
+        0.55,
+      );
+      const parsed = this.parseJsonSafe(raw);
+      if (Array.isArray(parsed?.suggestions) && parsed.suggestions.length > 0) {
+        return {
+          suggestions: parsed.suggestions
+            .slice(0, 3)
+            .map((s: any) => ({
+              en: String(s?.en || '').trim(),
+              bn: String(s?.bn || '').trim(),
+            }))
+            .filter((s: { en: string; bn: string }) => s.en.length > 0),
+        };
+      }
+    } catch {}
+
+    return {
+      suggestions: [
+        {
+          en: `Good teachers always ${params.targetText.toLowerCase()} students to think independently.`,
+          bn: 'ভালো শিক্ষকরা সবসময় শিক্ষার্থীদের স্বাধীনভাবে চিন্তা করতে সহায়তা করেন।',
+        },
+        {
+          en: `In modern society, technology can ${params.targetText.toLowerCase()} the quality of daily life.`,
+          bn: 'আধুনিক সমাজে প্রযুক্তি দৈনন্দিন জীবনের মান উন্নত করতে পারে।',
+        },
+      ],
+    };
+  }
+
   private getGroqKey(): string {
     return (this.config.get<string>('GROQ_API_KEY') || '').trim();
   }

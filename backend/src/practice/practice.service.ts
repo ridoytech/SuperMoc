@@ -500,6 +500,22 @@ export class PracticeService {
     return this.runSentenceValidation(item, params.writtenSentence);
   }
 
+  async suggestSentences(itemId: number) {
+    const item = await this.prisma.practiceItem.findUnique({
+      where: { id: itemId },
+      include: { deck: true },
+    });
+    if (!item) throw new NotFoundException('Practice item not found');
+    return this.ai.suggestPracticeSentences({
+      kind: item.deck.kind,
+      promptText: item.promptText,
+      targetText: item.targetText,
+      banglaMeaning: item.banglaMeaning,
+      synonyms: item.synonyms,
+      exampleNote: item.exampleNote,
+    });
+  }
+
   async completePracticeItem(params: {
     itemId: number;
     userId: number;

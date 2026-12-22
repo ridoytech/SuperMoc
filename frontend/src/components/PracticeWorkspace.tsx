@@ -145,6 +145,8 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
   const [writtenSentence, setWrittenSentence] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [checkingSentence, setCheckingSentence] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestions, setSuggestions] = useState<Array<{ en: string; bn: string }>>([]);
   const [sentenceFeedback, setSentenceFeedback] = useState<{
     valid: boolean;
     issue: string;
@@ -262,6 +264,7 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
 
   useEffect(() => {
     setSentenceFeedback(null);
+    setSuggestions([]);
     if (currentItem) {
       setTypedWord(currentItem.completed ? currentItem.typedWord : '');
       setWrittenSentence(currentItem.completed ? currentItem.writtenSentence : '');
@@ -333,6 +336,22 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
       toast.error(err?.message || 'Unable to verify sentence right now.');
     } finally {
       setCheckingSentence(false);
+    }
+  }
+
+  async function handleSuggestSentences() {
+    if (!currentItem || suggesting) return;
+    setSuggesting(true);
+    try {
+      const res = await apiFetch<{ suggestions: Array<{ en: string; bn: string }> }>(
+        `/practice/items/${currentItem.id}/suggest`,
+        { method: 'POST' },
+      );
+      setSuggestions(Array.isArray(res?.suggestions) ? res.suggestions : []);
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not suggest sentences right now.');
+    } finally {
+      setSuggesting(false);
     }
   }
 
@@ -1200,6 +1219,16 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                               : 'Min 3 words + target'}
                       </span>
                     )}
+                    <button
+                      type="button"
+                      disabled={suggesting}
+                      onClick={handleSuggestSentences}
+                      className="btn btn-soft btn-sm btn-pill"
+                      style={{ padding: '4px 10px', fontSize: 12 }}
+                    >
+                      {suggesting ? <Loader2 size={12} className="spin" /> : <Sparkles size={12} />}
+                      <span>{suggesting ? 'Thinking...' : 'Suggest'}</span>
+                    </button>
                     {isSentenceReady && (
                       <button
                         type="button"
@@ -1236,6 +1265,65 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                   }
                   required
                 />
+
+                {suggestions.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: 12,
+                      borderRadius: 14,
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--line)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--a)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <Sparkles size={13} />
+                        Suggested Sentences (click Use or adapt your own)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSuggestions([])}
+                        style={{ fontSize: 11.5, color: 'var(--mut)' }}
+                      >
+                        Hide
+                      </button>
+                    </div>
+                    {suggestions.map((s, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          padding: '9px 11px',
+                          borderRadius: 10,
+                          background: 'var(--surface)',
+                          border: '1px solid var(--line)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.4 }}>{s.en}</div>
+                          {s.bn && <div style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>{s.bn}</div>}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWrittenSentence(s.en);
+                            setSentenceFeedback(null);
+                          }}
+                          className="btn btn-primary btn-sm btn-pill"
+                          style={{ flex: 'none', padding: '4px 11px', fontSize: 12 }}
+                        >
+                          Use
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {sentenceFeedback && !sentenceFeedback.valid && (
                   <div
@@ -1728,6 +1816,65 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                   placeholder="e.g. Urban centers are widely perceived as overly congested."
                   required
                 />
+
+                {suggestions.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: 12,
+                      borderRadius: 14,
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--line)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--a)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <Sparkles size={13} />
+                        Suggested Sentences (click Use or adapt your own)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSuggestions([])}
+                        style={{ fontSize: 11.5, color: 'var(--mut)' }}
+                      >
+                        Hide
+                      </button>
+                    </div>
+                    {suggestions.map((s, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          padding: '9px 11px',
+                          borderRadius: 10,
+                          background: 'var(--surface)',
+                          border: '1px solid var(--line)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.4 }}>{s.en}</div>
+                          {s.bn && <div style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>{s.bn}</div>}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWrittenSentence(s.en);
+                            setSentenceFeedback(null);
+                          }}
+                          className="btn btn-primary btn-sm btn-pill"
+                          style={{ flex: 'none', padding: '4px 11px', fontSize: 12 }}
+                        >
+                          Use
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
