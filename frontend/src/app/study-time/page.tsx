@@ -23,6 +23,7 @@ import {
   useStudyTimeTracker,
 } from '@/components/StudyTimeModal';
 import { EASE_APPLE } from '@/components/MotionPrimitives';
+import { useConfirm, useToast } from '@/components/UiFeedback';
 
 const GOAL_OPTIONS = [4, 6, 8, 10];
 
@@ -90,6 +91,8 @@ function StudyRing({
 
 export default function StudyTimePage() {
   const router = useRouter();
+  const confirmDialog = useConfirm();
+  const toast = useToast();
   const [userId, setUserId] = useState<number | null>(null);
   const [goalHours, setGoalHours] = useState(8);
   const [rangeDays, setRangeDays] = useState<7 | 14>(7);
@@ -183,11 +186,17 @@ export default function StudyTimePage() {
     }
   }
 
-  function handleResetToday() {
-    if (typeof window !== 'undefined' && !window.confirm("Reset today's study timer back to 0?")) {
-      return;
-    }
+  async function handleResetToday() {
+    const ok = await confirmDialog({
+      title: "Reset today's timer?",
+      message: "This will clear today's tracked study time back to 0s. Previous days stay saved.",
+      confirmLabel: 'Reset Timer',
+      cancelLabel: 'Cancel',
+      destructive: true,
+    });
+    if (!ok) return;
     resetToday();
+    toast.success("Today's study timer has been reset.");
   }
 
   return (
@@ -395,13 +404,14 @@ export default function StudyTimePage() {
             <span
               style={{
                 position: 'absolute',
-                right: 0,
+                left: 0,
                 top: -18,
                 fontSize: 10.5,
                 fontWeight: 700,
                 color: '#22c55e',
                 background: 'var(--surface-2)',
-                padding: '0 4px',
+                padding: '0 5px',
+                borderRadius: 4,
               }}
             >
               {goalHours}h Goal
