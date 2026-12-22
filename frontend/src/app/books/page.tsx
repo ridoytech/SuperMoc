@@ -83,13 +83,14 @@ function RealBookCover({ book }: { book: BookItem }) {
     <div
       style={{
         position: 'relative',
-        width: '100%',
-        aspectRatio: '3 / 4.15',
-        borderRadius: 14,
+        width: 108,
+        height: 152,
+        borderRadius: 12,
         overflow: 'hidden',
+        flex: 'none',
         background: coverSrc ? '#ffffff' : book.accentBg,
         boxShadow:
-          '0 14px 30px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.12)',
+          '0 10px 22px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.12)',
       }}
     >
       {coverSrc ? (
@@ -243,8 +244,8 @@ export default function BooksLibraryPage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(225px, 1fr))',
-            gap: 20,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+            gap: 16,
           }}
         >
           {filtered.map((book, idx) => {
@@ -262,67 +263,68 @@ export default function BooksLibraryPage() {
                 className="card"
                 style={{
                   padding: 16,
-                  borderRadius: 22,
+                  borderRadius: 20,
                   display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: 14,
+                  gap: 16,
+                  alignItems: 'stretch',
                 }}
               >
-                <div>
-                  <Link href={`/books/${book.slug}`} style={{ display: 'block', marginBottom: 14 }}>
-                    <RealBookCover book={book} />
-                  </Link>
+                <Link href={`/books/${book.slug}`} style={{ display: 'block', flex: 'none' }}>
+                  <RealBookCover book={book} />
+                </Link>
 
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
-                    <span className="badge neutral" style={{ fontSize: 10.5, padding: '2px 8px' }}>
-                      {book.category}
-                    </span>
-                    <span style={{ fontSize: 11, color: 'var(--mut)' }}>{book.sizeLabel}</span>
+                <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
+                      <span className="badge neutral" style={{ fontSize: 10.5, padding: '2px 8px' }}>
+                        {book.category}
+                      </span>
+                      <span style={{ fontSize: 11, color: 'var(--mut)' }}>{book.sizeLabel}</span>
+                    </div>
+
+                    <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, lineHeight: 1.25, letterSpacing: '-0.015em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                      {book.title}
+                    </h2>
+                    <div style={{ fontSize: 12.5, color: 'var(--mut)', marginTop: 2 }}>{book.author}</div>
+
+                    <div style={{ display: 'flex', gap: 12, marginTop: 7, fontSize: 11.5, color: 'var(--mut)' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <Bookmark size={12} />
+                        {book.bookmarksCount}
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <Highlighter size={12} />
+                        {book.marksCount} marks
+                      </span>
+                    </div>
                   </div>
 
-                  <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, lineHeight: 1.28, letterSpacing: '-0.015em' }}>
-                    {book.title}
-                  </h2>
-                  <div style={{ fontSize: 12.5, color: 'var(--mut)', marginTop: 2 }}>{book.author}</div>
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--mut)', marginBottom: 5 }}>
+                      <span>{started ? `Page ${book.lastPage}${book.totalPages ? ` / ${book.totalPages}` : ''}` : 'Not started'}</span>
+                      {book.totalPages > 0 && <span className="mono">{pct}%</span>}
+                    </div>
+                    <div style={{ height: 4, borderRadius: 999, background: 'var(--surface-2)', overflow: 'hidden', marginBottom: 10 }}>
+                      <div
+                        style={{
+                          width: `${pct}%`,
+                          height: '100%',
+                          borderRadius: 999,
+                          background: 'var(--a)',
+                          transition: 'width 0.3s ease',
+                        }}
+                      />
+                    </div>
 
-                  <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 11.5, color: 'var(--mut)' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <Bookmark size={12} />
-                      {book.bookmarksCount}
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <Highlighter size={12} />
-                      {book.marksCount} marks
-                    </span>
+                    <Link
+                      href={`/books/${book.slug}`}
+                      className="btn btn-primary btn-full btn-sm"
+                      style={{ borderRadius: 999, height: 34, fontWeight: 600 }}
+                    >
+                      <BookOpen size={14} />
+                      <span>{started && book.lastPage > 1 ? `Continue · P.${book.lastPage}` : 'Read Book'}</span>
+                    </Link>
                   </div>
-                </div>
-
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--mut)', marginBottom: 6 }}>
-                    <span>{started ? `Page ${book.lastPage}${book.totalPages ? ` of ${book.totalPages}` : ''}` : 'Not started'}</span>
-                    {book.totalPages > 0 && <span className="mono">{pct}%</span>}
-                  </div>
-                  <div style={{ height: 4, borderRadius: 999, background: 'var(--surface-2)', overflow: 'hidden', marginBottom: 12 }}>
-                    <div
-                      style={{
-                        width: `${pct}%`,
-                        height: '100%',
-                        borderRadius: 999,
-                        background: 'var(--a)',
-                        transition: 'width 0.3s ease',
-                      }}
-                    />
-                  </div>
-
-                  <Link
-                    href={`/books/${book.slug}`}
-                    className="btn btn-primary btn-full btn-sm"
-                    style={{ borderRadius: 999, height: 36, fontWeight: 600 }}
-                  >
-                    <BookOpen size={14} />
-                    <span>{started && book.lastPage > 1 ? `Continue · P.${book.lastPage}` : 'Read Book'}</span>
-                  </Link>
                 </div>
               </motion.div>
             );
