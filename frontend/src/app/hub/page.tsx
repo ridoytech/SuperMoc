@@ -30,7 +30,6 @@ export default function ModuleHubPage() {
     series7d: PracticeSeriesPoint[];
   } | null>(null);
   const [tenMinStatus, setTenMinStatus] = useState<'NONE' | 'OFFERED' | 'REQUESTED' | 'APPROVED' | 'REJECTED'>('NONE');
-  const [tenMinLectures, setTenMinLectures] = useState<any[]>([]);
   const [tenMinBusy, setTenMinBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [userName, setUserName] = useState('');
@@ -53,7 +52,6 @@ export default function ModuleHubPage() {
         if (c.stats) setStats(c.stats);
         if (c.practiceOverview) setPracticeOverview(c.practiceOverview);
         if (c.tenMinStatus) setTenMinStatus(c.tenMinStatus);
-        if (Array.isArray(c.tenMinLectures)) setTenMinLectures(c.tenMinLectures);
         setLoading(false);
       }
     } catch {}
@@ -71,20 +69,12 @@ export default function ModuleHubPage() {
         const attList = attemptData?.attempts || [];
         const stObj = attemptData?.stats || null;
         const st = tmStatus?.status || 'NONE';
-        let lecturesList: any[] = [];
 
         setTests(publicTests);
         setAttempts(attList);
         setStats(stObj);
         setPracticeOverview(pracData || null);
         setTenMinStatus(st);
-        if (st === 'APPROVED') {
-          try {
-            const mods = await apiFetch<any>(`/ten-min/modules?userId=${auth.id}`);
-            lecturesList = mods?.lectures || [];
-            setTenMinLectures(lecturesList);
-          } catch {}
-        }
 
         try {
           localStorage.setItem(
@@ -95,7 +85,6 @@ export default function ModuleHubPage() {
               stats: stObj,
               practiceOverview: pracData || null,
               tenMinStatus: st,
-              tenMinLectures: lecturesList,
             }),
           );
         } catch {}
@@ -295,64 +284,6 @@ export default function ModuleHubPage() {
                 )}
               </div>
             </div>
-
-            {tenMinStatus === 'APPROVED' && tenMinLectures.length > 0 && (
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                  gap: 12,
-                  marginTop: 16,
-                  paddingTop: 14,
-                  borderTop: '1px solid var(--line)',
-                }}
-              >
-                {tenMinLectures.map((lec) => {
-                  const totalItems = (lec.categories || []).reduce((s: number, c: any) => s + (c.tests?.length || 0), 0);
-                  return (
-                    <Link
-                      key={lec.id}
-                      href={`/ten-minute?lecture=${lec.id}`}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        gap: 10,
-                        padding: '14px 16px',
-                        borderRadius: 14,
-                        background: 'var(--surface-2)',
-                        border: '1px solid var(--line)',
-                        color: 'var(--fg)',
-                        minHeight: 92,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                          <CheckCircle2 size={15} color={TEN_MIN_RED} style={{ flexShrink: 0 }} />
-                          <strong style={{ fontSize: 14.5, lineHeight: 1.3, color: 'var(--fg)' }}>{lec.title}</strong>
-                        </div>
-                        <span
-                          className="badge tnum"
-                          style={{
-                            background: TEN_MIN_RED_SOFT,
-                            color: TEN_MIN_RED,
-                            borderColor: TEN_MIN_RED_BORDER,
-                            fontWeight: 600,
-                            flexShrink: 0,
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {totalItems} sets →
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 12.5, lineHeight: 1.4, color: 'var(--mut)', paddingLeft: 23 }}>
-                        {(lec.categories || []).map((c: any) => `${c.label} (${c.tests?.length || 0})`).join(' · ')}
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
           </div>
         </motion.section>
       )}
