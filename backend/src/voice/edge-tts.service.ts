@@ -35,15 +35,15 @@ export const EDGE_NEURAL_VOICES: EdgeVoiceOption[] = [
   },
   {
     id: 'bn-female',
-    label: 'Nabanita (Bangla Female)',
-    edgeVoice: 'bn-BD-NabanitaNeural',
-    lang: 'bn-BD',
+    label: 'Tanishaa (Bangla Natural)',
+    edgeVoice: 'bn-IN-TanishaaNeural',
+    lang: 'bn-IN',
   },
   {
     id: 'bn-male',
-    label: 'Pradeep (Bangla Male)',
-    edgeVoice: 'bn-BD-PradeepNeural',
-    lang: 'bn-BD',
+    label: 'Bashkar (Bangla Male)',
+    edgeVoice: 'bn-IN-BashkarNeural',
+    lang: 'bn-IN',
   },
 ];
 
@@ -77,9 +77,9 @@ export class EdgeTtsService {
     const tts = new EdgeTTS({
       voice: opt.edgeVoice,
       lang: opt.lang,
-      outputFormat: 'audio-24khz-48kbitrate-mono-mp3',
-      rate: '+4%',
-      timeout: 4500,
+      outputFormat: 'audio-24khz-96kbitrate-mono-mp3',
+      rate: opt.id.startsWith('bn-') ? '+0%' : '+2%',
+      timeout: 5500,
     });
 
     const chunks: Buffer[] = [];

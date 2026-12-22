@@ -460,8 +460,8 @@ export default function VoiceAssistantWorkspace() {
     { id: 'uk-female', label: 'Sonia (UK IELTS Examiner)', available: true },
     { id: 'us-male', label: 'Andrew (US Warm Male)', available: true },
     { id: 'uk-male', label: 'Ryan (UK British Male)', available: true },
-    { id: 'bn-female', label: 'Nabanita (Bangla Female)', available: true },
-    { id: 'bn-male', label: 'Pradeep (Bangla Male)', available: true },
+    { id: 'bn-female', label: 'Tanishaa (Bangla Natural)', available: true },
+    { id: 'bn-male', label: 'Bashkar (Bangla Male)', available: true },
     BROWSER_VOICE_OPTION,
   ]);
   const [selectedVoiceId, setSelectedVoiceId] = useState('us-female');

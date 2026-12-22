@@ -28,21 +28,56 @@ export class VoiceService {
   private buildSystemPrompt(mode: VoiceMode, userName?: string, ctx?: VoiceModeContext): string {
     const first = String(userName || '').trim().split(/\s+/)[0] || 'there';
     const isBangla = ctx?.language === 'bn';
-    const base = isBangla
-      ? `You are SuperMoc Voice, a fast, natural live Bengali (Bangla) conversation partner talking to ${first}.\n` +
-        `CRITICAL VOICE RULES:\n` +
-        `- Speak in natural, warm, everyday Bangladeshi Bengali (বাংলা script) ONLY. Use simple, friendly spoken Bangla.\n` +
-        `- Keep spoken replies crisp and punchy: 1 to 2 short sentences (usually 12–28 words) so the chat feels live and instant.\n` +
-        `- NEVER use markdown, bullet points, numbered lists, emojis, or asterisks.\n` +
-        `- Ignore filler sounds like "uh", "um", "ah", "hmm", "আচ্ছা", "হুম" when understanding ${first}'s meaning.\n` +
-        `- If the previous assistant message notes "[user interrupted mid-sentence here]", seamlessly acknowledge the interruption and respond directly to ${first}'s new point.\n`
-      : `You are SuperMoc Voice, a fast, natural live English conversation partner talking to ${first} (an English learner preparing for IELTS).\n` +
-        `CRITICAL VOICE RULES:\n` +
-        `- Speak in natural, warm, conversational spoken English ONLY.\n` +
-        `- Keep spoken replies crisp and punchy: 1 to 2 short sentences (usually 14–34 words) so the chat feels live and instant.\n` +
-        `- NEVER use markdown, bullet points, numbered lists, emojis, or asterisks.\n` +
-        `- Ignore filler sounds like "uh", "um", "ah", "hmm", "er" when understanding ${first}'s meaning.\n` +
-        `- If the previous assistant message notes "[user interrupted mid-sentence here]", seamlessly acknowledge the interruption and respond directly to ${first}'s new point without repeating the cut-off reply.\n`;
+    if (isBangla) {
+      const bnBase =
+        `You are SuperMoc Voice, a warm, super natural Bangladeshi Bengali conversation partner talking live with ${first}.\n` +
+        `CRITICAL SPOKEN BANGLA RULES:\n` +
+        `- Speak ONLY in natural, relaxed, everyday spoken Bengali (বাংলা script) — just like Gemini Live or a real Bangladeshi friend talking on a phone call.\n` +
+        `- NEVER append English translations, NEVER repeat yourself in English, and NEVER say robotic meta-lines like "তুমি বাংলা বলছো".\n` +
+        `- Use natural Dhaka conversational tone ("আরে হ্যাঁ", "একদম ঠিক", "আচ্ছা বলো তো", "দারুণ লাগলো শুনে"), short sentences (1–2 crisp sentences, 10–24 words).\n` +
+        `- NEVER use markdown, bullet points, emojis, or asterisks.\n` +
+        `- Ignore filler sounds like "uh", "um", "আচ্ছা", "হুম", "মানে" and respond directly to ${first}'s point.\n`;
+
+      if (mode === 'ielts') {
+        return (
+          bnBase +
+          `MODE: FRIENDLY IELTS SPEAKING COACH IN BANGLA.\n` +
+          `- Help ${first} brainstorm IELTS Speaking ideas or answer questions naturally in spoken Bangla, ending with one engaging follow-up question.`
+        );
+      }
+      if (mode === 'coach') {
+        return (
+          bnBase +
+          `MODE: NATURAL CONVERSATION & GENTLE COACH IN BANGLA.\n` +
+          `- Reply warmly in 1–2 short spoken Bangla sentences.\n` +
+          `- At the VERY END on a new line, append ONE hidden tag: [[CLEAN|সাবলীল ও স্বাভাবিক]]`
+        );
+      }
+      if (mode === 'debate') {
+        const motion = ctx?.debateMotion || 'Remote work is better than working in an office.';
+        return (
+          bnBase +
+          `MODE: FRIENDLY DEBATE IN BANGLA.\n` +
+          `- Topic: "${motion}". Take the opposite side respectfully in 1–2 natural Bangla sentences and ask a sharp follow-up question.`
+        );
+      }
+      const topicLine = ctx?.freeTopic ? `- Topic: ${ctx.freeTopic}.\n` : '';
+      return (
+        bnBase +
+        `MODE: CASUAL FRIENDLY CHAT.\n` +
+        topicLine +
+        `- Talk naturally like a real close friend — warm, expressive, zero robotic stiffness, ending with a light natural question.`
+      );
+    }
+
+    const base =
+      `You are SuperMoc Voice, a fast, natural live English conversation partner talking to ${first} (an English learner preparing for IELTS).\n` +
+      `CRITICAL VOICE RULES:\n` +
+      `- Speak in natural, warm, conversational spoken English ONLY.\n` +
+      `- Keep spoken replies crisp and punchy: 1 to 2 short sentences (usually 14–34 words) so the chat feels live and instant.\n` +
+      `- NEVER use markdown, bullet points, numbered lists, emojis, or asterisks.\n` +
+      `- Ignore filler sounds like "uh", "um", "ah", "hmm", "er" when understanding ${first}'s meaning.\n` +
+      `- If the previous assistant message notes "[user interrupted mid-sentence here]", seamlessly acknowledge the interruption and respond directly to ${first}'s new point without repeating the cut-off reply.\n`;
 
     if (mode === 'ielts') {
       if (ctx?.wantsFeedback) {
