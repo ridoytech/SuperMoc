@@ -361,8 +361,8 @@ function parseHiddenMetadata(raw: string): {
 }
 
 function isLikelyEcho(candidate: string, aiRecentText: string): boolean {
-  const candNorm = candidate.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  const aiNorm = aiRecentText.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const candNorm = candidate.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const aiNorm = aiRecentText.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!candNorm || !aiNorm) return false;
 
   if (aiNorm.includes(candNorm) && candNorm.split(' ').length >= 2) return true;
@@ -593,6 +593,7 @@ export default function VoiceAssistantWorkspace() {
 
   const streamAbortRef = useRef<AbortController | null>(null);
   const ttsStartedAtRef = useRef(0);
+  const lastTtsEndedAtRef = useRef(0);
   const activeUtteranceTextRef = useRef('');
   const spokenTextRef = useRef('');
   const liveAiTextRef = useRef('');
@@ -845,9 +846,16 @@ export default function VoiceAssistantWorkspace() {
 
         if (!combined) return;
 
-        // If AI is thinking or speaking, allow smooth Gemini-Live-style barge-in
+        // Ignore speaker echo in Vocab Quiz / Bangla recognition while AI is speaking or thinking
         if (phaseRef.current === 'speaking' || phaseRef.current === 'thinking') {
-          if (!autoInterruptRef.current) return;
+          if (rec.lang === 'bn-BD' || modeRef.current === 'vocab') {
+            resultCursorRef.current = ev.results.length;
+            return;
+          }
+          if (!autoInterruptRef.current) {
+            resultCursorRef.current = ev.results.length;
+            return;
+          }
           const aiContext = `${spokenTextRef.current} ${activeUtteranceTextRef.current} ${liveAiTextRef.current}`;
           if (isLikelyEcho(sessionChunk, aiContext) || isOnlyFiller(sessionChunk)) {
             return;
@@ -895,6 +903,12 @@ export default function VoiceAssistantWorkspace() {
           setLiveUserText(sessionChunk);
           setStatusHint('Interrupted — go ahead, listening to you...');
           scheduleDraftCommit(undefined, lastResultFinal);
+          return;
+        }
+
+        // Ignore lingering speaker echo tail right after TTS finishes
+        if (performance.now() - lastTtsEndedAtRef.current < 480) {
+          resultCursorRef.current = ev.results.length;
           return;
         }
 
@@ -1110,6 +1124,7 @@ export default function VoiceAssistantWorkspace() {
     } finally {
       drainingQueueRef.current = false;
       activeUtteranceTextRef.current = '';
+      lastTtsEndedAtRef.current = performance.now();
       if (streamDoneRef.current && callActiveRef.current && audioQueueRef.current.length === 0) {
         setPhaseSync(mutedRef.current ? 'muted' : 'listening');
         setStatusHint(
