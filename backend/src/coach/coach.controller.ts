@@ -30,6 +30,18 @@ export class CoachController {
     );
   }
 
+  @Post('attempts/:id/mistake-clips')
+  getMistakeClips(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body?: { force?: boolean; lang?: 'en' | 'bn' },
+  ) {
+    return this.coachService.getAttemptMistakeClips(
+      id,
+      Boolean(body?.force),
+      body?.lang === 'bn' ? 'bn' : 'en',
+    );
+  }
+
   @Get('nikolas/history')
   getNikolasHistory(@Query('userId') userId?: string) {
     return this.coachService.getNikolasHistory(Number(userId || 0));

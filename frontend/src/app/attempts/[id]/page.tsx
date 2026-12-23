@@ -450,6 +450,7 @@ export default function AttemptResultPage() {
       )}
 
       <AiCoachModalCard
+        attemptId={id}
         coach={coach}
         loading={coachLoading}
         translating={coachTranslating}

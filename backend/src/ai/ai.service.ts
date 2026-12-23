@@ -797,6 +797,128 @@ export class AiService {
     };
   }
 
+  async transcribeAudioWithTimestamps(
+    audioUrl: string,
+  ): Promise<Array<{ start: number; end: number; text: string }>> {
+    const groqKey = this.getGroqKey();
+    if (!groqKey) {
+      throw new Error('GROQ_API_KEY is required for audio transcription.');
+    }
+    const audioRes = await fetch(audioUrl);
+    if (!audioRes.ok) {
+      throw new Error(`Failed to fetch audio (${audioRes.status})`);
+    }
+    const buf = Buffer.from(await audioRes.arrayBuffer());
+    const form = new FormData();
+    form.append('file', new Blob([buf], { type: 'audio/mpeg' }), 'audio.mp3');
+    form.append('model', 'whisper-large-v3-turbo');
+    form.append('response_format', 'verbose_json');
+    form.append('timestamp_granularities[]', 'segment');
+
+    const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${groqKey}` },
+      body: form,
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error(`Groq Whisper HTTP ${res.status}: ${errTxt.slice(0, 180)}`);
+    }
+    const data: any = await res.json();
+    const segs = Array.isArray(data?.segments) ? data.segments : [];
+    return segs
+      .map((s: any) => ({
+        start: Number(s?.start || 0),
+        end: Number(s?.end || 0),
+        text: String(s?.text || '').trim(),
+      }))
+      .filter((s: { text: string }) => s.text.length > 0);
+  }
+
+  async analyzeMistakeClips(params: {
+    module: string;
+    testTitle: string;
+    lang: 'en' | 'bn';
+    missedQuestions: Array<{
+      n: number;
+      part: number;
+      questionText: string;
+      mine: string;
+      correct: string;
+    }>;
+    segmentsByPart?: Record<number, Array<{ start: number; end: number; text: string }>>;
+    passageContext?: string;
+  }): Promise<{
+    summary: string;
+    items: Array<{
+      n: number;
+      startSec: number | null;
+      endSec: number | null;
+      transcript: string;
+      whyWrong: string;
+    }>;
+  }> {
+    const isBn = params.lang === 'bn';
+    const langRule = isBn
+      ? 'Write "summary" and every "whyWrong" in clear, natural Bengali (বাংলা স্ক্রিপ্ট). Keep "transcript" in original English.'
+      : 'Write "summary" and every "whyWrong" in clear, concise English.';
+
+    const segBlock = params.segmentsByPart
+      ? Object.entries(params.segmentsByPart)
+          .map(
+            ([part, segs]) =>
+              `=== AUDIO PART ${part} TIMESTAMPED TRANSCRIPT ===\n` +
+              segs.map((s) => `[${s.start.toFixed(1)}s - ${s.end.toFixed(1)}s] ${s.text}`).join('\n'),
+          )
+          .join('\n\n')
+      : '';
+
+    const prompt =
+      `You are an expert IELTS ${params.module} coach analyzing a student's missed questions on "${params.testTitle}".\n` +
+      `${langRule}\n\n` +
+      `MISSED QUESTIONS:\n` +
+      params.missedQuestions
+        .map(
+          (q) =>
+            `- Q${q.n} (Part ${q.part}): ${q.questionText || `Question ${q.n}`}\n  Student answered: "${q.mine || '(blank)'}" | Correct answer: "${q.correct}"`,
+        )
+        .join('\n') +
+      `\n\n` +
+      (segBlock ? `${segBlock.slice(0, 14000)}\n\n` : '') +
+      (params.passageContext ? `PASSAGE / CONTEXT:\n${params.passageContext.slice(0, 8000)}\n\n` : '') +
+      `For EACH missed question:\n` +
+      `1. Locate the EXACT part of the audio/passage where the answer is given.\n` +
+      (params.module === 'LISTENING'
+        ? `2. Set "startSec" and "endSec" to the exact timestamp range (in seconds) covering the speaker's distractor + true answer (typically 10-25 seconds long).\n`
+        : `2. Set "startSec": null, "endSec": null.\n`) +
+      `3. Copy the exact spoken/written evidence sentence(s) into "transcript".\n` +
+      `4. In "whyWrong", explain clearly in 1-2 sentences WHY the student's answer "${'mine'}" was wrong (e.g., speaker changed their mind / distractor trap / missed paraphrase / spelling) and why "${'correct'}" is right.\n\n` +
+      `Return ONLY valid JSON:\n` +
+      `{"summary":"1 crisp sentence summarizing their main mistake pattern","items":[{"n":22,"startSec":45,"endSec":66,"transcript":"exact quote","whyWrong":"clear explanation"}]}`;
+
+    const raw = await this.callGroqOrFallback(
+      [
+        { role: 'system', content: 'You are an accurate IELTS mistake analyzer. Return ONLY valid JSON.' },
+        { role: 'user', content: prompt },
+      ],
+      true,
+      2600,
+      0.2,
+    );
+    const parsed = this.parseJsonSafe(raw);
+    const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
+    return {
+      summary: String(parsed?.summary || '').trim(),
+      items: rawItems.map((it: any) => ({
+        n: Number(it?.n || 0),
+        startSec: it?.startSec != null ? Math.max(0, Math.floor(Number(it.startSec)) - 2) : null,
+        endSec: it?.endSec != null ? Math.ceil(Number(it.endSec)) + 3 : null,
+        transcript: String(it?.transcript || '').trim(),
+        whyWrong: String(it?.whyWrong || '').trim(),
+      })),
+    };
+  }
+
   private getGroqKey(): string {
     return (this.config.get<string>('GROQ_API_KEY') || '').trim();
   }

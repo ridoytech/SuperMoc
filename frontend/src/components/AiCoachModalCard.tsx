@@ -1,20 +1,42 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Sparkles,
-  AlertTriangle,
-  CheckCircle2,
-  PlayCircle,
-  MessageSquare,
-  RefreshCw,
-  X,
   ChevronRight,
+  Headphones,
+  Loader2,
+  Pause,
+  Play,
+  RefreshCw,
+  Sparkles,
+  X,
 } from 'lucide-react';
+import { apiFetch, assetUrl, fmtTime } from '@/lib/api';
 import type { CoachReport } from '@/components/AiCoachCard';
 
+interface MistakeClipItem {
+  n: number;
+  part: number;
+  questionText: string;
+  mine: string;
+  correct: string;
+  audioUrl: string | null;
+  audioDurationSec: number | null;
+  startSec: number | null;
+  endSec: number | null;
+  transcript: string;
+  whyWrong: string;
+}
+
+interface MistakeClipsReport {
+  module: string;
+  lang: 'en' | 'bn';
+  summary: string;
+  items: MistakeClipItem[];
+}
+
 interface AiCoachModalCardProps {
+  attemptId?: string | number;
   coach: CoachReport | null;
   loading?: boolean;
   translating?: boolean;
@@ -25,33 +47,178 @@ interface AiCoachModalCardProps {
   missedSummary?: string;
 }
 
-function severityBadge(severity: string) {
-  const s = (severity || '').toLowerCase();
-  if (s === 'high') {
-    return { bg: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', border: 'rgba(239, 68, 68, 0.25)' };
+function AudioClipPlayer({
+  audioUrl,
+  startSec,
+  endSec,
+}: {
+  audioUrl: string;
+  startSec: number;
+  endSec: number;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [rate, setRate] = useState<1 | 0.85>(1);
+  const [progress, setProgress] = useState(0);
+
+  const safeStart = Math.max(0, startSec);
+  const safeEnd = Math.max(safeStart + 4, endSec);
+  const clipLen = safeEnd - safeStart;
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    el.playbackRate = rate;
+  }, [rate]);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    return () => {
+      if (el) el.pause();
+    };
+  }, []);
+
+  function togglePlay() {
+    const el = audioRef.current;
+    if (!el) return;
+    if (playing) {
+      el.pause();
+      setPlaying(false);
+      return;
+    }
+    if (el.currentTime < safeStart || el.currentTime >= safeEnd - 0.3) {
+      el.currentTime = safeStart;
+    }
+    el.playbackRate = rate;
+    el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
   }
-  if (s === 'medium') {
-    return { bg: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b', border: 'rgba(245, 158, 11, 0.25)' };
-  }
-  return { bg: 'rgba(34, 197, 94, 0.12)', color: '#22c55e', border: 'rgba(34, 197, 94, 0.25)' };
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        padding: '9px 12px',
+        borderRadius: 12,
+        background: 'var(--surface)',
+        border: '1px solid var(--line)',
+        flexWrap: 'wrap',
+      }}
+    >
+      <audio
+        ref={audioRef}
+        src={assetUrl(audioUrl)}
+        preload="metadata"
+        onTimeUpdate={() => {
+          const el = audioRef.current;
+          if (!el) return;
+          if (el.currentTime >= safeEnd) {
+            el.pause();
+            el.currentTime = safeStart;
+            setPlaying(false);
+            setProgress(0);
+            return;
+          }
+          const pct = Math.min(100, Math.max(0, ((el.currentTime - safeStart) / clipLen) * 100));
+          setProgress(pct);
+        }}
+        onEnded={() => {
+          setPlaying(false);
+          setProgress(0);
+        }}
+      />
+
+      <button
+        type="button"
+        onClick={togglePlay}
+        className="btn btn-primary btn-sm btn-pill"
+        style={{ height: 30, padding: '0 12px', fontSize: 12, flexShrink: 0 }}
+      >
+        {playing ? <Pause size={13} /> : <Play size={13} />}
+        <span>
+          {playing ? 'Pause' : 'Play Clip'} · {fmtTime(safeStart)}–{fmtTime(safeEnd)}
+        </span>
+      </button>
+
+      <div
+        style={{
+          flex: 1,
+          minWidth: 90,
+          height: 5,
+          borderRadius: 999,
+          background: 'var(--surface-2)',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            width: `${progress}%`,
+            height: '100%',
+            background: 'var(--a)',
+            transition: 'width 0.12s linear',
+          }}
+        />
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setRate((r) => (r === 1 ? 0.85 : 1))}
+        className="btn btn-ghost btn-sm btn-pill mono"
+        style={{ height: 26, padding: '0 9px', fontSize: 11.5 }}
+        title="Toggle playback speed"
+      >
+        {rate}x
+      </button>
+    </div>
+  );
 }
 
 export default function AiCoachModalCard({
+  attemptId,
   coach,
   loading = false,
-  translating = false,
-  error = null,
   lang,
   onChangeLang,
-  onRefresh,
   missedSummary,
 }: AiCoachModalCardProps) {
   const [open, setOpen] = useState(false);
+  const [clipsByLang, setClipsByLang] = useState<Partial<Record<'en' | 'bn', MistakeClipsReport>>>({});
+  const [clipsLoading, setClipsLoading] = useState(false);
+  const [clipsError, setClipsError] = useState<string | null>(null);
   const isBn = lang === 'bn';
+
+  async function fetchClips(targetLang: 'en' | 'bn', force = false) {
+    if (!attemptId) return;
+    if (!force && clipsByLang[targetLang]) return;
+    setClipsLoading(true);
+    setClipsError(null);
+    try {
+      const res = await apiFetch<{ clips: MistakeClipsReport }>(`/attempts/${attemptId}/mistake-clips`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang: targetLang, force }),
+      });
+      if (res?.clips) {
+        setClipsByLang((prev) => ({ ...prev, [targetLang]: res.clips }));
+      }
+    } catch (e: any) {
+      setClipsError(e?.message || 'Unable to extract audio clips for missed questions.');
+    } finally {
+      setClipsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (open && attemptId) {
+      fetchClips(lang, false);
+    }
+  }, [open, lang, attemptId]);
+
+  const activeClips = clipsByLang[lang] || null;
 
   return (
     <>
-      {/* Compact Apple-style Card replacing old Explain Missed Answers banner */}
       <div
         style={{
           marginBottom: 16,
@@ -86,7 +253,7 @@ export default function AiCoachModalCard({
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--fg)' }}>
-              {isBn ? 'কোথায় ভুল হয়েছে ও কীভাবে উন্নতি করবেন দেখুন' : 'See Where You Lost Marks & How to Improve'}
+              {isBn ? 'ভুলের অডিও ক্লিপ ও কারণ দেখুন' : 'See Where You Lost Marks & Hear Exact Clips'}
             </div>
             <div
               style={{
@@ -100,12 +267,12 @@ export default function AiCoachModalCard({
               {loading
                 ? isBn
                   ? 'আপনার ভুলগুলো বিশ্লেষণ করা হচ্ছে...'
-                  : 'Analyzing your mistakes & building fix plan...'
+                  : 'Preparing mistake breakdown...'
                 : coach?.headline
                   ? `${coach.headline}${missedSummary ? ` · ${missedSummary}` : ''}`
                   : isBn
-                    ? `ভুলের কারণ, সমাধান ও প্রয়োজনীয় ভিডিও লেসন এক ক্লিকে দেখুন${missedSummary ? ` · ${missedSummary}` : ''}`
-                    : `AI diagnosis of your mistakes, exact fixes & video lessons${missedSummary ? ` · ${missedSummary}` : ''}`}
+                    ? `প্রতিটি ভুলের নির্দিষ্ট অডিও ক্লিপ শুনে কারণ বুঝে নিন${missedSummary ? ` · ${missedSummary}` : ''}`
+                    : `Listen to the exact audio part for each missed answer & why it was wrong${missedSummary ? ` · ${missedSummary}` : ''}`}
             </div>
           </div>
         </div>
@@ -116,12 +283,11 @@ export default function AiCoachModalCard({
           className="btn btn-primary btn-sm btn-pill"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
         >
-          <span>{isBn ? 'ভুল ও সমাধান দেখুন' : 'View Mistakes & Fix Plan'}</span>
+          <span>{isBn ? 'ভুল ও অডিও দেখুন' : 'View Mistakes & Audio'}</span>
           <ChevronRight size={14} />
         </button>
       </div>
 
-      {/* Apple-style Glass Modal */}
       {open && (
         <div
           role="dialog"
@@ -131,7 +297,7 @@ export default function AiCoachModalCard({
             position: 'fixed',
             inset: 0,
             zIndex: 1000,
-            background: 'rgba(0, 0, 0, 0.52)',
+            background: 'rgba(0, 0, 0, 0.56)',
             backdropFilter: 'blur(10px)',
             WebkitBackdropFilter: 'blur(10px)',
             display: 'flex',
@@ -144,7 +310,7 @@ export default function AiCoachModalCard({
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
-              maxWidth: 680,
+              maxWidth: 720,
               maxHeight: '86dvh',
               overflowY: 'auto',
               background: 'var(--surface)',
@@ -154,285 +320,229 @@ export default function AiCoachModalCard({
               boxShadow: '0 24px 60px rgba(0, 0, 0, 0.36)',
               display: 'flex',
               flexDirection: 'column',
-              gap: 16,
+              gap: 14,
               fontFamily: "'Hind Siliguri', 'Inter', system-ui, -apple-system, sans-serif",
             }}
           >
-            {/* Modal Header */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                flexWrap: 'wrap',
-                paddingBottom: 12,
-                borderBottom: '1px solid var(--line)',
-              }}
-            >
+            {/* Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div
                   style={{
-                    width: 34,
-                    height: 34,
+                    width: 36,
+                    height: 36,
                     borderRadius: 10,
                     background: 'var(--soft)',
+                    border: '1px solid var(--soft-bd)',
                     color: 'var(--a)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Sparkles size={16} />
+                  <Headphones size={18} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--fg)' }}>
-                    {isBn ? 'মক ডায়াগনসিস ও করণীয়' : 'Post-Mock Diagnosis'}
-                  </div>
+                  <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>
+                    {isBn ? 'ভুলের নির্দিষ্ট অডিও ক্লিপ ও বিশ্লেষণ' : 'Missed Questions · Exact Audio & Why Wrong'}
+                  </h3>
                   <div style={{ fontSize: 12, color: 'var(--mut)' }}>
-                    {translating
-                      ? isBn
-                        ? 'অনুবাদ হচ্ছে...'
-                        : 'Translating...'
-                      : isBn
-                        ? 'সংক্ষিপ্ত ও কার্যকর গাইড'
-                        : 'High-signal summary & next steps'}
+                    {isBn
+                      ? 'প্রতিটি ভুল প্রশ্নের ঠিক সেই অংশের অডিও ও ব্যাখ্যা'
+                      : 'Exact audio segment + transcript + reason for every missed question'}
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <div className="seg" style={{ margin: 0, padding: 3, borderRadius: 999 }}>
-                  <button
-                    type="button"
-                    className={!isBn ? 'on' : ''}
-                    disabled={translating}
-                    onClick={() => onChangeLang('en')}
-                    style={{ padding: '4px 10px', fontSize: 12, borderRadius: 999 }}
-                  >
-                    EN
-                  </button>
-                  <button
-                    type="button"
-                    className={isBn ? 'on' : ''}
-                    disabled={translating}
-                    onClick={() => onChangeLang('bn')}
-                    style={{ padding: '4px 10px', fontSize: 12, borderRadius: 999 }}
-                  >
-                    বাংলা
-                  </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--line)',
+                    borderRadius: 999,
+                    padding: 3,
+                  }}
+                >
+                  {(['en', 'bn'] as const).map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      disabled={clipsLoading}
+                      onClick={() => onChangeLang(l)}
+                      style={{
+                        border: 'none',
+                        cursor: 'pointer',
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        background: lang === l ? 'var(--a)' : 'transparent',
+                        color: lang === l ? '#fff' : 'var(--mut)',
+                      }}
+                    >
+                      {l === 'en' ? 'EN' : 'বাংলা'}
+                    </button>
+                  ))}
                 </div>
 
                 <button
                   type="button"
-                  onClick={onRefresh}
-                  disabled={loading}
-                  className="btn btn-ghost btn-sm"
-                  title="Refresh diagnosis"
-                  style={{ padding: '6px 10px', borderRadius: 999 }}
+                  disabled={clipsLoading}
+                  onClick={() => fetchClips(lang, true)}
+                  className="btn btn-soft btn-sm btn-pill"
+                  title="Re-analyze"
                 >
-                  <RefreshCw size={13} className={loading ? 'spin-anim' : ''} />
+                  <RefreshCw size={13} className={clipsLoading ? 'spin' : undefined} />
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
+                  className="btn btn-ghost btn-sm"
+                  style={{ width: 32, height: 32, padding: 0, borderRadius: '50%' }}
                   aria-label="Close"
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 999,
-                    background: 'var(--surface-2)',
-                    border: '1px solid var(--line)',
-                    color: 'var(--fg)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                  }}
                 >
-                  <X size={15} />
+                  <X size={17} />
                 </button>
               </div>
             </div>
 
-            {error && (
+            {clipsLoading ? (
               <div
                 style={{
-                  padding: '10px 12px',
+                  padding: '36px 20px',
+                  textAlign: 'center',
+                  color: 'var(--mut)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                <Loader2 size={22} className="spin" color="var(--a)" />
+                <div style={{ fontSize: 13.5 }}>
+                  {isBn
+                    ? 'অডিও থেকে প্রতিটি ভুল প্রশ্নের নির্দিষ্ট অংশ কেটে বের করা হচ্ছে...'
+                    : 'Locating exact audio clips & analyzing each mistake...'}
+                </div>
+              </div>
+            ) : clipsError ? (
+              <div
+                style={{
+                  padding: 14,
                   borderRadius: 12,
-                  background: 'rgba(239, 68, 68, 0.1)',
-                  border: '1px solid rgba(239, 68, 68, 0.25)',
-                  color: '#ef4444',
+                  background: 'var(--bad-bg)',
+                  border: '1px solid var(--bad-bd)',
+                  color: 'var(--bad)',
                   fontSize: 13,
                 }}
               >
-                {error}
+                {clipsError}
               </div>
-            )}
-
-            {loading && !coach && (
-              <div style={{ padding: 24, textAlign: 'center', color: 'var(--mut)', fontSize: 14 }}>
-                {isBn ? 'আপনার মক বিশ্লেষণ তৈরি হচ্ছে...' : 'Generating your post-mock diagnosis...'}
-              </div>
-            )}
-
-            {coach && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, opacity: translating ? 0.65 : 1 }}>
-                {/* Concise Summary */}
-                <div
-                  style={{
-                    padding: '12px 14px',
-                    borderRadius: 14,
-                    background: 'var(--surface-2)',
-                    border: '1px solid var(--line)',
-                  }}
-                >
-                  <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--fg)', marginBottom: 4 }}>
-                    {coach.headline}
-                  </div>
-                  <div style={{ fontSize: 13, color: 'var(--fg-2)', lineHeight: 1.55 }}>
-                    {coach.overallDiagnosis}
-                  </div>
-                </div>
-
-                {/* Where You Lost Marks (Compact Rows) */}
-                {coach.errorBreakdown?.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        color: 'var(--mut)',
-                      }}
-                    >
-                      <AlertTriangle size={13} /> {isBn ? 'কোথায় ভুল হচ্ছে' : 'Where You Lost Marks'}
-                    </div>
-                    <div className="ios-group" style={{ margin: 0 }}>
-                      {coach.errorBreakdown.slice(0, 4).map((item, idx) => {
-                        const b = severityBadge(item.severity);
-                        return (
-                          <div key={idx} className="ios-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 8 }}>
-                              <strong style={{ fontSize: 13.5, color: 'var(--fg)' }}>{item.category}</strong>
-                              <span
-                                style={{
-                                  fontSize: 10.5,
-                                  fontWeight: 700,
-                                  textTransform: 'uppercase',
-                                  padding: '2px 7px',
-                                  borderRadius: 999,
-                                  background: b.bg,
-                                  color: b.color,
-                                  border: `1px solid ${b.border}`,
-                                }}
-                              >
-                                {item.severity}
-                              </span>
-                            </div>
-                            <div style={{ fontSize: 12.8, color: 'var(--fg-2)', lineHeight: 1.45 }}>{item.detail}</div>
-                            {item.example && (
-                              <div style={{ fontSize: 12, color: 'var(--mut)' }}>{item.example}</div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* What To Do (Concise Fixes) */}
-                {coach.immediateFixes?.length > 0 && (
+            ) : activeClips ? (
+              <>
+                {activeClips.summary && (
                   <div
                     style={{
-                      padding: '12px 14px',
-                      borderRadius: 14,
-                      background: 'var(--surface-2)',
-                      border: '1px solid var(--line)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 6,
+                      padding: '10px 14px',
+                      borderRadius: 12,
+                      background: 'var(--soft)',
+                      border: '1px solid var(--soft-bd)',
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      color: 'var(--fg)',
                     }}
                   >
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        color: 'var(--mut)',
-                      }}
-                    >
-                      <CheckCircle2 size={13} /> {isBn ? 'কী করতে হবে' : 'What To Do Next'}
-                    </div>
-                    <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      {coach.immediateFixes.slice(0, 4).map((fix, i) => (
-                        <li key={i} style={{ fontSize: 13, color: 'var(--fg-2)', lineHeight: 1.45 }}>
-                          {fix}
-                        </li>
-                      ))}
-                    </ul>
+                    {activeClips.summary}
                   </div>
                 )}
 
-                {/* Videos to Watch */}
-                {coach.videoTopics?.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        color: 'var(--mut)',
-                      }}
-                    >
-                      <PlayCircle size={13} /> {isBn ? 'উন্নতির জন্য ভিডিও' : 'Watch to Improve'}
-                    </div>
-                    <div className="ios-group" style={{ margin: 0 }}>
-                      {coach.videoTopics.slice(0, 3).map((vid, idx) => (
-                        <a
-                          key={idx}
-                          href={`https://www.youtube.com/results?search_query=${encodeURIComponent(vid.searchQuery || vid.title)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="ios-row ios-row-btn"
-                        >
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--fg)' }}>{vid.title}</div>
-                            <div style={{ fontSize: 12, color: 'var(--mut)' }}>{vid.why}</div>
+                {activeClips.items.length === 0 ? (
+                  <div style={{ padding: 24, textAlign: 'center', color: 'var(--mut)', fontSize: 14 }}>
+                    {isBn ? 'কোনো ভুল উত্তর পাওয়া যায়নি!' : 'No missed questions in this test!'}
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gap: 12 }}>
+                    {activeClips.items.map((item) => (
+                      <div
+                        key={item.n}
+                        style={{
+                          background: 'var(--surface-2)',
+                          border: '1px solid var(--line)',
+                          borderRadius: 16,
+                          padding: 14,
+                          display: 'grid',
+                          gap: 10,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <span className="badge mono" style={{ fontWeight: 700 }}>
+                              Q{item.n}
+                            </span>
+                            <span className="badge bad mono">
+                              {isBn ? 'আপনার উত্তর:' : 'Your answer:'} {item.mine || '—'}
+                            </span>
+                            <span className="badge ok mono">
+                              {isBn ? 'সঠিক:' : 'Correct:'} {item.correct}
+                            </span>
                           </div>
-                          <PlayCircle size={16} style={{ color: '#ef4444', flexShrink: 0 }} />
-                        </a>
-                      ))}
-                    </div>
+                        </div>
+
+                        {item.questionText && (
+                          <div style={{ fontSize: 13, color: 'var(--mut)', lineHeight: 1.45 }}>
+                            {item.questionText}
+                          </div>
+                        )}
+
+                        {item.audioUrl && item.startSec != null && item.endSec != null && (
+                          <AudioClipPlayer
+                            audioUrl={item.audioUrl}
+                            startSec={item.startSec}
+                            endSec={item.endSec}
+                          />
+                        )}
+
+                        {item.transcript && (
+                          <div
+                            style={{
+                              padding: '9px 12px',
+                              borderRadius: 10,
+                              background: 'var(--surface)',
+                              borderLeft: '3px solid var(--a)',
+                              fontSize: 13,
+                              lineHeight: 1.5,
+                              color: 'var(--fg)',
+                            }}
+                          >
+                            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--a)', marginBottom: 3, textTransform: 'uppercase' }}>
+                              {activeClips.module === 'LISTENING'
+                                ? isBn
+                                  ? 'অডিওতে যা বলা হয়েছে'
+                                  : 'Audio Transcript Clip'
+                                : isBn
+                                  ? 'প্যাসেজের প্রমাণ'
+                                  : 'Passage Evidence'}
+                            </div>
+                            &ldquo;{item.transcript}&rdquo;
+                          </div>
+                        )}
+
+                        {item.whyWrong && (
+                          <div style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--fg)' }}>
+                            <strong style={{ color: 'var(--a)' }}>
+                              {isBn ? 'কেন ভুল হলো: ' : 'Why wrong: '}
+                            </strong>
+                            {item.whyWrong}
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
-
-                {/* Footer Link to Nikolas */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 4 }}>
-                  <Link
-                    href="/nikolas"
-                    className="btn btn-ghost btn-sm"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                  >
-                    <MessageSquare size={14} />
-                    <span>{isBn ? 'Nikolas-কে জিজ্ঞেস করুন' : 'Ask Nikolas about this mock'}</span>
-                  </Link>
-                </div>
-              </div>
-            )}
+              </>
+            ) : null}
           </div>
         </div>
       )}
