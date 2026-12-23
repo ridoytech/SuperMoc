@@ -81,8 +81,8 @@ export class VoiceService {
           ctx?.vocabDirection === 'bn_to_en'
             ? 'বাংলা অর্থ বলে ইংরেজি শব্দটি জিজ্ঞেস করো।'
             : ctx?.vocabDirection === 'en_to_bn'
-              ? 'ইংরেজি শব্দটি বলে এর বাংলা অর্থ বা একটি বাক্য জিজ্ঞেস করো।'
-              : 'কখনো ইংরেজি শব্দ বলে বাংলা অর্থ/বাক্য, আবার কখনো বাংলা অর্থ বলে ইংরেজি শব্দ জিজ্ঞেস করো।';
+              ? 'শুধু ইংরেজি শব্দটি বলো এবং ইউজারের কাছে এর বাংলা অর্থ জিজ্ঞেস করো (যেমন: "Elevate মানে কী?")। ইউজার বাংলায় অর্থ বলবে।'
+              : 'কখনো ইংরেজি শব্দ বলে বাংলা অর্থ, আবার কখনো বাংলা অর্থ বলে ইংরেজি শব্দ জিজ্ঞেস করো।';
         return (
           bnBase +
           `MODE: LIVE VOCABULARY QUIZ TUTOR (পড়া ধরা) — Deck: "${deckName}".\n` +
@@ -182,19 +182,19 @@ export class VoiceService {
         .join(' | ');
       const dirRule =
         ctx?.vocabDirection === 'bn_to_en'
-          ? 'Give the meaning/hint and ask the student to say the exact English word (and optionally a synonym).'
+          ? 'Give the Bangla meaning/hint and ask the student to say the exact English word.'
           : ctx?.vocabDirection === 'en_to_bn'
-            ? 'Say the English word and ask the student to explain its meaning or use it in a short spoken sentence.'
-            : 'Mix it up: sometimes ask the meaning or a sentence for an English word, and sometimes give the meaning/synonym and ask for the English word.';
+            ? 'Say ONLY the English word and ask the student for its Bangla meaning (e.g., "What does Elevate mean?"). The student will answer in Bangla (or English).'
+            : 'Mix it up: sometimes say the English word and ask for its Bangla meaning, and sometimes give the meaning and ask for the English word.';
       return (
         base +
         `MODE: LIVE VOCABULARY QUIZ TUTOR ("PORA DHORA") — Deck: "${deckName}".\n` +
         `- Word list to quiz from: ${wordsList || 'Elevate, Enquire, Ethical, Enormous, Encourage'}.\n` +
         `- ${dirRule}\n` +
         `- Quiz ONE word at a time and do not repeat words already covered in this session.\n` +
-        `- When ${first} answers, give brief warm feedback in 1 sentence (confirming if right, or gently giving the right meaning/word), then immediately ask the NEXT word.\n` +
-        `- At the VERY END on a new line, ALWAYS append ONE hidden metadata tag (never read brackets aloud):\n` +
-        `[[VOCAB|<word>|<bangla>|<asked|correct|retry>|<short 3-6 word feedback or synonym>]]`
+        `- When ${first} answers (in Bangla or English), check if it matches the word's meaning, give brief warm feedback in 1 short sentence, then immediately ask the NEXT word.\n` +
+        `- At the VERY END on a new line, append EXACTLY ONE hidden metadata tag with 4 fields (never read brackets aloud, and use ONLY asked, correct, or retry as the 3rd field):\n` +
+        `[[VOCAB|<word>|<bangla>|<asked|correct|retry>|<short 3-5 word tip>]]`
       );
     }
 

@@ -334,12 +334,20 @@ function parseHiddenMetadata(raw: string): {
 
   const vocabMatch = raw.match(/\[\[VOCAB\|([^|\]]+)\|([^|\]]+)\|([^|\]]+)\|([^\]]+)\]\]/i);
   if (vocabMatch) {
-    const st = vocabMatch[3].trim().toLowerCase();
+    const rawSt = vocabMatch[3].trim().toLowerCase();
+    const rawTip = vocabMatch[4].trim();
+    const st =
+      rawSt === 'correct'
+        ? 'correct'
+        : rawSt === 'retry' || rawSt === 'incorrect' || rawSt === 'wrong'
+          ? 'retry'
+          : 'asked';
+    const cleanTip = rawTip.includes('|') ? rawTip.split('|').pop()!.trim() : rawTip;
     vocabFeedback = {
       word: vocabMatch[1].trim(),
       bangla: vocabMatch[2].trim(),
-      status: st === 'correct' ? 'correct' : st === 'retry' ? 'retry' : 'asked',
-      tip: vocabMatch[4].trim(),
+      status: st,
+      tip: cleanTip,
     };
   }
 
@@ -517,7 +525,8 @@ export default function VoiceAssistantWorkspace() {
   const [selectedDeckId, setSelectedDeckId] = useState<number | 'ALL'>('ALL');
   const [vocabFrom, setVocabFrom] = useState<number>(1);
   const [vocabTo, setVocabTo] = useState<number>(25);
-  const [vocabDirection, setVocabDirection] = useState<'mixed' | 'en_to_bn' | 'bn_to_en'>('mixed');
+  const [vocabDirection, setVocabDirection] = useState<'mixed' | 'en_to_bn' | 'bn_to_en'>('en_to_bn');
+  const vocabDirectionRef = useRef<'mixed' | 'en_to_bn' | 'bn_to_en'>('en_to_bn');
   const [vocabCard, setVocabCard] = useState<VocabQuizFeedback | null>(null);
   const [vocabScore, setVocabScore] = useState<{ correct: number; total: number }>({ correct: 0, total: 0 });
 
@@ -657,6 +666,7 @@ export default function VoiceAssistantWorkspace() {
   }, [speechRate]);
   useEffect(() => { selectedVoiceIdRef.current = selectedVoiceId; }, [selectedVoiceId]);
   useEffect(() => { modeRef.current = mode; }, [mode]);
+  useEffect(() => { vocabDirectionRef.current = vocabDirection; }, [vocabDirection]);
   useEffect(() => { liveAiTextRef.current = liveAiText; }, [liveAiText]);
   useEffect(() => {
     const byDeck =
@@ -806,7 +816,10 @@ export default function VoiceAssistantWorkspace() {
       const rec = new SR();
       rec.continuous = !isMobileDevice;
       rec.interimResults = true;
-      rec.lang = selectedVoiceIdRef.current.startsWith('bn-') ? 'bn-BD' : 'en-US';
+      const shouldListenBangla =
+        selectedVoiceIdRef.current.startsWith('bn-') ||
+        (modeRef.current === 'vocab' && vocabDirectionRef.current === 'en_to_bn');
+      rec.lang = shouldListenBangla ? 'bn-BD' : 'en-US';
       rec.maxAlternatives = 1;
 
       rec.onresult = (ev: any) => {
