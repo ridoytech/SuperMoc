@@ -333,6 +333,85 @@ export class VoiceService {
     }
   }
 
+  private async streamGroqModel(
+    model: string,
+    groqKey: string,
+    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+    signal: AbortSignal,
+    timeoutMs: number,
+    onDelta: (chunk: string) => void,
+    maxTokens = 115,
+  ): Promise<string> {
+    const reqCtl = new AbortController();
+    const onOuterAbort = () => reqCtl.abort();
+    if (signal.aborted) throw new Error('Aborted');
+    signal.addEventListener('abort', onOuterAbort, { once: true });
+    const timeout = setTimeout(() => reqCtl.abort(), timeoutMs);
+
+    try {
+      const payload: Record<string, any> = {
+        model,
+        stream: true,
+        temperature: 0.65,
+        max_tokens: model.includes('gpt-oss') ? Math.max(maxTokens, 240) : maxTokens,
+        messages,
+      };
+      if (model.includes('gpt-oss')) {
+        payload.reasoning_effort = 'low';
+      }
+
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        signal: reqCtl.signal,
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok || !res.body) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`Groq ${model} HTTP ${res.status}: ${errText.slice(0, 140)}`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let fullText = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const dataStr = trimmed.slice(5).trim();
+          if (!dataStr || dataStr === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(dataStr);
+            const delta = parsed?.choices?.[0]?.delta?.content;
+            if (typeof delta === 'string' && delta.length > 0) {
+              fullText += delta;
+              onDelta(delta);
+            }
+          } catch {}
+        }
+      }
+
+      if (fullText.trim()) return fullText.trim();
+      throw new Error(`Groq ${model} returned empty voice stream`);
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', onOuterAbort);
+    }
+  }
+
   async streamReply(
     params: {
       mode?: VoiceMode;
@@ -345,9 +424,10 @@ export class VoiceService {
     onDelta: (chunk: string) => void,
     signal: AbortSignal,
   ): Promise<string> {
+    const groqKey = (this.config.get<string>('GROQ_API_KEY') || '').trim();
     const apiKey = (this.config.get<string>('OPENROUTER_API_KEY') || '').trim();
-    if (!apiKey) {
-      throw new Error('OPENROUTER_API_KEY is not configured.');
+    if (!groqKey && !apiKey) {
+      throw new Error('No voice AI API key configured.');
     }
 
     const mode: VoiceMode =
@@ -391,6 +471,28 @@ export class VoiceService {
     }
 
     messages.push({ role: 'user', content: String(params.message || '').trim() });
+
+    if (groqKey && !signal.aborted) {
+      const groqModelsRaw = (this.config.get<string>('GROQ_MODELS') || 'openai/gpt-oss-120b,llama-3.3-70b-versatile')
+        .split(',')
+        .map((m) => m.trim())
+        .filter(Boolean);
+      const groqModels = groqModelsRaw.length ? groqModelsRaw : ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile'];
+      for (const gm of groqModels) {
+        if (signal.aborted) return '';
+        try {
+          const text = await this.streamGroqModel(gm, groqKey, messages, signal, 5000, onDelta, maxTokens);
+          if (text) return text;
+        } catch (err: any) {
+          if (signal.aborted) return '';
+          this.logger.warn(`Groq voice model ${gm} fallback: ${err?.message}`);
+        }
+      }
+    }
+
+    if (!apiKey) {
+      throw new Error('Voice AI models unavailable right now.');
+    }
 
     const models = this.getFastModelPool();
     let lastError: any = null;

@@ -515,6 +515,8 @@ export default function VoiceAssistantWorkspace() {
   const [vocabDecks, setVocabDecks] = useState<VocabDeckSummary[]>([]);
   const [vocabItems, setVocabItems] = useState<VocabItemRaw[]>([]);
   const [selectedDeckId, setSelectedDeckId] = useState<number | 'ALL'>('ALL');
+  const [vocabFrom, setVocabFrom] = useState<number>(1);
+  const [vocabTo, setVocabTo] = useState<number>(25);
   const [vocabDirection, setVocabDirection] = useState<'mixed' | 'en_to_bn' | 'bn_to_en'>('mixed');
   const [vocabCard, setVocabCard] = useState<VocabQuizFeedback | null>(null);
   const [vocabScore, setVocabScore] = useState<{ correct: number; total: number }>({ correct: 0, total: 0 });
@@ -608,7 +610,10 @@ export default function VoiceAssistantWorkspace() {
           setVocabItems(items);
           const nonEmpty = decks.filter((d) => d.itemCount > 0);
           if (nonEmpty.length > 0) {
-            setSelectedDeckId(nonEmpty[nonEmpty.length - 1].id);
+            const newest = nonEmpty[nonEmpty.length - 1];
+            setSelectedDeckId(newest.id);
+            setVocabFrom(1);
+            setVocabTo(newest.itemCount);
           }
         })
         .catch(() => {});
@@ -654,18 +659,21 @@ export default function VoiceAssistantWorkspace() {
   useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => { liveAiTextRef.current = liveAiText; }, [liveAiText]);
   useEffect(() => {
-    const filtered =
+    const byDeck =
       selectedDeckId === 'ALL'
         ? vocabItems
         : vocabItems.filter((it) => it.deckId === selectedDeckId);
-    const shuffled = [...filtered].sort(() => Math.random() - 0.5).slice(0, 25);
+    const lo = Math.max(1, Math.min(vocabFrom || 1, Math.max(1, byDeck.length)));
+    const hi = Math.max(lo, Math.min(vocabTo || byDeck.length || 25, byDeck.length));
+    const ranged = byDeck.slice(lo - 1, hi);
+    const shuffled = [...ranged].sort(() => Math.random() - 0.5).slice(0, 25);
     const deckObj = vocabDecks.find((d) => d.id === selectedDeckId);
     modeContextRef.current = {
       ieltsPart,
       cueCard: IELTS_CUE_CARDS[cueIdx].prompt,
       debateMotion: DEBATE_MOTIONS[debateIdx],
       userStance,
-      vocabDeckTitle: selectedDeckId === 'ALL' ? 'All Vocabulary Decks' : deckObj?.title || 'Vocabulary Deck',
+      vocabDeckTitle: `${selectedDeckId === 'ALL' ? 'All Vocabulary Decks' : deckObj?.title || 'Vocabulary Deck'} (#${lo}–#${hi})`,
       vocabDirection,
       vocabWords: shuffled.map((w) => ({
         word: w.targetText,
@@ -674,7 +682,7 @@ export default function VoiceAssistantWorkspace() {
         pos: w.exampleNote || undefined,
       })),
     };
-  }, [ieltsPart, cueIdx, debateIdx, userStance, selectedDeckId, vocabDirection, vocabItems, vocabDecks]);
+  }, [ieltsPart, cueIdx, debateIdx, userStance, selectedDeckId, vocabFrom, vocabTo, vocabDirection, vocabItems, vocabDecks]);
 
   // IELTS Part 2 Cue Card countdown timer
   useEffect(() => {
@@ -2093,7 +2101,14 @@ export default function VoiceAssistantWorkspace() {
                   value={String(selectedDeckId)}
                   onChange={(e) => {
                     const v = e.target.value;
-                    setSelectedDeckId(v === 'ALL' ? 'ALL' : Number(v));
+                    const nextId = v === 'ALL' ? 'ALL' : Number(v);
+                    setSelectedDeckId(nextId);
+                    const totalInDeck =
+                      nextId === 'ALL'
+                        ? vocabItems.length
+                        : vocabItems.filter((it) => it.deckId === nextId).length;
+                    setVocabFrom(1);
+                    setVocabTo(Math.max(1, totalInDeck));
                   }}
                   style={{ height: 32, fontSize: 12.5, width: 'auto', minWidth: 190, borderRadius: 999, padding: '0 12px' }}
                 >
@@ -2104,6 +2119,29 @@ export default function VoiceAssistantWorkspace() {
                     </option>
                   ))}
                 </select>
+
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--mut)' }}>
+                  <span>From #</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={Math.max(1, selectedDeckId === 'ALL' ? vocabItems.length : vocabItems.filter((it) => it.deckId === selectedDeckId).length)}
+                    className="inp mono"
+                    value={vocabFrom}
+                    onChange={(e) => setVocabFrom(Math.max(1, Number(e.target.value) || 1))}
+                    style={{ width: 56, height: 30, fontSize: 12, textAlign: 'center', borderRadius: 999, padding: '0 6px' }}
+                  />
+                  <span>To #</span>
+                  <input
+                    type="number"
+                    min={vocabFrom}
+                    max={Math.max(1, selectedDeckId === 'ALL' ? vocabItems.length : vocabItems.filter((it) => it.deckId === selectedDeckId).length)}
+                    className="inp mono"
+                    value={vocabTo}
+                    onChange={(e) => setVocabTo(Math.max(vocabFrom, Number(e.target.value) || vocabFrom))}
+                    style={{ width: 56, height: 30, fontSize: 12, textAlign: 'center', borderRadius: 999, padding: '0 6px' }}
+                  />
+                </div>
 
                 <div className="voice-chip-row">
                   {(
