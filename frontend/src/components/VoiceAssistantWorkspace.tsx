@@ -2175,37 +2175,6 @@ export default function VoiceAssistantWorkspace() {
                   ))}
                 </div>
               </div>
-
-              {vocabCard && (
-                <div
-                  style={{
-                    borderTop: '1px solid var(--mode-border)',
-                    paddingTop: 8,
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 10,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div>
-                    <span style={{ fontSize: 14, fontWeight: 700 }}>{vocabCard.word}</span>
-                    <span style={{ fontSize: 13, color: 'var(--mut)', marginLeft: 8 }}>· {vocabCard.bangla}</span>
-                    <div style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>{vocabCard.tip}</div>
-                  </div>
-                  <span
-                    className={`badge ${
-                      vocabCard.status === 'correct' ? 'ok' : vocabCard.status === 'retry' ? 'warn' : 'neutral'
-                    }`}
-                  >
-                    {vocabCard.status === 'correct'
-                      ? 'Correct ✓'
-                      : vocabCard.status === 'retry'
-                        ? 'Try / Next'
-                        : 'Quizzing'}
-                  </span>
-                </div>
-              )}
             </motion.div>
           )}
         </AnimatePresence>
