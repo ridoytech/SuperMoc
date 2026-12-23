@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 
-export type SphereVoiceMode = 'free' | 'ielts' | 'coach' | 'debate';
+export type SphereVoiceMode = 'free' | 'ielts' | 'coach' | 'debate' | 'vocab';
 export type SphereCallPhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'muted';
 
 interface Palette {
@@ -31,6 +31,11 @@ const MODE_PALETTES: Record<SphereVoiceMode, Palette> = {
     a: [190, 18, 60], // #be123c
     b: [251, 113, 133], // #fb7185
     glow: 'rgba(190, 18, 60, 0.22)',
+  },
+  vocab: {
+    a: [147, 51, 234], // #9333ea
+    b: [192, 132, 252], // #c084fc
+    glow: 'rgba(147, 51, 234, 0.22)',
   },
 };
 

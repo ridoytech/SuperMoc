@@ -1,7 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-export type VoiceMode = 'free' | 'ielts' | 'coach' | 'debate';
+export type VoiceMode = 'free' | 'ielts' | 'coach' | 'debate' | 'vocab';
+
+export interface VoiceVocabWord {
+  word: string;
+  bangla: string;
+  synonyms?: string;
+  pos?: string;
+}
 
 export interface VoiceModeContext {
   freeTopic?: string;
@@ -11,6 +18,9 @@ export interface VoiceModeContext {
   debateMotion?: string;
   userStance?: 'for' | 'against';
   language?: 'en' | 'bn';
+  vocabDeckTitle?: string;
+  vocabDirection?: 'mixed' | 'en_to_bn' | 'bn_to_en';
+  vocabWords?: VoiceVocabWord[];
 }
 
 export interface VoiceHistoryTurn {
@@ -59,6 +69,28 @@ export class VoiceService {
           bnBase +
           `MODE: FRIENDLY DEBATE IN BANGLA.\n` +
           `- Topic: "${motion}". Take the opposite side respectfully in 1–2 natural Bangla sentences and ask a sharp follow-up question.`
+        );
+      }
+      if (mode === 'vocab') {
+        const deckName = ctx?.vocabDeckTitle || 'Vocabulary Deck';
+        const wordsList = (ctx?.vocabWords || [])
+          .slice(0, 25)
+          .map((w) => `${w.word} (${w.bangla}${w.synonyms ? `, syn: ${w.synonyms}` : ''})`)
+          .join(' | ');
+        const dirRule =
+          ctx?.vocabDirection === 'bn_to_en'
+            ? 'বাংলা অর্থ বলে ইংরেজি শব্দটি জিজ্ঞেস করো।'
+            : ctx?.vocabDirection === 'en_to_bn'
+              ? 'ইংরেজি শব্দটি বলে এর বাংলা অর্থ বা একটি বাক্য জিজ্ঞেস করো।'
+              : 'কখনো ইংরেজি শব্দ বলে বাংলা অর্থ/বাক্য, আবার কখনো বাংলা অর্থ বলে ইংরেজি শব্দ জিজ্ঞেস করো।';
+        return (
+          bnBase +
+          `MODE: LIVE VOCABULARY QUIZ TUTOR (পড়া ধরা) — Deck: "${deckName}".\n` +
+          `- Word list to quiz from: ${wordsList || 'Elevate, Enquire, Ethical, Enormous, Encourage'}.\n` +
+          `- ${dirRule}\n` +
+          `- একসাথে শুধু একটি শব্দ ধরো। ইউজার উত্তর দিলে ১ লাইনে সঠিক হয়েছে কি না বলে (ভুল হলে সঠিক অর্থ/শব্দ জানিয়ে) সাথে সাথে পরের শব্দটি ধরো।\n` +
+          `- কখনোই ব্র্যাকেট জোরে পড়বে না। প্রতিটি উত্তরের একদম শেষে নতুন লাইনে একটি হিডেন ট্যাগ দেবে:\n` +
+          `[[VOCAB|<word>|<bangla>|<asked|correct|retry>|<short 3-6 word hint or praise>]]`
         );
       }
       const topicLine = ctx?.freeTopic ? `- Topic: ${ctx.freeTopic}.\n` : '';
@@ -139,6 +171,30 @@ export class VoiceService {
         `- Motion: "${motion}".\n` +
         `- ${first} argues ${userSide}. You MUST passionately yet respectfully argue ${aiSide}.\n` +
         `- NEVER agree fully with ${first}. Acknowledge their point in 3–5 words, give ONE crisp counter-argument or real-life example for the ${aiSide} side, and end with a direct challenge question.`
+      );
+    }
+
+    if (mode === 'vocab') {
+      const deckName = ctx?.vocabDeckTitle || 'Vocabulary Deck';
+      const wordsList = (ctx?.vocabWords || [])
+        .slice(0, 25)
+        .map((w) => `${w.word} (meaning: ${w.bangla}${w.synonyms ? `, syn: ${w.synonyms}` : ''})`)
+        .join(' | ');
+      const dirRule =
+        ctx?.vocabDirection === 'bn_to_en'
+          ? 'Give the meaning/hint and ask the student to say the exact English word (and optionally a synonym).'
+          : ctx?.vocabDirection === 'en_to_bn'
+            ? 'Say the English word and ask the student to explain its meaning or use it in a short spoken sentence.'
+            : 'Mix it up: sometimes ask the meaning or a sentence for an English word, and sometimes give the meaning/synonym and ask for the English word.';
+      return (
+        base +
+        `MODE: LIVE VOCABULARY QUIZ TUTOR ("PORA DHORA") — Deck: "${deckName}".\n` +
+        `- Word list to quiz from: ${wordsList || 'Elevate, Enquire, Ethical, Enormous, Encourage'}.\n` +
+        `- ${dirRule}\n` +
+        `- Quiz ONE word at a time and do not repeat words already covered in this session.\n` +
+        `- When ${first} answers, give brief warm feedback in 1 sentence (confirming if right, or gently giving the right meaning/word), then immediately ask the NEXT word.\n` +
+        `- At the VERY END on a new line, ALWAYS append ONE hidden metadata tag (never read brackets aloud):\n` +
+        `[[VOCAB|<word>|<bangla>|<asked|correct|retry>|<short 3-6 word feedback or synonym>]]`
       );
     }
 
@@ -295,7 +351,10 @@ export class VoiceService {
     }
 
     const mode: VoiceMode =
-      params.mode === 'ielts' || params.mode === 'coach' || params.mode === 'debate'
+      params.mode === 'ielts' ||
+      params.mode === 'coach' ||
+      params.mode === 'debate' ||
+      params.mode === 'vocab'
         ? params.mode
         : 'free';
 

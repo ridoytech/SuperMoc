@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Award,
+  BookOpenCheck,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -28,7 +29,7 @@ import { useToast } from '@/components/UiFeedback';
 import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
 import VoiceParticleSphere from '@/components/VoiceParticleSphere';
 
-type VoiceMode = 'free' | 'ielts' | 'coach' | 'debate';
+type VoiceMode = 'free' | 'ielts' | 'coach' | 'debate' | 'vocab';
 type PaceMode = 'patient' | 'natural' | 'fast';
 type CallPhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'muted';
 
@@ -56,6 +57,28 @@ interface BandEstimate {
   score: string;
   breakdown: string;
   tip: string;
+}
+
+interface VocabQuizFeedback {
+  word: string;
+  bangla: string;
+  status: 'asked' | 'correct' | 'retry';
+  tip: string;
+}
+
+interface VocabDeckSummary {
+  id: number;
+  title: string;
+  itemCount: number;
+}
+
+interface VocabItemRaw {
+  id: number;
+  deckId: number;
+  targetText: string;
+  banglaMeaning: string;
+  synonyms?: string | null;
+  exampleNote?: string | null;
 }
 
 type DecodedAudioPayload =
@@ -139,6 +162,14 @@ const MODE_OPTIONS: Array<{
     desc: 'Takes the opposite stance and pushes you to defend your ideas',
     opener: "Ready to debate? I'll take the opposite side of the motion above. Give me your strongest opening argument!",
     accent: '#be123c',
+  },
+  {
+    id: 'vocab',
+    label: 'Vocab Quiz',
+    badge: 'পড়া ধরা',
+    desc: 'AI quizzes your vocabulary decks live — answer by speaking!',
+    opener: "Ready for your vocabulary quiz? Say 'Start' or answer the first word I ask!",
+    accent: '#9333ea',
   },
 ];
 
@@ -268,9 +299,11 @@ function parseHiddenMetadata(raw: string): {
   spokenText: string;
   coachFeedback?: CoachFeedback;
   bandEstimate?: BandEstimate;
+  vocabFeedback?: VocabQuizFeedback;
 } {
   let coachFeedback: CoachFeedback | undefined;
   let bandEstimate: BandEstimate | undefined;
+  let vocabFeedback: VocabQuizFeedback | undefined;
 
   const fixMatch = raw.match(/\[\[FIX\|([^|\]]+)\|([^|\]]+)\|([^\]]+)\]\]/i);
   if (fixMatch) {
@@ -299,13 +332,24 @@ function parseHiddenMetadata(raw: string): {
     };
   }
 
+  const vocabMatch = raw.match(/\[\[VOCAB\|([^|\]]+)\|([^|\]]+)\|([^|\]]+)\|([^\]]+)\]\]/i);
+  if (vocabMatch) {
+    const st = vocabMatch[3].trim().toLowerCase();
+    vocabFeedback = {
+      word: vocabMatch[1].trim(),
+      bangla: vocabMatch[2].trim(),
+      status: st === 'correct' ? 'correct' : st === 'retry' ? 'retry' : 'asked',
+      tip: vocabMatch[4].trim(),
+    };
+  }
+
   const spokenText = raw
-    .replace(/\[\[(?:FIX|CLEAN|BAND)[^\]]*\]\]/gi, '')
+    .replace(/\[\[(?:FIX|CLEAN|BAND|VOCAB)[^\]]*\]\]/gi, '')
     .replace(/\[\[.*$/s, '')
     .replace(/\s+/g, ' ')
     .trim();
 
-  return { spokenText, coachFeedback, bandEstimate };
+  return { spokenText, coachFeedback, bandEstimate, vocabFeedback };
 }
 
 function isLikelyEcho(candidate: string, aiRecentText: string): boolean {
@@ -468,6 +512,12 @@ export default function VoiceAssistantWorkspace() {
   const [speechSupported, setSpeechSupported] = useState(true);
   const [speechErrorNote, setSpeechErrorNote] = useState('');
   const [serverWarming, setServerWarming] = useState(true);
+  const [vocabDecks, setVocabDecks] = useState<VocabDeckSummary[]>([]);
+  const [vocabItems, setVocabItems] = useState<VocabItemRaw[]>([]);
+  const [selectedDeckId, setSelectedDeckId] = useState<number | 'ALL'>('ALL');
+  const [vocabDirection, setVocabDirection] = useState<'mixed' | 'en_to_bn' | 'bn_to_en'>('mixed');
+  const [vocabCard, setVocabCard] = useState<VocabQuizFeedback | null>(null);
+  const [vocabScore, setVocabScore] = useState<{ correct: number; total: number }>({ correct: 0, total: 0 });
 
   const [showTextBar, setShowTextBar] = useState(false);
   const [typedDraft, setTypedDraft] = useState('');
@@ -486,11 +536,19 @@ export default function VoiceAssistantWorkspace() {
   const speechRateRef = useRef(1.0);
   const selectedVoiceIdRef = useRef('us-female');
   const modeRef = useRef<VoiceMode>('ielts');
-  const modeContextRef = useRef({
-    ieltsPart: 1 as 1 | 2 | 3,
+  const modeContextRef = useRef<{
+    ieltsPart: 1 | 2 | 3;
+    cueCard: string;
+    debateMotion: string;
+    userStance: 'for' | 'against';
+    vocabDeckTitle?: string;
+    vocabDirection?: 'mixed' | 'en_to_bn' | 'bn_to_en';
+    vocabWords?: Array<{ word: string; bangla: string; synonyms?: string; pos?: string }>;
+  }>({
+    ieltsPart: 1,
     cueCard: IELTS_CUE_CARDS[0].prompt,
     debateMotion: DEBATE_MOTIONS[0],
-    userStance: 'for' as 'for' | 'against',
+    userStance: 'for',
   });
   const userNameRef = useRef('');
   const turnsRef = useRef<ChatTurn[]>([]);
@@ -540,6 +598,21 @@ export default function VoiceAssistantWorkspace() {
     if (auth?.name) {
       userNameRef.current = auth.name;
     }
+    if (auth?.id) {
+      fetch(`${API_BASE}/api/practice/decks?kind=VOCABULARY&userId=${auth.id}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const decks: VocabDeckSummary[] = Array.isArray(data?.decks) ? data.decks : [];
+          const items: VocabItemRaw[] = Array.isArray(data?.items) ? data.items : [];
+          setVocabDecks(decks);
+          setVocabItems(items);
+          const nonEmpty = decks.filter((d) => d.itemCount > 0);
+          if (nonEmpty.length > 0) {
+            setSelectedDeckId(nonEmpty[nonEmpty.length - 1].id);
+          }
+        })
+        .catch(() => {});
+    }
     if (typeof window !== 'undefined') {
       const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       const ok = Boolean(SR);
@@ -581,13 +654,27 @@ export default function VoiceAssistantWorkspace() {
   useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => { liveAiTextRef.current = liveAiText; }, [liveAiText]);
   useEffect(() => {
+    const filtered =
+      selectedDeckId === 'ALL'
+        ? vocabItems
+        : vocabItems.filter((it) => it.deckId === selectedDeckId);
+    const shuffled = [...filtered].sort(() => Math.random() - 0.5).slice(0, 25);
+    const deckObj = vocabDecks.find((d) => d.id === selectedDeckId);
     modeContextRef.current = {
       ieltsPart,
       cueCard: IELTS_CUE_CARDS[cueIdx].prompt,
       debateMotion: DEBATE_MOTIONS[debateIdx],
       userStance,
+      vocabDeckTitle: selectedDeckId === 'ALL' ? 'All Vocabulary Decks' : deckObj?.title || 'Vocabulary Deck',
+      vocabDirection,
+      vocabWords: shuffled.map((w) => ({
+        word: w.targetText,
+        bangla: w.banglaMeaning,
+        synonyms: w.synonyms || undefined,
+        pos: w.exampleNote || undefined,
+      })),
     };
-  }, [ieltsPart, cueIdx, debateIdx, userStance]);
+  }, [ieltsPart, cueIdx, debateIdx, userStance, selectedDeckId, vocabDirection, vocabItems, vocabDecks]);
 
   // IELTS Part 2 Cue Card countdown timer
   useEffect(() => {
@@ -1257,6 +1344,14 @@ export default function VoiceAssistantWorkspace() {
         if (parsedMeta.bandEstimate) {
           setBandEstimate(parsedMeta.bandEstimate);
         }
+        if (parsedMeta.vocabFeedback) {
+          setVocabCard(parsedMeta.vocabFeedback);
+          if (parsedMeta.vocabFeedback.status === 'correct') {
+            setVocabScore((prev) => ({ correct: prev.correct + 1, total: prev.total + 1 }));
+          } else if (parsedMeta.vocabFeedback.status === 'retry') {
+            setVocabScore((prev) => ({ correct: prev.correct, total: prev.total + 1 }));
+          }
+        }
 
         streamDoneRef.current = true;
         const { ready } = splitSpeechClauses(clauseBuffer, true);
@@ -1480,7 +1575,14 @@ export default function VoiceAssistantWorkspace() {
 
       const modeInfo = MODE_OPTIONS.find((m) => m.id === mode) || MODE_OPTIONS[0];
       if (turnsRef.current.length === 0) {
-        speakOpener(modeInfo.opener);
+        if (mode === 'vocab') {
+          const prompt = selectedVoiceIdRef.current.startsWith('bn-')
+            ? 'আমার সিলেক্ট করা ভোকাবুলারি ডেক থেকে প্রথম শব্দটি ধরে কুইজ শুরু করো।'
+            : 'Start quizzing me on my selected vocabulary deck now. Ask the first word!';
+          sendUserMessage(prompt);
+        } else {
+          speakOpener(modeInfo.opener);
+        }
       } else {
         setPhaseSync('listening');
         setStatusHint(speechBlockedRef.current ? 'Type your reply below' : 'Listening — speak anytime');
@@ -1535,6 +1637,8 @@ export default function VoiceAssistantWorkspace() {
     setTurnCount(0);
     setCoachFeedback(null);
     setBandEstimate(null);
+    setVocabCard(null);
+    setVocabScore({ correct: 0, total: 0 });
     setCuePhase('idle');
     setCueSecLeft(60);
     interruptedPrefixRef.current = '';
@@ -1542,9 +1646,17 @@ export default function VoiceAssistantWorkspace() {
 
     if (callActiveRef.current) {
       triggerBargeIn(false);
-      const info = MODE_OPTIONS.find((m) => m.id === nextMode)!;
-      speakOpener(info.opener);
-      toast.info(`Switched to ${info.label}`);
+      if (nextMode === 'vocab') {
+        const prompt = selectedVoiceIdRef.current.startsWith('bn-')
+          ? 'আমার সিলেক্ট করা ভোকাবুলারি ডেক থেকে প্রথম শব্দটি ধরে কুইজ শুরু করো।'
+          : 'Start quizzing me on my selected vocabulary deck now. Ask the first word!';
+        sendUserMessage(prompt);
+        toast.info('Switched to Vocab Quiz');
+      } else {
+        const info = MODE_OPTIONS.find((m) => m.id === nextMode)!;
+        speakOpener(info.opener);
+        toast.info(`Switched to ${info.label}`);
+      }
     }
   }
 
@@ -1556,6 +1668,8 @@ export default function VoiceAssistantWorkspace() {
     setTurnCount(0);
     setCoachFeedback(null);
     setBandEstimate(null);
+    setVocabCard(null);
+    setVocabScore({ correct: 0, total: 0 });
     setCuePhase('idle');
     setCueSecLeft(60);
     setLiveAiText('');
@@ -1938,6 +2052,109 @@ export default function VoiceAssistantWorkspace() {
                   I Disagree (Against)
                 </button>
               </div>
+            </motion.div>
+          )}
+
+          {mode === 'vocab' && (
+            <motion.div
+              key="panel-vocab"
+              className="voice-mode-panel"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: EASE_APPLE }}
+            >
+              <div className="voice-mode-row">
+                <span className="voice-mode-tag">
+                  <BookOpenCheck size={13} />
+                  Live Vocab Quiz (পড়া ধরা) · Score: {vocabScore.correct}/{vocabScore.total}
+                </span>
+                <button
+                  type="button"
+                  className="voice-chip on"
+                  onClick={() => {
+                    const prompt = selectedVoiceIdRef.current.startsWith('bn-')
+                      ? 'আমাকে এই ভোকাবুলারি ডেক থেকে নতুন একটি শব্দ ধরো।'
+                      : 'Ask me the next vocabulary word from my deck!';
+                    if (!callActiveRef.current) {
+                      toast.info('Tap Start Live Voice below to begin!');
+                    } else {
+                      sendUserMessage(prompt);
+                    }
+                  }}
+                >
+                  Ask Next Word
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <select
+                  className="inp"
+                  value={String(selectedDeckId)}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setSelectedDeckId(v === 'ALL' ? 'ALL' : Number(v));
+                  }}
+                  style={{ height: 32, fontSize: 12.5, width: 'auto', minWidth: 190, borderRadius: 999, padding: '0 12px' }}
+                >
+                  <option value="ALL">All Vocabulary Decks ({vocabItems.length})</option>
+                  {vocabDecks.map((d) => (
+                    <option key={d.id} value={String(d.id)}>
+                      {d.title} ({d.itemCount})
+                    </option>
+                  ))}
+                </select>
+
+                <div className="voice-chip-row">
+                  {(
+                    [
+                      { id: 'mixed', label: 'Mixed' },
+                      { id: 'en_to_bn', label: 'Word → Meaning' },
+                      { id: 'bn_to_en', label: 'Bangla → Word' },
+                    ] as const
+                  ).map((dir) => (
+                    <button
+                      key={dir.id}
+                      type="button"
+                      className={`voice-chip ${vocabDirection === dir.id ? 'on' : ''}`}
+                      onClick={() => setVocabDirection(dir.id)}
+                    >
+                      {dir.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {vocabCard && (
+                <div
+                  style={{
+                    borderTop: '1px solid var(--mode-border)',
+                    paddingTop: 8,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div>
+                    <span style={{ fontSize: 14, fontWeight: 700 }}>{vocabCard.word}</span>
+                    <span style={{ fontSize: 13, color: 'var(--mut)', marginLeft: 8 }}>· {vocabCard.bangla}</span>
+                    <div style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>{vocabCard.tip}</div>
+                  </div>
+                  <span
+                    className={`badge ${
+                      vocabCard.status === 'correct' ? 'ok' : vocabCard.status === 'retry' ? 'warn' : 'neutral'
+                    }`}
+                  >
+                    {vocabCard.status === 'correct'
+                      ? 'Correct ✓'
+                      : vocabCard.status === 'retry'
+                        ? 'Try / Next'
+                        : 'Quizzing'}
+                  </span>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
