@@ -849,7 +849,7 @@ export class AiService {
       res2.arrayBuffer().then((b) => Buffer.from(b)),
     ]);
 
-    const [segs1, segs2] = await Promise.all([
+    const [r1, r2] = await Promise.allSettled([
       this.callGroqWhisper(buf1, groqKey, 'whisper-large-v3-turbo').catch(() =>
         this.callGroqWhisper(buf1, groqKey, 'whisper-large-v3'),
       ),
@@ -858,6 +858,8 @@ export class AiService {
       ),
     ]);
 
+    const segs1 = r1.status === 'fulfilled' ? r1.value : [];
+    const segs2 = r2.status === 'fulfilled' ? r2.value : [];
     return [
       ...segs1,
       ...segs2.map((s) => ({
@@ -968,7 +970,7 @@ export class AiService {
     const hasAudioSegs = Array.isArray(params.segs) && params.segs.length > 0;
     const segBlock = hasAudioSegs
       ? `=== AUDIO TIMESTAMPED TRANSCRIPT ===\n` +
-        params.segs!.map((s) => `[${s.start.toFixed(1)}s - ${s.end.toFixed(1)}s] ${s.text}`).join('\n')
+        params.segs!.map((s) => `[${Math.floor(s.start)}-${Math.ceil(s.end)}s] ${s.text}`).join('\n')
       : '';
 
     const prompt =
@@ -1087,19 +1089,36 @@ export class AiService {
       });
     }
 
-    const batches = await Promise.all(
-      partNums.map((pNum, idx) =>
-        this.analyzeMistakePartBatch({
+    const batches: Array<Awaited<ReturnType<typeof this.analyzeMistakePartBatch>>> = [];
+    for (let idx = 0; idx < partNums.length; idx++) {
+      const pNum = partNums[idx];
+      const qList = byPart.get(pNum)!;
+      try {
+        const b = await this.analyzeMistakePartBatch({
           module: params.module,
           testTitle: params.testTitle,
           lang: params.lang,
-          missedQuestions: byPart.get(pNum)!,
+          missedQuestions: qList,
           segs: partSegs[pNum] || partSegs[1],
           passageContext: params.passageContext,
           includeRoadmap: idx === 0,
-        }),
-      ),
-    );
+        });
+        batches.push(b);
+      } catch {
+        batches.push({
+          summary: '',
+          actionPlan: [],
+          band7Roadmap: [],
+          items: qList.map((q) => ({
+            n: q.n,
+            startSec: null,
+            endSec: null,
+            transcript: '',
+            whyWrong: '',
+          })),
+        });
+      }
+    }
 
     const firstWithRoadmap = batches.find((b) => b.actionPlan.length > 0 || b.band7Roadmap.length > 0) || batches[0];
     return {
