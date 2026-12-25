@@ -1005,7 +1005,7 @@ export class AiService {
         { role: 'user', content: prompt },
       ],
       true,
-      3200,
+      4000,
       0.15,
     );
     const parsed = this.parseJsonSafe(raw);
@@ -1090,6 +1090,7 @@ export class AiService {
 
     const batches: Array<Awaited<ReturnType<typeof this.analyzeMistakePartBatch>>> = [];
     for (let idx = 0; idx < partNums.length; idx++) {
+      if (idx > 0) await new Promise((r) => setTimeout(r, 400));
       const pNum = partNums[idx];
       const qList = byPart.get(pNum)!;
       try {
@@ -1103,7 +1104,8 @@ export class AiService {
           includeRoadmap: idx === 0,
         });
         batches.push(b);
-      } catch {
+      } catch (err: any) {
+        console.warn(`analyzeMistakePartBatch part ${pNum} failed:`, err?.message || err);
         batches.push({
           summary: '',
           actionPlan: [],

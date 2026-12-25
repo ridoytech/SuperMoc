@@ -558,7 +558,24 @@ export class CoachService {
     }
 
     const segmentsByPart: Record<number, Array<{ start: number; end: number; text: string }>> = {};
-    if (isListening) {
+    const rawScript = attempt.mockTest?.audioscriptText || '';
+    const WHISPER_PREFIX = '/*WHISPER_SEGS_V1*/';
+    let loadedPersistedSegs = false;
+    if (isListening && rawScript.startsWith(WHISPER_PREFIX)) {
+      try {
+        const parsed = JSON.parse(rawScript.slice(WHISPER_PREFIX.length));
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          for (const [k, v] of Object.entries(parsed)) {
+            if (Array.isArray(v) && v.length > 0) {
+              segmentsByPart[Number(k)] = v as any;
+              loadedPersistedSegs = true;
+            }
+          }
+        }
+      } catch {}
+    }
+
+    if (isListening && !loadedPersistedSegs) {
       if (tracks.length === 1) {
         const track = tracks[0];
         if (track?.fileUrl) {
@@ -596,6 +613,20 @@ export class CoachService {
           }),
         );
       }
+
+      if (Object.keys(segmentsByPart).length > 0 && (!rawScript || rawScript.startsWith(WHISPER_PREFIX))) {
+        const segVals = Object.values(segmentsByPart).flat();
+        const maxSegEnd = segVals.reduce((m, s) => Math.max(m, s.end || 0), 0);
+        const expectedDur = tracks.length === 1 ? tracks[0]?.durationSec || 1200 : 300;
+        if (maxSegEnd >= expectedDur * 0.7) {
+          await this.prisma.mockTest
+            .update({
+              where: { id: attempt.mockTestId },
+              data: { audioscriptText: WHISPER_PREFIX + JSON.stringify(segmentsByPart) },
+            })
+            .catch(() => {});
+        }
+      }
     }
 
     const passageContext =
@@ -603,7 +634,9 @@ export class CoachService {
         ? (Array.isArray(attempt.mockTest?.partsJson) ? attempt.mockTest.partsJson : [])
             .map((p: any) => `Passage ${p.part}: ${String(p.passage || '').slice(0, 2600)}`)
             .join('\n\n')
-        : attempt.mockTest?.audioscriptText || '';
+        : rawScript.startsWith(WHISPER_PREFIX)
+          ? ''
+          : rawScript;
 
     const missedQuestions = missed.map((m) => {
       const n = Number(m.n);
