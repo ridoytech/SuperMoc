@@ -92,10 +92,10 @@ const COLOR_MAP = Object.fromEntries(COLORS.map((c) => [c.key, c])) as Record<
 
 function PageCurlOverlay({
   dir,
-  snapshot,
+  snapshotCanvas,
 }: {
   dir: 'next' | 'prev';
-  snapshot: string | null;
+  snapshotCanvas: HTMLCanvasElement | null;
 }) {
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -116,35 +116,27 @@ function PageCurlOverlay({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let img: HTMLImageElement | null = null;
-    if (snapshot) {
-      const im = new Image();
-      im.src = snapshot;
-      img = im;
-    }
-
-    const duration = 480;
+    const duration = 380;
     const startTime = performance.now();
     let rafId = 0;
 
-    const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+    const easeInOutCubic = (t: number) =>
+      t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
     const draw = (now: number) => {
       const rawT = Math.min(1, (now - startTime) / duration);
-      const t = easeOutCubic(rawT);
+      const t = easeInOutCubic(rawT);
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
       if (rawT >= 1) return;
 
-      // Corner peel geometry: fold line moves from corner across page
-      // For 'next': bottom-right corner peels up-left; fold intersects bottom at bx and right/top at ry
-      const p = dir === 'next' ? t : 1 - t;
+      // Start Next peel immediately with a visible lift (0.08 -> 1.0)
+      const p = dir === 'next' ? 0.08 + t * 0.92 : 1 - t * 0.92;
       const bx = w * (1 - p * 1.45);
       const ry = h * (1 - p * 1.45);
 
-      // 1. Draw outgoing page clipped to the un-turned side
       ctx.save();
       ctx.beginPath();
       if (dir === 'next') {
@@ -176,8 +168,8 @@ function PageCurlOverlay({
       ctx.closePath();
       ctx.clip();
 
-      if (img && img.complete && img.naturalWidth > 0) {
-        ctx.drawImage(img, 0, 0, w, h);
+      if (snapshotCanvas && snapshotCanvas.width > 0) {
+        ctx.drawImage(snapshotCanvas, 0, 0, w, h);
       } else {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, w, h);
@@ -270,7 +262,7 @@ function PageCurlOverlay({
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [dir, snapshot]);
+  }, [dir, snapshotCanvas]);
 
   return (
     <canvas
@@ -302,7 +294,11 @@ export default function BookReaderPage() {
   const [scale, setScale] = useState(1.2);
   const [theme, setTheme] = useState<ReaderTheme>('light');
   const [flipSound, setFlipSound] = useState(true);
-  const [flipAnim, setFlipAnim] = useState<{ dir: 'next' | 'prev'; key: number; snapshot: string | null } | null>(null);
+  const [flipAnim, setFlipAnim] = useState<{
+    dir: 'next' | 'prev';
+    key: number;
+    snapshotCanvas: HTMLCanvasElement | null;
+  } | null>(null);
   const flipAudioCtxRef = useRef<AudioContext | null>(null);
 
   const [toolMode, setToolMode] = useState<ToolMode>('select');
@@ -571,14 +567,22 @@ export default function BookReaderPage() {
       setPage((prev) => {
         if (clamped === prev) return prev;
         const dir: 'next' | 'prev' = clamped > prev ? 'next' : 'prev';
-        let snapshot: string | null = null;
+        let snapshotCanvas: HTMLCanvasElement | null = null;
         try {
-          if (canvasRef.current && canvasRef.current.width > 0) {
-            snapshot = canvasRef.current.toDataURL('image/jpeg', 0.6);
+          const src = canvasRef.current;
+          if (src && src.width > 0 && src.height > 0) {
+            const copy = document.createElement('canvas');
+            copy.width = src.width;
+            copy.height = src.height;
+            const cctx = copy.getContext('2d');
+            if (cctx) {
+              cctx.drawImage(src, 0, 0);
+              snapshotCanvas = copy;
+            }
           }
         } catch {}
         playPageFlipSound();
-        setFlipAnim({ dir, key: Date.now(), snapshot });
+        setFlipAnim({ dir, key: Date.now(), snapshotCanvas });
         return clamped;
       });
     },
@@ -587,7 +591,7 @@ export default function BookReaderPage() {
 
   useEffect(() => {
     if (!flipAnim) return;
-    const t = window.setTimeout(() => setFlipAnim(null), 580);
+    const t = window.setTimeout(() => setFlipAnim(null), 410);
     return () => window.clearTimeout(t);
   }, [flipAnim]);
 
@@ -948,7 +952,7 @@ export default function BookReaderPage() {
                 <PageCurlOverlay
                   key={flipAnim.key}
                   dir={flipAnim.dir}
-                  snapshot={flipAnim.snapshot}
+                  snapshotCanvas={flipAnim.snapshotCanvas}
                 />
               )}
               <canvas
