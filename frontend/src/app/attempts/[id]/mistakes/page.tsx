@@ -243,6 +243,171 @@ function AccuracyDonut({ correct, total }: { correct: number; total: number }) {
   );
 }
 
+function renderWithBlanks(text: string) {
+  const parts = text.split(/(_____+|_+|\{\{\d+\}\})/g);
+  return parts.map((p, idx) =>
+    /^(_____+|_+|\{\{\d+\}\})$/.test(p) ? (
+      <span
+        key={idx}
+        style={{
+          display: 'inline-block',
+          minWidth: 54,
+          padding: '1px 8px',
+          margin: '0 3px',
+          borderRadius: 6,
+          border: '1px dashed rgba(249, 115, 22, 0.55)',
+          background: 'rgba(249, 115, 22, 0.08)',
+          color: 'var(--a)',
+          fontWeight: 700,
+          fontSize: 12,
+          textAlign: 'center',
+        }}
+      >
+        ____
+      </span>
+    ) : (
+      <React.Fragment key={idx}>{p}</React.Fragment>
+    ),
+  );
+}
+
+function FormattedQuestion({
+  text,
+  mine,
+  correct,
+}: {
+  text: string;
+  mine: string;
+  correct: string;
+}) {
+  const clean = text.trim();
+  const optMatch = clean.match(/^(.*?)\s*\(([^()]*\|[^()]*)\)\s*$/s);
+  const mineSet = new Set(
+    mine
+      .toUpperCase()
+      .split(/[^A-Z0-9]+/)
+      .filter(Boolean),
+  );
+  const correctSet = new Set(
+    correct
+      .toUpperCase()
+      .split(/[^A-Z0-9]+/)
+      .filter(Boolean),
+  );
+
+  if (optMatch) {
+    const stem = optMatch[1].trim();
+    const rawOpts = optMatch[2]
+      .split(/\s*\|\s*(?=[A-H](?:[\s\.\)\|:]))/i)
+      .map((o) => o.trim())
+      .filter(Boolean);
+
+    if (rawOpts.length >= 2) {
+      return (
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.55, color: 'var(--fg)', whiteSpace: 'pre-line' }}>
+            {renderWithBlanks(stem)}
+          </div>
+          <div style={{ display: 'grid', gap: 6 }}>
+            {rawOpts.map((opt, idx) => {
+              const m = opt.match(/^([A-H])[\s\.\)\|:]+(.+)$/i);
+              const letter = m ? m[1].toUpperCase() : String.fromCharCode(65 + idx);
+              const label = m ? m[2].trim() : opt;
+              const isCorrectOpt = correctSet.has(letter);
+              const isMineOpt = mineSet.has(letter) && !isCorrectOpt;
+
+              return (
+                <div
+                  key={idx}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    padding: '8px 12px',
+                    borderRadius: 12,
+                    border: isCorrectOpt
+                      ? '1px solid rgba(34, 197, 94, 0.45)'
+                      : isMineOpt
+                        ? '1px solid rgba(239, 68, 68, 0.45)'
+                        : '1px solid var(--line)',
+                    background: isCorrectOpt
+                      ? 'rgba(34, 197, 94, 0.08)'
+                      : isMineOpt
+                        ? 'rgba(239, 68, 68, 0.08)'
+                        : 'var(--surface)',
+                    fontSize: 13.5,
+                    lineHeight: 1.45,
+                  }}
+                >
+                  <span
+                    className="mono"
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 8,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 700,
+                      fontSize: 12,
+                      flexShrink: 0,
+                      background: isCorrectOpt
+                        ? 'rgba(34, 197, 94, 0.2)'
+                        : isMineOpt
+                          ? 'rgba(239, 68, 68, 0.2)'
+                          : 'rgba(255,255,255,0.06)',
+                      color: isCorrectOpt ? '#4ade80' : isMineOpt ? '#f87171' : 'var(--fg)',
+                    }}
+                  >
+                    {letter}
+                  </span>
+                  <span style={{ color: 'var(--fg)', paddingTop: 2 }}>{label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+  }
+
+  if (clean.includes(' · ')) {
+    const segments = clean
+      .split(' · ')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (segments.length >= 2) {
+      const mainLine = segments[segments.length - 1];
+      const contextLines = segments.slice(0, -1);
+      return (
+        <div
+          style={{
+            display: 'grid',
+            gap: 6,
+            padding: '10px 12px',
+            borderRadius: 12,
+            background: 'var(--surface)',
+            border: '1px solid var(--line)',
+          }}
+        >
+          <div style={{ fontSize: 12, color: 'var(--mut)', fontWeight: 600 }}>
+            {contextLines.join(' · ')}
+          </div>
+          <div style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.55, color: 'var(--fg)', whiteSpace: 'pre-line' }}>
+            {renderWithBlanks(mainLine)}
+          </div>
+        </div>
+      );
+    }
+  }
+
+  return (
+    <div style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.55, color: 'var(--fg)', whiteSpace: 'pre-line' }}>
+      {renderWithBlanks(clean)}
+    </div>
+  );
+}
+
 export default function AttemptMistakesPage() {
   const { id } = useParams<{ id: string }>();
   const [lang, setLang] = useState<'en' | 'bn'>('bn');
@@ -600,9 +765,11 @@ export default function AttemptMistakesPage() {
                     </div>
 
                     {item.questionText && (
-                      <div style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--fg)' }}>
-                        {item.questionText}
-                      </div>
+                      <FormattedQuestion
+                        text={item.questionText}
+                        mine={item.mine}
+                        correct={item.correct}
+                      />
                     )}
 
                     {item.audioUrl && item.startSec != null && item.endSec != null && (
