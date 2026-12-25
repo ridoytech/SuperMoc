@@ -75,6 +75,7 @@ function AudioClipPlayer({
   endSec: number;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState<1 | 0.85>(1);
   const [progress, setProgress] = useState(0);
@@ -102,7 +103,9 @@ function AudioClipPlayer({
       setPlaying(false);
       return;
     }
-    if (el.currentTime < safeStart || el.currentTime >= safeEnd - 0.3) {
+    if (el.readyState < 1) {
+      pendingSeekRef.current = safeStart;
+    } else if (el.currentTime < safeStart || el.currentTime >= safeEnd - 0.3) {
       el.currentTime = safeStart;
     }
     el.playbackRate = rate;
@@ -126,6 +129,14 @@ function AudioClipPlayer({
         ref={audioRef}
         src={assetUrl(audioUrl)}
         preload="metadata"
+        onLoadedMetadata={() => {
+          const el = audioRef.current;
+          if (!el) return;
+          if (pendingSeekRef.current != null) {
+            el.currentTime = pendingSeekRef.current;
+            pendingSeekRef.current = null;
+          }
+        }}
         onTimeUpdate={() => {
           const el = audioRef.current;
           if (!el) return;

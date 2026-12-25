@@ -512,8 +512,8 @@ export class CoachService {
       attempt.aiExplanationJson && typeof attempt.aiExplanationJson === 'object'
         ? (attempt.aiExplanationJson as any)
         : {};
-    if (!force && cachedAll?.clipsV2?.[lang]) {
-      return { clips: cachedAll.clipsV2[lang], cached: true };
+    if (!force && cachedAll?.clipsV3?.[lang]) {
+      return { clips: cachedAll.clipsV3[lang], cached: true };
     }
 
     const grading = Array.isArray(attempt.gradingJson) ? (attempt.gradingJson as any[]) : [];
@@ -565,7 +565,7 @@ export class CoachService {
           let segs = this.whisperCache.get(track.id);
           if (!segs) {
             try {
-              segs = await this.ai.transcribeAudioWithTimestamps(track.fileUrl);
+              segs = await this.ai.transcribeAudioWithTimestamps(track.fileUrl, track.durationSec);
               if (segs.length > 0) this.whisperCache.set(track.id, segs);
             } catch {
               segs = [];
@@ -584,7 +584,7 @@ export class CoachService {
             let segs = this.whisperCache.get(track.id);
             if (!segs) {
               try {
-                segs = await this.ai.transcribeAudioWithTimestamps(track.fileUrl);
+                segs = await this.ai.transcribeAudioWithTimestamps(track.fileUrl, track.durationSec);
                 if (segs.length > 0) this.whisperCache.set(track.id, segs);
               } catch {
                 segs = [];
@@ -662,8 +662,8 @@ export class CoachService {
 
     const nextCache = {
       ...cachedAll,
-      clipsV2: {
-        ...(cachedAll.clipsV2 || {}),
+      clipsV3: {
+        ...(cachedAll.clipsV3 || {}),
         [lang]: result,
       },
     };

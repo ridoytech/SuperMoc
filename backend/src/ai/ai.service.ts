@@ -797,28 +797,14 @@ export class AiService {
     };
   }
 
-  async transcribeAudioWithTimestamps(
-    audioUrl: string,
+  private async callGroqWhisper(
+    buf: Buffer,
+    groqKey: string,
+    model: 'whisper-large-v3-turbo' | 'whisper-large-v3',
   ): Promise<Array<{ start: number; end: number; text: string }>> {
-    const groqKey = this.getGroqKey();
-    if (!groqKey) {
-      throw new Error('GROQ_API_KEY is required for audio transcription.');
-    }
-    let audioRes = await fetch(audioUrl);
-    if (!audioRes.ok) {
-      throw new Error(`Failed to fetch audio (${audioRes.status})`);
-    }
-    let buf = Buffer.from(await audioRes.arrayBuffer());
-    if (buf.length > 23 * 1024 * 1024 && audioUrl.includes('/video/upload/')) {
-      const compressedUrl = audioUrl.replace('/video/upload/', '/video/upload/br_48k/');
-      const compRes = await fetch(compressedUrl);
-      if (compRes.ok) {
-        buf = Buffer.from(await compRes.arrayBuffer());
-      }
-    }
     const form = new FormData();
-    form.append('file', new Blob([buf], { type: 'audio/mpeg' }), 'audio.mp3');
-    form.append('model', 'whisper-large-v3-turbo');
+    form.append('file', new Blob([new Uint8Array(buf)], { type: 'audio/mpeg' }), 'audio.mp3');
+    form.append('model', model);
     form.append('response_format', 'verbose_json');
     form.append('timestamp_granularities[]', 'segment');
 
@@ -829,7 +815,9 @@ export class AiService {
     });
     if (!res.ok) {
       const errTxt = await res.text().catch(() => '');
-      throw new Error(`Groq Whisper HTTP ${res.status}: ${errTxt.slice(0, 180)}`);
+      const err: any = new Error(`Groq Whisper (${model}) HTTP ${res.status}: ${errTxt.slice(0, 180)}`);
+      err.status = res.status;
+      throw err;
     }
     const data: any = await res.json();
     const segs = Array.isArray(data?.segments) ? data.segments : [];
@@ -840,6 +828,211 @@ export class AiService {
         text: String(s?.text || '').trim(),
       }))
       .filter((s: { text: string }) => s.text.length > 0);
+  }
+
+  private async transcribeCloudinarySplit(
+    audioUrl: string,
+    groqKey: string,
+    totalDurationSec: number,
+  ): Promise<Array<{ start: number; end: number; text: string }>> {
+    const mid = Math.min(920, Math.max(450, Math.ceil(totalDurationSec / 2)));
+    const end = Math.max(mid + 100, Math.ceil(totalDurationSec) + 20);
+    const url1 = audioUrl.replace('/video/upload/', `/video/upload/so_0,eo_${mid},br_48k/`);
+    const url2 = audioUrl.replace('/video/upload/', `/video/upload/so_${mid},eo_${end},br_48k/`);
+
+    const [res1, res2] = await Promise.all([fetch(url1), fetch(url2)]);
+    if (!res1.ok || !res2.ok) {
+      throw new Error(`Failed to fetch Cloudinary slices (${res1.status}, ${res2.status})`);
+    }
+    const [buf1, buf2] = await Promise.all([
+      res1.arrayBuffer().then((b) => Buffer.from(b)),
+      res2.arrayBuffer().then((b) => Buffer.from(b)),
+    ]);
+
+    const [segs1, segs2] = await Promise.all([
+      this.callGroqWhisper(buf1, groqKey, 'whisper-large-v3-turbo').catch(() =>
+        this.callGroqWhisper(buf1, groqKey, 'whisper-large-v3'),
+      ),
+      this.callGroqWhisper(buf2, groqKey, 'whisper-large-v3').catch(() =>
+        this.callGroqWhisper(buf2, groqKey, 'whisper-large-v3-turbo'),
+      ),
+    ]);
+
+    return [
+      ...segs1,
+      ...segs2.map((s) => ({
+        start: s.start + mid,
+        end: s.end + mid,
+        text: s.text,
+      })),
+    ];
+  }
+
+  async transcribeAudioWithTimestamps(
+    audioUrl: string,
+    durationSec?: number | null,
+  ): Promise<Array<{ start: number; end: number; text: string }>> {
+    const groqKey = this.getGroqKey();
+    if (!groqKey) {
+      throw new Error('GROQ_API_KEY is required for audio transcription.');
+    }
+
+    const isCloudinary = audioUrl.includes('/video/upload/');
+    if (isCloudinary && durationSec && durationSec > 900) {
+      return this.transcribeCloudinarySplit(audioUrl, groqKey, durationSec);
+    }
+
+    let fetchUrl = audioUrl;
+    let audioRes = await fetch(fetchUrl);
+    if (!audioRes.ok) {
+      throw new Error(`Failed to fetch audio (${audioRes.status})`);
+    }
+    let buf = Buffer.from(await audioRes.arrayBuffer());
+    if (buf.length > 22 * 1024 * 1024 && isCloudinary) {
+      fetchUrl = audioUrl.replace('/video/upload/', '/video/upload/br_48k/');
+      const compRes = await fetch(fetchUrl);
+      if (compRes.ok) {
+        buf = Buffer.from(await compRes.arrayBuffer());
+      }
+    }
+
+    try {
+      return await this.callGroqWhisper(buf, groqKey, 'whisper-large-v3-turbo');
+    } catch (err: any) {
+      if (isCloudinary && (err?.status === 429 || err?.status === 413 || /seconds|rate_limit|too large/i.test(String(err?.message)))) {
+        const estDuration = durationSec && durationSec > 900 ? durationSec : 1860;
+        return this.transcribeCloudinarySplit(audioUrl, groqKey, estDuration);
+      }
+      return this.callGroqWhisper(buf, groqKey, 'whisper-large-v3');
+    }
+  }
+
+  private splitSingleTrackByPart(
+    segs: Array<{ start: number; end: number; text: string }>,
+  ): Record<number, Array<{ start: number; end: number; text: string }>> {
+    if (!segs.length) return {};
+    const maxEnd = segs[segs.length - 1]?.end || 1800;
+    if (maxEnd <= 700) return { 1: segs };
+
+    const findMarker = (re: RegExp, minSec: number, maxSec: number): number | null => {
+      const hit = segs.find((s) => s.start >= minSec && s.start <= maxSec && re.test(s.text));
+      return hit ? hit.start : null;
+    };
+
+    const p2 = findMarker(/\b(part|section)\s+(two|2)\b/i, maxEnd * 0.18, maxEnd * 0.45) ?? maxEnd * 0.25;
+    const p3 = findMarker(/\b(part|section)\s+(three|3)\b/i, Math.max(p2 + 120, maxEnd * 0.42), maxEnd * 0.72) ?? maxEnd * 0.5;
+    const p4 = findMarker(/\b(part|section)\s+(four|4)\b/i, Math.max(p3 + 120, maxEnd * 0.65), maxEnd * 0.9) ?? maxEnd * 0.75;
+
+    const slice = (from: number, to: number) =>
+      segs.filter((s) => s.end >= Math.max(0, from - 60) && s.start <= to + 60);
+
+    return {
+      1: slice(0, p2),
+      2: slice(p2, p3),
+      3: slice(p3, p4),
+      4: slice(p4, maxEnd + 30),
+    };
+  }
+
+  private async analyzeMistakePartBatch(params: {
+    module: string;
+    testTitle: string;
+    lang: 'en' | 'bn';
+    missedQuestions: Array<{
+      n: number;
+      part: number;
+      questionText: string;
+      mine: string;
+      correct: string;
+    }>;
+    segs?: Array<{ start: number; end: number; text: string }>;
+    passageContext?: string;
+    includeRoadmap: boolean;
+  }): Promise<{
+    summary: string;
+    actionPlan: string[];
+    band7Roadmap: string[];
+    items: Array<{
+      n: number;
+      startSec: number | null;
+      endSec: number | null;
+      transcript: string;
+      whyWrong: string;
+    }>;
+  }> {
+    const isBn = params.lang === 'bn';
+    const langRule = isBn
+      ? 'Write "summary", "actionPlan", "band7Roadmap", and every "whyWrong" in clear, natural Bengali (বাংলা স্ক্রিপ্ট). Keep "transcript" in original English.'
+      : 'Write "summary", "actionPlan", "band7Roadmap", and every "whyWrong" in clear, concise English.';
+
+    const hasAudioSegs = Array.isArray(params.segs) && params.segs.length > 0;
+    const segBlock = hasAudioSegs
+      ? `=== AUDIO TIMESTAMPED TRANSCRIPT ===\n` +
+        params.segs!.map((s) => `[${s.start.toFixed(1)}s - ${s.end.toFixed(1)}s] ${s.text}`).join('\n')
+      : '';
+
+    const prompt =
+      `You are an expert IELTS ${params.module} coach analyzing a student's missed questions on "${params.testTitle}".\n` +
+      `${langRule}\n\n` +
+      `MISSED QUESTIONS:\n` +
+      params.missedQuestions
+        .map(
+          (q) =>
+            `- Q${q.n} (Part ${q.part}): ${q.questionText || `Question ${q.n}`}\n  Student answered: "${q.mine || '(blank)'}" | Correct answer: "${q.correct}"`,
+        )
+        .join('\n') +
+      `\n\n` +
+      (segBlock ? `${segBlock.slice(0, 22000)}\n\n` : '') +
+      (params.passageContext ? `PASSAGE / CONTEXT:\n${params.passageContext.slice(0, 8000)}\n\n` : '') +
+      `For EACH missed question:\n` +
+      `1. Locate the EXACT segment in the audio transcript above where the speaker discusses this specific question.\n` +
+      (params.module === 'LISTENING' && hasAudioSegs
+        ? `2. Set "startSec" and "endSec" to the EXACT timestamp numbers (in seconds) from the transcript lines above that cover the speaker's distractor + true answer (typically 10-25 seconds long). NEVER invent timestamps outside the transcript.\n`
+        : `2. Set "startSec": null, "endSec": null.\n`) +
+      `3. Copy the exact spoken/written evidence sentence(s) from the transcript/passage into "transcript".\n` +
+      `4. In "whyWrong", explain clearly in 1-2 sentences WHY the student's answer was wrong and why the correct answer is right.\n` +
+      (params.includeRoadmap
+        ? `5. In "actionPlan", give 3 punchy bullet tips (max 15 words each) on the exact technique & practice needed.\n` +
+          `6. In "band7Roadmap", give 3–4 concrete steps to reach Band 7+ (target score per part, daily listening/reading habit, daily drill).\n\n`
+        : `5. Return empty arrays [] for "actionPlan" and "band7Roadmap".\n\n`) +
+      `Return ONLY valid JSON:\n` +
+      `{"summary":"1 crisp sentence summarizing the mistake pattern","actionPlan":["tip 1","tip 2","tip 3"],"band7Roadmap":["step 1","step 2","step 3"],"items":[{"n":9,"startSec":380,"endSec":402,"transcript":"exact quote","whyWrong":"clear explanation"}]}`;
+
+    const raw = await this.callGroqOrFallback(
+      [
+        { role: 'system', content: 'You are an accurate IELTS mistake analyzer. Return ONLY valid JSON.' },
+        { role: 'user', content: prompt },
+      ],
+      true,
+      3200,
+      0.15,
+    );
+    const parsed = this.parseJsonSafe(raw);
+    const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
+    const actionPlan = Array.isArray(parsed?.actionPlan)
+      ? parsed.actionPlan.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 4)
+      : [];
+    const band7Roadmap = Array.isArray(parsed?.band7Roadmap)
+      ? parsed.band7Roadmap.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 4)
+      : [];
+    return {
+      summary: String(parsed?.summary || '').trim(),
+      actionPlan,
+      band7Roadmap,
+      items: rawItems.map((it: any) => ({
+        n: Number(it?.n || 0),
+        startSec:
+          hasAudioSegs && it?.startSec != null && Number.isFinite(Number(it.startSec))
+            ? Math.max(0, Math.floor(Number(it.startSec)) - 2)
+            : null,
+        endSec:
+          hasAudioSegs && it?.endSec != null && Number.isFinite(Number(it.endSec))
+            ? Math.ceil(Number(it.endSec)) + 3
+            : null,
+        transcript: String(it?.transcript || '').trim(),
+        whyWrong: String(it?.whyWrong || '').trim(),
+      })),
+    };
   }
 
   async analyzeMistakeClips(params: {
@@ -867,74 +1060,53 @@ export class AiService {
       whyWrong: string;
     }>;
   }> {
-    const isBn = params.lang === 'bn';
-    const langRule = isBn
-      ? 'Write "summary", "actionPlan", "band7Roadmap", and every "whyWrong" in clear, natural Bengali (বাংলা স্ক্রিপ্ট). Keep "transcript" in original English.'
-      : 'Write "summary", "actionPlan", "band7Roadmap", and every "whyWrong" in clear, concise English.';
+    let partSegs = params.segmentsByPart || {};
+    const keys = Object.keys(partSegs);
+    if (params.module === 'LISTENING' && keys.length === 1 && partSegs[1]?.length) {
+      partSegs = this.splitSingleTrackByPart(partSegs[1]);
+    }
 
-    const segBlock = params.segmentsByPart
-      ? Object.entries(params.segmentsByPart)
-          .map(
-            ([part, segs]) =>
-              `=== AUDIO PART ${part} TIMESTAMPED TRANSCRIPT ===\n` +
-              segs.map((s) => `[${s.start.toFixed(1)}s - ${s.end.toFixed(1)}s] ${s.text}`).join('\n'),
-          )
-          .join('\n\n')
-      : '';
+    const byPart = new Map<number, typeof params.missedQuestions>();
+    for (const q of params.missedQuestions) {
+      const p = q.part || 1;
+      if (!byPart.has(p)) byPart.set(p, []);
+      byPart.get(p)!.push(q);
+    }
 
-    const prompt =
-      `You are an expert IELTS ${params.module} coach analyzing a student's missed questions on "${params.testTitle}".\n` +
-      `${langRule}\n\n` +
-      `MISSED QUESTIONS:\n` +
-      params.missedQuestions
-        .map(
-          (q) =>
-            `- Q${q.n} (Part ${q.part}): ${q.questionText || `Question ${q.n}`}\n  Student answered: "${q.mine || '(blank)'}" | Correct answer: "${q.correct}"`,
-        )
-        .join('\n') +
-      `\n\n` +
-      (segBlock ? `${segBlock.slice(0, 14000)}\n\n` : '') +
-      (params.passageContext ? `PASSAGE / CONTEXT:\n${params.passageContext.slice(0, 8000)}\n\n` : '') +
-      `For EACH missed question:\n` +
-      `1. Locate the EXACT part of the audio/passage where the answer is given.\n` +
-      (params.module === 'LISTENING'
-        ? `2. Set "startSec" and "endSec" to the exact timestamp range (in seconds) covering the speaker's distractor + true answer (typically 10-25 seconds long).\n`
-        : `2. Set "startSec": null, "endSec": null.\n`) +
-      `3. Copy the exact spoken/written evidence sentence(s) into "transcript".\n` +
-      `4. In "whyWrong", explain clearly in 1-2 sentences WHY the student's answer was wrong (e.g., speaker changed their mind / distractor trap / missed paraphrase / spelling) and why the correct answer is right.\n` +
-      `5. In "actionPlan", give 3 punchy bullet tips (max 15 words each) on the exact technique & practice needed to fix these mistakes.\n` +
-      `6. In "band7Roadmap", give 3–4 concrete steps to reach Band 7+ (target score per part, listening/reading habit, daily drill).\n\n` +
-      `Return ONLY valid JSON:\n` +
-      `{"summary":"1 crisp sentence summarizing their main mistake pattern","actionPlan":["tip 1","tip 2","tip 3"],"band7Roadmap":["step 1","step 2","step 3"],"items":[{"n":22,"startSec":45,"endSec":66,"transcript":"exact quote","whyWrong":"clear explanation"}]}`;
+    const partNums = [...byPart.keys()].sort((a, b) => a - b);
+    if (partNums.length <= 1) {
+      const onlyPart = partNums[0] || 1;
+      return this.analyzeMistakePartBatch({
+        module: params.module,
+        testTitle: params.testTitle,
+        lang: params.lang,
+        missedQuestions: params.missedQuestions,
+        segs: partSegs[onlyPart] || partSegs[1],
+        passageContext: params.passageContext,
+        includeRoadmap: true,
+      });
+    }
 
-    const raw = await this.callGroqOrFallback(
-      [
-        { role: 'system', content: 'You are an accurate IELTS mistake analyzer. Return ONLY valid JSON.' },
-        { role: 'user', content: prompt },
-      ],
-      true,
-      3000,
-      0.2,
+    const batches = await Promise.all(
+      partNums.map((pNum, idx) =>
+        this.analyzeMistakePartBatch({
+          module: params.module,
+          testTitle: params.testTitle,
+          lang: params.lang,
+          missedQuestions: byPart.get(pNum)!,
+          segs: partSegs[pNum] || partSegs[1],
+          passageContext: params.passageContext,
+          includeRoadmap: idx === 0,
+        }),
+      ),
     );
-    const parsed = this.parseJsonSafe(raw);
-    const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
-    const actionPlan = Array.isArray(parsed?.actionPlan)
-      ? parsed.actionPlan.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 4)
-      : [];
-    const band7Roadmap = Array.isArray(parsed?.band7Roadmap)
-      ? parsed.band7Roadmap.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 4)
-      : [];
+
+    const firstWithRoadmap = batches.find((b) => b.actionPlan.length > 0 || b.band7Roadmap.length > 0) || batches[0];
     return {
-      summary: String(parsed?.summary || '').trim(),
-      actionPlan,
-      band7Roadmap,
-      items: rawItems.map((it: any) => ({
-        n: Number(it?.n || 0),
-        startSec: it?.startSec != null ? Math.max(0, Math.floor(Number(it.startSec)) - 2) : null,
-        endSec: it?.endSec != null ? Math.ceil(Number(it.endSec)) + 3 : null,
-        transcript: String(it?.transcript || '').trim(),
-        whyWrong: String(it?.whyWrong || '').trim(),
-      })),
+      summary: firstWithRoadmap?.summary || '',
+      actionPlan: firstWithRoadmap?.actionPlan || [],
+      band7Roadmap: firstWithRoadmap?.band7Roadmap || [],
+      items: batches.flatMap((b) => b.items),
     };
   }
 
