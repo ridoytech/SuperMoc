@@ -660,17 +660,20 @@ export class CoachService {
       items,
     };
 
-    const nextCache = {
-      ...cachedAll,
-      clipsV3: {
-        ...(cachedAll.clipsV3 || {}),
-        [lang]: result,
-      },
-    };
-    await this.prisma.testAttempt.update({
-      where: { id: attemptId },
-      data: { aiExplanationJson: nextCache },
-    });
+    const hasTimestamps = !isListening || items.some((it) => it.startSec != null);
+    if (hasTimestamps) {
+      const nextCache = {
+        ...cachedAll,
+        clipsV3: {
+          ...(cachedAll.clipsV3 || {}),
+          [lang]: result,
+        },
+      };
+      await this.prisma.testAttempt.update({
+        where: { id: attemptId },
+        data: { aiExplanationJson: nextCache },
+      });
+    }
 
     return { clips: result, cached: false };
   }

@@ -835,39 +835,38 @@ export class AiService {
     groqKey: string,
     totalDurationSec: number,
   ): Promise<Array<{ start: number; end: number; text: string }>> {
-    const mid = Math.min(920, Math.max(450, Math.ceil(totalDurationSec / 2)));
-    const end = Math.max(mid + 100, Math.ceil(totalDurationSec) + 20);
-    const url1 = audioUrl.replace('/video/upload/', `/video/upload/so_0,eo_${mid},br_48k/`);
-    const url2 = audioUrl.replace('/video/upload/', `/video/upload/so_${mid},eo_${end},br_48k/`);
-
-    const [res1, res2] = await Promise.all([fetch(url1), fetch(url2)]);
-    if (!res1.ok || !res2.ok) {
-      throw new Error(`Failed to fetch Cloudinary slices (${res1.status}, ${res2.status})`);
-    }
-    const [buf1, buf2] = await Promise.all([
-      res1.arrayBuffer().then((b) => Buffer.from(b)),
-      res2.arrayBuffer().then((b) => Buffer.from(b)),
-    ]);
-
-    const [r1, r2] = await Promise.allSettled([
-      this.callGroqWhisper(buf1, groqKey, 'whisper-large-v3-turbo').catch(() =>
-        this.callGroqWhisper(buf1, groqKey, 'whisper-large-v3'),
-      ),
-      this.callGroqWhisper(buf2, groqKey, 'whisper-large-v3').catch(() =>
-        this.callGroqWhisper(buf2, groqKey, 'whisper-large-v3-turbo'),
-      ),
-    ]);
-
-    const segs1 = r1.status === 'fulfilled' ? r1.value : [];
-    const segs2 = r2.status === 'fulfilled' ? r2.value : [];
-    return [
-      ...segs1,
-      ...segs2.map((s) => ({
-        start: s.start + mid,
-        end: s.end + mid,
-        text: s.text,
-      })),
+    const total = Math.max(920, Math.ceil(totalDurationSec) + 15);
+    const step = Math.ceil(total / 4);
+    const windows: Array<{ start: number; end: number; primary: 'whisper-large-v3-turbo' | 'whisper-large-v3' }> = [
+      { start: 0, end: step, primary: 'whisper-large-v3-turbo' },
+      { start: step, end: step * 2, primary: 'whisper-large-v3-turbo' },
+      { start: step * 2, end: step * 3, primary: 'whisper-large-v3' },
+      { start: step * 3, end: total, primary: 'whisper-large-v3' },
     ];
+
+    const results = await Promise.allSettled(
+      windows.map(async (w) => {
+        const url = audioUrl.replace('/video/upload/', `/video/upload/so_${w.start},eo_${w.end},br_48k/`);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Slice ${w.start}-${w.end} HTTP ${res.status}`);
+        const buf = Buffer.from(await res.arrayBuffer());
+        const alt = w.primary === 'whisper-large-v3-turbo' ? 'whisper-large-v3' : 'whisper-large-v3-turbo';
+        const segs = await this.callGroqWhisper(buf, groqKey, w.primary).catch(() =>
+          this.callGroqWhisper(buf, groqKey, alt),
+        );
+        return segs.map((s) => ({
+          start: s.start + w.start,
+          end: s.end + w.start,
+          text: s.text,
+        }));
+      }),
+    );
+
+    const all: Array<{ start: number; end: number; text: string }> = [];
+    for (const r of results) {
+      if (r.status === 'fulfilled') all.push(...r.value);
+    }
+    return all.sort((a, b) => a.start - b.start);
   }
 
   async transcribeAudioWithTimestamps(
