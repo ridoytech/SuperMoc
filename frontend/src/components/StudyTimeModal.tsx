@@ -47,6 +47,10 @@ function runningDayKey(userId: number) {
   return `supermoc_study_running_day_${userId}`;
 }
 
+function unloadedAtKey(userId: number) {
+  return `supermoc_study_unloaded_at_${userId}`;
+}
+
 export function readDailyMap(userId: number): Record<string, number> {
   try {
     const raw = localStorage.getItem(storageKey(userId));
@@ -86,15 +90,28 @@ function tickElapsed(userId: number, isMountCheck = false): { todaySec: number; 
 
   let lastMs = 0;
   let storedDay = '';
+  let unloadedAt = 0;
   try {
     lastMs = Number(localStorage.getItem(lastTickKey(userId)) || 0);
     storedDay = localStorage.getItem(runningDayKey(userId)) || '';
+    unloadedAt = Number(localStorage.getItem(unloadedAtKey(userId)) || 0);
+    if (isMountCheck && unloadedAt > 0) {
+      localStorage.removeItem(unloadedAtKey(userId));
+    }
   } catch {}
 
   const gapMs = lastMs > 0 ? nowMs - lastMs : 0;
 
-  // If the tab was closed / PC slept / turned off for more than 90 seconds, auto-pause WITHOUT adding dead hours!
-  if (isMountCheck && lastMs > 0 && gapMs > 90_000) {
+  // Distinguish quick page refresh (<= 15s or reload nav) vs actual tab close / PC shutdown (> 15s)
+  const isReloadNav =
+    isMountCheck &&
+    typeof performance !== 'undefined' &&
+    (performance.getEntriesByType?.('navigation')?.[0] as any)?.type === 'reload';
+  const wasClosedLong =
+    isMountCheck && unloadedAt > 0 && !isReloadNav && nowMs - unloadedAt > 15_000;
+
+  // If the tab was closed / PC slept / turned off for more than 90 seconds (or unloaded > 15s), auto-pause WITHOUT adding dead hours!
+  if (isMountCheck && ((lastMs > 0 && gapMs > 90_000) || wasClosedLong)) {
     try {
       localStorage.setItem(pausedKey(userId), '1');
       localStorage.removeItem(lastTickKey(userId));
@@ -145,10 +162,9 @@ function tickElapsed(userId: number, isMountCheck = false): { todaySec: number; 
 
 function forcePauseOnExit(userId: number) {
   try {
+    if (localStorage.getItem(pausedKey(userId)) === '1') return;
     tickElapsed(userId, false);
-    localStorage.setItem(pausedKey(userId), '1');
-    localStorage.removeItem(lastTickKey(userId));
-    localStorage.removeItem(runningDayKey(userId));
+    localStorage.setItem(unloadedAtKey(userId), String(Date.now()));
   } catch {}
 }
 
