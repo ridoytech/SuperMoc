@@ -433,7 +433,7 @@ export class CoachService {
     module: string,
   ) {
     const typeMap = new Map<string, { qType: string; total: number; wrong: number; missedQs: number[] }>();
-    const partMap = new Map<number, { part: number; total: number; wrong: number }>();
+    const partMap = new Map<number, { part: number; total: number; wrong: number; types: Set<string>; missedQs: number[] }>();
 
     for (const g of grading) {
       const n = Number(g.n);
@@ -463,9 +463,13 @@ export class CoachService {
       }
       typeMap.set(qType, tEntry);
 
-      const pEntry = partMap.get(part) || { part, total: 0, wrong: 0 };
+      const pEntry = partMap.get(part) || { part, total: 0, wrong: 0, types: new Set<string>(), missedQs: [] };
       pEntry.total++;
-      if (!g.ok) pEntry.wrong++;
+      pEntry.types.add(qType);
+      if (!g.ok) {
+        pEntry.wrong++;
+        pEntry.missedQs.push(n);
+      }
       partMap.set(part, pEntry);
     }
 
@@ -477,7 +481,16 @@ export class CoachService {
       }))
       .sort((a, b) => b.wrong - a.wrong || a.accuracyPct - b.accuracyPct);
 
-    const partBreakdown = [...partMap.values()].sort((a, b) => a.part - b.part);
+    const partBreakdown = [...partMap.values()]
+      .map((p) => ({
+        part: p.part,
+        total: p.total,
+        wrong: p.wrong,
+        correct: p.total - p.wrong,
+        types: [...p.types],
+        missedQs: p.missedQs,
+      }))
+      .sort((a, b) => a.part - b.part);
     return { typeBreakdown, partBreakdown };
   }
 
@@ -656,29 +669,42 @@ export class CoachService {
       .map((m) => ({ role: (m.role === 'assistant' ? 'assistant' : 'user') as 'user' | 'assistant', content: m.content }));
 
     const testTitle = attempt.mockTest?.title || `${attempt.module} Mock`;
-    const userDisplayMsg = `আমার **${testTitle}** রেজাল্ট (${attempt.rawScore ?? 0}/${attempt.totalQuestions ?? 0}, Band ${attempt.bandScore ?? '—'}) দেখে কোথায় ও কোন কোন Question Type-এ বেশি ভুল হচ্ছে, কোন টেকনিক ফলো করবো আর কী প্র্যাকটিস করবো — সংক্ষেপে কাউন্সেলিং দাও।`;
+    const userDisplayMsg = `আমার **${testTitle}** (${attempt.rawScore ?? 0}/${attempt.totalQuestions ?? 0}, Band ${attempt.bandScore ?? '—'}) রেজাল্টের পার্ট-বাই-পার্ট বিশ্লেষণ, সবচেয়ে দুর্বল পার্ট ও ভুলের ধরন, প্র্যাকটিস প্ল্যান এবং **Band 7+** পাওয়ার বিস্তারিত রোডম্যাপ দাও।`;
+
+    const weakestPart = [...partBreakdown].sort((a, b) => b.wrong - a.wrong)[0];
 
     const promptForNikolas =
-      `The student clicked "Counsel with Nikolas" directly from their test result page.\n` +
+      `The student clicked "Counsel with Nikolas" directly from their test result page and wants a DETAILED, structured counseling report.\n` +
       `TEST RESULT:\n` +
       `- Test: ${testTitle} (${attempt.module})\n` +
-      `- Score: ${attempt.rawScore ?? 0}/${attempt.totalQuestions ?? 0} (Band ${attempt.bandScore ?? '—'})\n` +
-      `- Part Breakdown: ${partBreakdown.map((p) => `Part ${p.part}: ${p.total - p.wrong}/${p.total} (${p.wrong} wrong)`).join(', ')}\n` +
-      `- Question-Type Mistakes:\n${typeBreakdown.map((t) => `  • ${t.qType}: ${t.wrong}/${t.total} wrong (Missed: ${t.missedQs.map((q) => `Q${q}`).join(', ') || 'none'})`).join('\n')}\n` +
-      `- Sample Missed Questions:\n${missed
-        .slice(0, 8)
+      `- Total Score: ${attempt.rawScore ?? 0} / ${attempt.totalQuestions ?? 0} (Band ${attempt.bandScore ?? '—'})\n` +
+      `- Part-by-Part Breakdown (EXACT DATA):\n${partBreakdown
+        .map(
+          (p) =>
+            `  • Part ${p.part} (${p.types.join(', ') || 'General'}): ${p.correct}/${p.total} correct (${p.wrong} wrong; Missed: ${p.missedQs.map((q) => `Q${q}`).join(', ') || 'none'})`,
+        )
+        .join('\n')}\n` +
+      `- Weakest Part: ${weakestPart ? `Part ${weakestPart.part} (${weakestPart.types.join(', ')}) with ${weakestPart.wrong}/${weakestPart.total} wrong` : 'N/A'}\n` +
+      `- Question-Type Breakdown:\n${typeBreakdown
+        .map((t) => `  • ${t.qType}: ${t.correct}/${t.total} correct (${t.wrong} wrong; Missed: ${t.missedQs.map((q) => `Q${q}`).join(', ') || 'none'})`)
+        .join('\n')}\n` +
+      `- Missed Questions (Actual student answers vs correct keys):\n${missed
+        .slice(0, 16)
         .map((m) => {
           const meta = qMeta.get(Number(m.n));
-          return `  Q${m.n} [${meta?.qType || 'Question'}]: "${meta?.text?.slice(0, 140) || ''}" | Student: "${m.mine || '(blank)'}" vs Correct: "${m.k}"`;
+          return `  Q${m.n} [Part ${meta?.part || '?'} · ${meta?.qType || 'Question'}]: "${meta?.text?.slice(0, 160) || ''}" | Student answered: "${m.mine || '(blank)'}" vs Correct: "${m.k}"`;
         })
         .join('\n')}\n\n` +
-      `RESPONSE RULES (CRITICAL):\n` +
-      `- Reply in warm, crisp Bengali (বাংলা স্ক্রিপ্ট, with English IELTS terms).\n` +
-      `- Keep it SHORT, SCANNABLE, and HIGH-VALUE (under 170 words total — NO boring long essays!).\n` +
-      `- Structure into 3 tight sections:\n` +
-      `  1. **কোথায় বেশি ভুল হচ্ছে:** Which Part & Question Type has the most errors.\n` +
-      `  2. **সঠিক টেকনিক:** 2–3 exact techniques to avoid those mistakes.\n` +
-      `  3. **এখন কী প্র্যাকটিস করবে:** 2 concrete next practice steps.`;
+      `MANDATORY OUTPUT FORMAT (Write in clear, natural Bengali with English IELTS terms):\n` +
+      `### ১. পার্ট-ভিত্তিক স্কোর বিশ্লেষণ (${attempt.totalQuestions ?? 0}টি প্রশ্নের হিসাব)\n` +
+      `- List EVERY part from Part 1 to Part ${partBreakdown.length} with its exact Question Type(s) and exact score (e.g., "**Part 1 (Notes / Form Completion):** ১০টির মধ্যে ৭টি হয়েছে — ৩টি ভুল") using the exact numbers above.\n\n` +
+      `### ২. সবচেয়ে বেশি ভুল যে পার্টে এবং কী ধরনের ভুল হয়েছে\n` +
+      `- Clearly name the weakest part(s) & question type(s).\n` +
+      `- Diagnose the EXACT error patterns from their missed answers (e.g., spelling/non-word typos like writing "afternone", distractor traps where the speaker changes their mind, missing paraphrase/synonyms, or multi-select/matching confusion) citing real question numbers like Q9, Q12, Q22 etc.\n\n` +
+      `### ৩. এই ভুলগুলো ঠিক করতে কী কী প্র্যাকটিস করতে হবে\n` +
+      `- Give concrete, step-by-step practice drills specifically targeting those weak parts & error types (including exact techniques like prediction before audio, catching signpost words "but/however/actually", and daily 10-15 min targeted drills).\n\n` +
+      `### ৪. Band 7+ (৩০+/৪০) পাওয়ার সম্পূর্ণ রোডম্যাপ\n` +
+      `- Give a detailed, realistic blueprint to reach Band 7+: exact target score per Part (Part 1, Part 2, Part 3, Part 4), exam-hall strategy, and daily practice routine.`;
 
     const userRow = await this.prisma.nikolasMessage.create({
       data: { userId, role: 'user', content: userDisplayMsg },
@@ -689,6 +715,7 @@ export class CoachService {
       dbContext: summary,
       history,
       message: promptForNikolas,
+      detailed: true,
     });
 
     const assistantRow = await this.prisma.nikolasMessage.create({

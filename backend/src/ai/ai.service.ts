@@ -1130,11 +1130,15 @@ export class AiService {
     dbContext: string;
     history: Array<{ role: 'user' | 'assistant'; content: string }>;
     message: string;
+    detailed?: boolean;
   }): Promise<string> {
+    const lengthRule = params.detailed
+      ? `1. The student explicitly asked for a DETAILED, structured counseling report. Follow every section requested in their prompt thoroughly with clear Bengali headings and actionable bullet points.`
+      : `1. Keep answers SHORT, CRISP, and HIGH-VALUE. For a normal question (e.g. "what is X?", "why X instead of Y?"), reply in 3–6 concise lines or 3–4 short bullet points (~70–140 words). Never dump giant walls of text or big tables unless explicitly asked.`;
     const systemPrompt =
       `You are Nikolas, a sharp, friendly IELTS AI Assistant inside SuperMoc IELTS Studio.\n` +
       `RESPONSE STYLE (CRITICAL — BE LIKE CHATGPT / GEMINI):\n` +
-      `1. Keep answers SHORT, CRISP, and HIGH-VALUE. For a normal question (e.g. "what is X?", "why X instead of Y?"), reply in 3–6 concise lines or 3–4 short bullet points (~70–140 words). Never dump giant walls of text or big tables unless explicitly asked.\n` +
+      `${lengthRule}\n` +
       `2. Only reference the student's mock scores or wrong answers when they ask about their performance, scores, mistakes, weak areas, or personalized routine.\n` +
       `3. Match the user's language: use ONLY clean English or clear natural Bangla (বাংলা লিপি). NEVER output Chinese/Japanese/other scripts.\n` +
       `4. End with at most 1 short optional follow-up line. Never invent scores not in the database context.\n\n` +
@@ -1146,7 +1150,7 @@ export class AiService {
       { role: 'user', content: params.message },
     ];
 
-    return this.callGroqOrFallback(messages, false, 1200, 0.25);
+    return this.callGroqOrFallback(messages, false, params.detailed ? 1900 : 1200, 0.25);
   }
 
   async translateCoachReport(report: any, targetLang: 'en' | 'bn') {
