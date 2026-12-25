@@ -106,7 +106,7 @@ export default function BookReaderPage() {
   const [scale, setScale] = useState(1.2);
   const [theme, setTheme] = useState<ReaderTheme>('light');
   const [flipSound, setFlipSound] = useState(true);
-  const [flipAnim, setFlipAnim] = useState<{ dir: 'next' | 'prev'; key: number } | null>(null);
+  const [flipAnim, setFlipAnim] = useState<{ dir: 'next' | 'prev'; key: number; snapshot: string | null } | null>(null);
   const flipAudioCtxRef = useRef<AudioContext | null>(null);
 
   const [toolMode, setToolMode] = useState<ToolMode>('select');
@@ -375,8 +375,14 @@ export default function BookReaderPage() {
       setPage((prev) => {
         if (clamped === prev) return prev;
         const dir: 'next' | 'prev' = clamped > prev ? 'next' : 'prev';
+        let snapshot: string | null = null;
+        try {
+          if (canvasRef.current && canvasRef.current.width > 0) {
+            snapshot = canvasRef.current.toDataURL('image/jpeg', 0.6);
+          }
+        } catch {}
         playPageFlipSound();
-        setFlipAnim({ dir, key: Date.now() });
+        setFlipAnim({ dir, key: Date.now(), snapshot });
         return clamped;
       });
     },
@@ -385,7 +391,7 @@ export default function BookReaderPage() {
 
   useEffect(() => {
     if (!flipAnim) return;
-    const t = window.setTimeout(() => setFlipAnim(null), 430);
+    const t = window.setTimeout(() => setFlipAnim(null), 580);
     return () => window.clearTimeout(t);
   }, [flipAnim]);
 
@@ -746,8 +752,28 @@ export default function BookReaderPage() {
                 <div
                   key={flipAnim.key}
                   aria-hidden="true"
-                  className={`page-flip-sheet page-flip-${flipAnim.dir}`}
-                />
+                  className={`curl-stage curl-${flipAnim.dir}`}
+                >
+                  {[0, 1, 2, 3, 4, 5].map((stripIdx) => {
+                    const isNext = flipAnim.dir === 'next';
+                    const order = isNext ? stripIdx : 5 - stripIdx;
+                    return (
+                      <div
+                        key={stripIdx}
+                        className={`curl-strip curl-strip-${flipAnim.dir}`}
+                        style={{
+                          left: `${stripIdx * (100 / 6)}%`,
+                          width: `${100 / 6 + 0.4}%`,
+                          animationDelay: `${order * 24}ms`,
+                          backgroundImage: flipAnim.snapshot ? `url(${flipAnim.snapshot})` : undefined,
+                          backgroundSize: '600% 100%',
+                          backgroundPosition: `${stripIdx * 20}% 0%`,
+                        }}
+                      />
+                    );
+                  })}
+                  <div className={`curl-shadow curl-shadow-${flipAnim.dir}`} />
+                </div>
               )}
               <canvas
                 ref={canvasRef}
@@ -1156,80 +1182,146 @@ export default function BookReaderPage() {
           min-width: 0;
           overflow-x: auto;
           padding: 2px 4px 18px;
-          perspective: 1800px;
+          perspective: 2200px;
         }
         @keyframes bookTurnNext {
           0% {
-            transform: rotateY(8deg) scale(0.992);
-            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.34);
+            transform: rotateY(4deg) scale(0.995);
           }
           100% {
             transform: rotateY(0deg) scale(1);
-            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
           }
         }
         @keyframes bookTurnPrev {
           0% {
-            transform: rotateY(-8deg) scale(0.992);
-            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.34);
+            transform: rotateY(-4deg) scale(0.995);
           }
           100% {
             transform: rotateY(0deg) scale(1);
-            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
           }
         }
         .book-page-turn-next {
           transform-origin: left center;
-          animation: bookTurnNext 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+          animation: bookTurnNext 0.52s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .book-page-turn-prev {
           transform-origin: right center;
-          animation: bookTurnPrev 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+          animation: bookTurnPrev 0.52s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        @keyframes flipSheetNext {
-          0% {
-            opacity: 0.94;
-            transform: rotateY(0deg);
-          }
-          55% {
-            opacity: 0.72;
-          }
-          100% {
-            opacity: 0;
-            transform: rotateY(-108deg);
-          }
-        }
-        @keyframes flipSheetPrev {
-          0% {
-            opacity: 0.94;
-            transform: rotateY(0deg);
-          }
-          55% {
-            opacity: 0.72;
-          }
-          100% {
-            opacity: 0;
-            transform: rotateY(108deg);
-          }
-        }
-        .page-flip-sheet {
+        .curl-stage {
           position: absolute;
           inset: 0;
           z-index: 25;
           pointer-events: none;
+          perspective: 2200px;
+          transform-style: preserve-3d;
+        }
+        .curl-strip {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          background-color: #fbfaf7;
+          background-repeat: no-repeat;
           backface-visibility: hidden;
+          transform-style: preserve-3d;
+          will-change: transform, opacity, filter;
         }
-        .page-flip-next {
+        .curl-strip::after {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(
+            90deg,
+            rgba(0, 0, 0, 0.14) 0%,
+            rgba(255, 255, 255, 0.28) 38%,
+            rgba(0, 0, 0, 0.08) 100%
+          );
+          pointer-events: none;
+        }
+        @keyframes curlStripNext {
+          0% {
+            transform: rotateY(0deg) translateZ(0px) skewY(0deg);
+            filter: brightness(1);
+            opacity: 1;
+          }
+          35% {
+            transform: rotateY(-38deg) translateZ(26px) skewY(-2.4deg);
+            filter: brightness(1.04);
+            opacity: 0.98;
+          }
+          70% {
+            transform: rotateY(-82deg) translateZ(18px) skewY(-3.5deg);
+            filter: brightness(0.92);
+            opacity: 0.72;
+          }
+          100% {
+            transform: rotateY(-122deg) translateZ(0px) skewY(-1deg);
+            filter: brightness(0.8);
+            opacity: 0;
+          }
+        }
+        @keyframes curlStripPrev {
+          0% {
+            transform: rotateY(0deg) translateZ(0px) skewY(0deg);
+            filter: brightness(1);
+            opacity: 1;
+          }
+          35% {
+            transform: rotateY(38deg) translateZ(26px) skewY(2.4deg);
+            filter: brightness(1.04);
+            opacity: 0.98;
+          }
+          70% {
+            transform: rotateY(82deg) translateZ(18px) skewY(3.5deg);
+            filter: brightness(0.92);
+            opacity: 0.72;
+          }
+          100% {
+            transform: rotateY(122deg) translateZ(0px) skewY(1deg);
+            filter: brightness(0.8);
+            opacity: 0;
+          }
+        }
+        .curl-strip-next {
           transform-origin: left center;
-          background: linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0%, rgba(255, 255, 255, 0.92) 14%, rgba(246, 243, 236, 0.95) 85%, rgba(0, 0, 0, 0.12) 100%);
-          box-shadow: -12px 0 28px rgba(0, 0, 0, 0.22);
-          animation: flipSheetNext 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: curlStripNext 0.48s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
         }
-        .page-flip-prev {
+        .curl-strip-prev {
           transform-origin: right center;
-          background: linear-gradient(270deg, rgba(0, 0, 0, 0.16) 0%, rgba(255, 255, 255, 0.92) 14%, rgba(246, 243, 236, 0.95) 85%, rgba(0, 0, 0, 0.12) 100%);
-          box-shadow: 12px 0 28px rgba(0, 0, 0, 0.22);
-          animation: flipSheetPrev 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: curlStripPrev 0.48s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+        }
+        @keyframes curlShadowSweepNext {
+          0% {
+            opacity: 0.42;
+            transform: translateX(0%);
+          }
+          100% {
+            opacity: 0;
+            transform: translateX(-100%);
+          }
+        }
+        @keyframes curlShadowSweepPrev {
+          0% {
+            opacity: 0.42;
+            transform: translateX(0%);
+          }
+          100% {
+            opacity: 0;
+            transform: translateX(100%);
+          }
+        }
+        .curl-shadow {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+        }
+        .curl-shadow-next {
+          background: linear-gradient(90deg, transparent 55%, rgba(0, 0, 0, 0.28) 85%, transparent 100%);
+          animation: curlShadowSweepNext 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .curl-shadow-prev {
+          background: linear-gradient(270deg, transparent 55%, rgba(0, 0, 0, 0.28) 85%, transparent 100%);
+          animation: curlShadowSweepPrev 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         @media (max-width: 1120px) {
           .reader-shell {
