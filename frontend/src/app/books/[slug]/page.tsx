@@ -18,6 +18,8 @@ import {
   Sun,
   Trash2,
   Underline,
+  Volume2,
+  VolumeX,
   X,
   ZoomIn,
   ZoomOut,
@@ -103,6 +105,9 @@ export default function BookReaderPage() {
   const [totalPages, setTotalPages] = useState(0);
   const [scale, setScale] = useState(1.2);
   const [theme, setTheme] = useState<ReaderTheme>('light');
+  const [flipSound, setFlipSound] = useState(true);
+  const [flipAnim, setFlipAnim] = useState<{ dir: 'next' | 'prev'; key: number } | null>(null);
+  const flipAudioCtxRef = useRef<AudioContext | null>(null);
 
   const [toolMode, setToolMode] = useState<ToolMode>('select');
   const [activeColor, setActiveColor] = useState<MarkColor>('yellow');
@@ -320,15 +325,79 @@ export default function BookReaderPage() {
     };
   }, [pdfDoc, page, scale]);
 
+  const playPageFlipSound = useCallback(() => {
+    if (!flipSound || typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!flipAudioCtxRef.current || flipAudioCtxRef.current.state === 'closed') {
+        flipAudioCtxRef.current = new AudioCtx();
+      }
+      const ctx = flipAudioCtxRef.current;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+      const now = ctx.currentTime;
+      const dur = 0.21;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const t = i / data.length;
+        const env = Math.sin(Math.PI * t) * Math.pow(1 - t * 0.4, 1.4);
+        data[i] = (Math.random() * 2 - 1) * env * 0.55;
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = 1.6;
+      filter.frequency.setValueAtTime(1100, now);
+      filter.frequency.exponentialRampToValueAtTime(3200, now + 0.08);
+      filter.frequency.exponentialRampToValueAtTime(850, now + dur);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.32, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + dur);
+    } catch {}
+  }, [flipSound]);
+
+  const goToPage = useCallback(
+    (targetPage: number) => {
+      const clamped = Math.min(Math.max(1, targetPage), totalPages || Math.max(1, targetPage));
+      setPage((prev) => {
+        if (clamped === prev) return prev;
+        const dir: 'next' | 'prev' = clamped > prev ? 'next' : 'prev';
+        playPageFlipSound();
+        setFlipAnim({ dir, key: Date.now() });
+        return clamped;
+      });
+    },
+    [totalPages, playPageFlipSound],
+  );
+
+  useEffect(() => {
+    if (!flipAnim) return;
+    const t = window.setTimeout(() => setFlipAnim(null), 430);
+    return () => window.clearTimeout(t);
+  }, [flipAnim]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'TEXTAREA') return;
-      if (e.key === 'ArrowRight') setPage((p) => Math.min(totalPages || p, p + 1));
-      if (e.key === 'ArrowLeft') setPage((p) => Math.max(1, p - 1));
+      if (e.key === 'ArrowRight') goToPage(page + 1);
+      if (e.key === 'ArrowLeft') goToPage(page - 1);
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [totalPages]);
+  }, [page, goToPage]);
 
   const handleTextMouseUp = useCallback(() => {
     if (toolMode === 'pen' || toolMode === 'eraser') return;
@@ -546,7 +615,7 @@ export default function BookReaderPage() {
               onSubmit={(e) => {
                 e.preventDefault();
                 const n = Number(pageInput);
-                if (n >= 1 && n <= totalPages) setPage(n);
+                if (n >= 1 && n <= totalPages) goToPage(n);
               }}
               style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}
             >
@@ -563,7 +632,7 @@ export default function BookReaderPage() {
                 type="button"
                 className="btn btn-soft btn-sm btn-pill"
                 disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => goToPage(page - 1)}
               >
                 <ChevronLeft size={15} />
                 <span>Prev</span>
@@ -572,7 +641,7 @@ export default function BookReaderPage() {
                 type="button"
                 className="btn btn-soft btn-sm btn-pill"
                 disabled={!totalPages || page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => goToPage(page + 1)}
               >
                 <span>Next</span>
                 <ChevronRight size={15} />
@@ -618,6 +687,16 @@ export default function BookReaderPage() {
 
             <button
               type="button"
+              className="btn btn-soft btn-sm btn-pill"
+              onClick={() => setFlipSound((v) => !v)}
+              style={{ justifyContent: 'center' }}
+            >
+              {flipSound ? <Volume2 size={14} /> : <VolumeX size={14} />}
+              <span>{flipSound ? 'Flip Sound: On' : 'Flip Sound: Off'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={toggleBookmark}
               className={`btn btn-sm btn-pill ${isBookmarked ? 'btn-primary' : 'btn-soft'}`}
               style={{ justifyContent: 'center' }}
@@ -653,6 +732,7 @@ export default function BookReaderPage() {
             <div
               ref={pageBoxRef}
               onMouseUp={handleTextMouseUp}
+              className={flipAnim ? `book-page-turn-${flipAnim.dir}` : undefined}
               style={{
                 position: 'relative',
                 background: '#fff',
@@ -662,6 +742,13 @@ export default function BookReaderPage() {
                 userSelect: toolMode === 'select' || toolMode === 'highlight' ? 'text' : 'none',
               }}
             >
+              {flipAnim && (
+                <div
+                  key={flipAnim.key}
+                  aria-hidden="true"
+                  className={`page-flip-sheet page-flip-${flipAnim.dir}`}
+                />
+              )}
               <canvas
                 ref={canvasRef}
                 style={{
@@ -965,7 +1052,7 @@ export default function BookReaderPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            setPage(m.page);
+                            goToPage(m.page);
                             setShowDrawer(false);
                           }}
                           style={{ fontSize: 12, fontWeight: 700, color: 'var(--a)' }}
@@ -1016,7 +1103,7 @@ export default function BookReaderPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          setPage(b.page);
+                          goToPage(b.page);
                           setShowDrawer(false);
                         }}
                         style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 13.5 }}
@@ -1069,6 +1156,80 @@ export default function BookReaderPage() {
           min-width: 0;
           overflow-x: auto;
           padding: 2px 4px 18px;
+          perspective: 1800px;
+        }
+        @keyframes bookTurnNext {
+          0% {
+            transform: rotateY(8deg) scale(0.992);
+            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.34);
+          }
+          100% {
+            transform: rotateY(0deg) scale(1);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
+          }
+        }
+        @keyframes bookTurnPrev {
+          0% {
+            transform: rotateY(-8deg) scale(0.992);
+            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.34);
+          }
+          100% {
+            transform: rotateY(0deg) scale(1);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
+          }
+        }
+        .book-page-turn-next {
+          transform-origin: left center;
+          animation: bookTurnNext 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .book-page-turn-prev {
+          transform-origin: right center;
+          animation: bookTurnPrev 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes flipSheetNext {
+          0% {
+            opacity: 0.94;
+            transform: rotateY(0deg);
+          }
+          55% {
+            opacity: 0.72;
+          }
+          100% {
+            opacity: 0;
+            transform: rotateY(-108deg);
+          }
+        }
+        @keyframes flipSheetPrev {
+          0% {
+            opacity: 0.94;
+            transform: rotateY(0deg);
+          }
+          55% {
+            opacity: 0.72;
+          }
+          100% {
+            opacity: 0;
+            transform: rotateY(108deg);
+          }
+        }
+        .page-flip-sheet {
+          position: absolute;
+          inset: 0;
+          z-index: 25;
+          pointer-events: none;
+          backface-visibility: hidden;
+        }
+        .page-flip-next {
+          transform-origin: left center;
+          background: linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0%, rgba(255, 255, 255, 0.92) 14%, rgba(246, 243, 236, 0.95) 85%, rgba(0, 0, 0, 0.12) 100%);
+          box-shadow: -12px 0 28px rgba(0, 0, 0, 0.22);
+          animation: flipSheetNext 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .page-flip-prev {
+          transform-origin: right center;
+          background: linear-gradient(270deg, rgba(0, 0, 0, 0.16) 0%, rgba(255, 255, 255, 0.92) 14%, rgba(246, 243, 236, 0.95) 85%, rgba(0, 0, 0, 0.12) 100%);
+          box-shadow: 12px 0 28px rgba(0, 0, 0, 0.22);
+          animation: flipSheetPrev 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         @media (max-width: 1120px) {
           .reader-shell {
