@@ -804,11 +804,18 @@ export class AiService {
     if (!groqKey) {
       throw new Error('GROQ_API_KEY is required for audio transcription.');
     }
-    const audioRes = await fetch(audioUrl);
+    let audioRes = await fetch(audioUrl);
     if (!audioRes.ok) {
       throw new Error(`Failed to fetch audio (${audioRes.status})`);
     }
-    const buf = Buffer.from(await audioRes.arrayBuffer());
+    let buf = Buffer.from(await audioRes.arrayBuffer());
+    if (buf.length > 23 * 1024 * 1024 && audioUrl.includes('/video/upload/')) {
+      const compressedUrl = audioUrl.replace('/video/upload/', '/video/upload/br_48k/');
+      const compRes = await fetch(compressedUrl);
+      if (compRes.ok) {
+        buf = Buffer.from(await compRes.arrayBuffer());
+      }
+    }
     const form = new FormData();
     form.append('file', new Blob([buf], { type: 'audio/mpeg' }), 'audio.mp3');
     form.append('model', 'whisper-large-v3-turbo');
@@ -851,6 +858,7 @@ export class AiService {
   }): Promise<{
     summary: string;
     actionPlan: string[];
+    band7Roadmap: string[];
     items: Array<{
       n: number;
       startSec: number | null;
@@ -861,8 +869,8 @@ export class AiService {
   }> {
     const isBn = params.lang === 'bn';
     const langRule = isBn
-      ? 'Write "summary", "actionPlan", and every "whyWrong" in clear, natural Bengali (বাংলা স্ক্রিপ্ট). Keep "transcript" in original English.'
-      : 'Write "summary", "actionPlan", and every "whyWrong" in clear, concise English.';
+      ? 'Write "summary", "actionPlan", "band7Roadmap", and every "whyWrong" in clear, natural Bengali (বাংলা স্ক্রিপ্ট). Keep "transcript" in original English.'
+      : 'Write "summary", "actionPlan", "band7Roadmap", and every "whyWrong" in clear, concise English.';
 
     const segBlock = params.segmentsByPart
       ? Object.entries(params.segmentsByPart)
@@ -894,9 +902,10 @@ export class AiService {
         : `2. Set "startSec": null, "endSec": null.\n`) +
       `3. Copy the exact spoken/written evidence sentence(s) into "transcript".\n` +
       `4. In "whyWrong", explain clearly in 1-2 sentences WHY the student's answer was wrong (e.g., speaker changed their mind / distractor trap / missed paraphrase / spelling) and why the correct answer is right.\n` +
-      `5. In "actionPlan", give 2-3 very short, punchy bullet tips (max 12 words each) on the exact technique & practice needed to stop these mistakes.\n\n` +
+      `5. In "actionPlan", give 3 punchy bullet tips (max 15 words each) on the exact technique & practice needed to fix these mistakes.\n` +
+      `6. In "band7Roadmap", give 3–4 concrete steps to reach Band 7+ (target score per part, listening/reading habit, daily drill).\n\n` +
       `Return ONLY valid JSON:\n` +
-      `{"summary":"1 crisp sentence summarizing their main mistake pattern","actionPlan":["short tip 1","short tip 2"],"items":[{"n":22,"startSec":45,"endSec":66,"transcript":"exact quote","whyWrong":"clear explanation"}]}`;
+      `{"summary":"1 crisp sentence summarizing their main mistake pattern","actionPlan":["tip 1","tip 2","tip 3"],"band7Roadmap":["step 1","step 2","step 3"],"items":[{"n":22,"startSec":45,"endSec":66,"transcript":"exact quote","whyWrong":"clear explanation"}]}`;
 
     const raw = await this.callGroqOrFallback(
       [
@@ -904,17 +913,21 @@ export class AiService {
         { role: 'user', content: prompt },
       ],
       true,
-      2600,
+      3000,
       0.2,
     );
     const parsed = this.parseJsonSafe(raw);
     const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
     const actionPlan = Array.isArray(parsed?.actionPlan)
-      ? parsed.actionPlan.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 3)
+      ? parsed.actionPlan.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 4)
+      : [];
+    const band7Roadmap = Array.isArray(parsed?.band7Roadmap)
+      ? parsed.band7Roadmap.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 4)
       : [];
     return {
       summary: String(parsed?.summary || '').trim(),
       actionPlan,
+      band7Roadmap,
       items: rawItems.map((it: any) => ({
         n: Number(it?.n || 0),
         startSec: it?.startSec != null ? Math.max(0, Math.floor(Number(it.startSec)) - 2) : null,

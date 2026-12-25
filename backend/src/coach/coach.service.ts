@@ -339,8 +339,9 @@ export class CoachService {
         .replace(/\s+/g, ' ')
         .trim();
 
-    for (const p of parts) {
-      const partNum = Number(p?.part || 1);
+    for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+      const p = parts[pIdx];
+      const partNum = Number(p?.part || pIdx + 1);
       const groups = Array.isArray(p?.groups) ? p.groups : [];
       for (const grp of groups) {
         const gType = String(grp?.type || 'notes').toLowerCase();
@@ -511,8 +512,8 @@ export class CoachService {
       attempt.aiExplanationJson && typeof attempt.aiExplanationJson === 'object'
         ? (attempt.aiExplanationJson as any)
         : {};
-    if (!force && cachedAll?.clips?.[lang]?.typeBreakdown && cachedAll?.clips?.[lang]?.actionPlan) {
-      return { clips: cachedAll.clips[lang], cached: true };
+    if (!force && cachedAll?.clipsV2?.[lang]) {
+      return { clips: cachedAll.clipsV2[lang], cached: true };
     }
 
     const grading = Array.isArray(attempt.gradingJson) ? (attempt.gradingJson as any[]) : [];
@@ -522,10 +523,15 @@ export class CoachService {
     if (!missed.length) {
       return {
         clips: {
+          testTitle: attempt.mockTest?.title || `${attempt.module} Mock`,
+          rawScore: attempt.rawScore ?? 0,
+          totalQuestions: attempt.totalQuestions ?? grading.length,
+          bandScore: attempt.bandScore ?? null,
           module: attempt.module,
           lang,
           summary: lang === 'bn' ? 'দারুণ! কোনো ভুল উত্তর নেই।' : 'Great job! No missed questions in this attempt.',
           actionPlan: [],
+          band7Roadmap: [],
           typeBreakdown,
           partBreakdown,
           items: [],
@@ -538,7 +544,8 @@ export class CoachService {
     const isListening = attempt.module === 'LISTENING' && tracks.length > 0;
 
     const getPartForQ = (n: number) => {
-      if (tracks.length <= 1) return tracks[0]?.partNumber || 1;
+      const meta = qMeta.get(n);
+      if (meta?.part) return meta.part;
       if (n <= 10) return 1;
       if (n <= 20) return 2;
       if (n <= 30) return 3;
@@ -552,11 +559,9 @@ export class CoachService {
 
     const segmentsByPart: Record<number, Array<{ start: number; end: number; text: string }>> = {};
     if (isListening) {
-      const neededParts = new Set(missed.map((m) => getPartForQ(Number(m.n))));
-      await Promise.all(
-        [...neededParts].map(async (partNum) => {
-          const track = trackByPart.get(partNum) || tracks[0];
-          if (!track?.fileUrl) return;
+      if (tracks.length === 1) {
+        const track = tracks[0];
+        if (track?.fileUrl) {
           let segs = this.whisperCache.get(track.id);
           if (!segs) {
             try {
@@ -567,10 +572,30 @@ export class CoachService {
             }
           }
           if (segs && segs.length > 0) {
-            segmentsByPart[partNum] = segs;
+            segmentsByPart[1] = segs;
           }
-        }),
-      );
+        }
+      } else {
+        const neededParts = new Set(missed.map((m) => getPartForQ(Number(m.n))));
+        await Promise.all(
+          [...neededParts].map(async (partNum) => {
+            const track = trackByPart.get(partNum) || tracks[0];
+            if (!track?.fileUrl) return;
+            let segs = this.whisperCache.get(track.id);
+            if (!segs) {
+              try {
+                segs = await this.ai.transcribeAudioWithTimestamps(track.fileUrl);
+                if (segs.length > 0) this.whisperCache.set(track.id, segs);
+              } catch {
+                segs = [];
+              }
+            }
+            if (segs && segs.length > 0) {
+              segmentsByPart[partNum] = segs;
+            }
+          }),
+        );
+      }
     }
 
     const passageContext =
@@ -621,10 +646,15 @@ export class CoachService {
     });
 
     const result = {
+      testTitle: attempt.mockTest?.title || `${attempt.module} Mock`,
+      rawScore: attempt.rawScore ?? 0,
+      totalQuestions: attempt.totalQuestions ?? grading.length,
+      bandScore: attempt.bandScore ?? null,
       module: attempt.module,
       lang,
       summary: analyzed.summary,
       actionPlan: analyzed.actionPlan,
+      band7Roadmap: analyzed.band7Roadmap,
       typeBreakdown,
       partBreakdown,
       items,
@@ -632,8 +662,8 @@ export class CoachService {
 
     const nextCache = {
       ...cachedAll,
-      clips: {
-        ...(cachedAll.clips || {}),
+      clipsV2: {
+        ...(cachedAll.clipsV2 || {}),
         [lang]: result,
       },
     };
