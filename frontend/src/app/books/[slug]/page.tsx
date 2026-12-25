@@ -90,6 +90,202 @@ const COLOR_MAP = Object.fromEntries(COLORS.map((c) => [c.key, c])) as Record<
   (typeof COLORS)[number]
 >;
 
+function PageCurlOverlay({
+  dir,
+  snapshot,
+}: {
+  dir: 'next' | 'prev';
+  snapshot: string | null;
+}) {
+  const overlayRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = overlayRef.current;
+    if (!canvas) return;
+    const parent = canvas.parentElement;
+    if (!parent) return;
+
+    const w = parent.clientWidth || 600;
+    const h = parent.clientHeight || 800;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let img: HTMLImageElement | null = null;
+    if (snapshot) {
+      const im = new Image();
+      im.src = snapshot;
+      img = im;
+    }
+
+    const duration = 480;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+    const draw = (now: number) => {
+      const rawT = Math.min(1, (now - startTime) / duration);
+      const t = easeOutCubic(rawT);
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      if (rawT >= 1) return;
+
+      // Corner peel geometry: fold line moves from corner across page
+      // For 'next': bottom-right corner peels up-left; fold intersects bottom at bx and right/top at ry
+      const p = dir === 'next' ? t : 1 - t;
+      const bx = w * (1 - p * 1.45);
+      const ry = h * (1 - p * 1.45);
+
+      // 1. Draw outgoing page clipped to the un-turned side
+      ctx.save();
+      ctx.beginPath();
+      if (dir === 'next') {
+        ctx.moveTo(0, 0);
+        ctx.lineTo(w, 0);
+        if (ry > 0) {
+          ctx.lineTo(w, ry);
+          ctx.lineTo(bx, h);
+        } else {
+          const topX = w + (ry * (w - bx)) / Math.max(1, h - ry);
+          ctx.lineTo(Math.max(0, topX), 0);
+          ctx.lineTo(bx, h);
+        }
+        ctx.lineTo(0, h);
+      } else {
+        ctx.moveTo(w, 0);
+        ctx.lineTo(0, 0);
+        const lx = w * (1 - p * 1.45);
+        const topX = w - Math.max(0, w - lx);
+        if (ry > 0) {
+          ctx.lineTo(0, ry);
+          ctx.lineTo(w - bx, h);
+        } else {
+          ctx.lineTo(Math.min(w, topX), 0);
+          ctx.lineTo(w - bx, h);
+        }
+        ctx.lineTo(w, h);
+      }
+      ctx.closePath();
+      ctx.clip();
+
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, 0, 0, w, h);
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.restore();
+
+      // 2. Compute fold segment endpoints (x1,y1) -> (x2,y2)
+      let x1: number, y1: number, x2: number, y2: number;
+      if (dir === 'next') {
+        x1 = bx;
+        y1 = h;
+        if (ry >= 0) {
+          x2 = w;
+          y2 = ry;
+        } else {
+          x2 = w - (-ry / Math.max(1, h - ry)) * (w - bx);
+          y2 = 0;
+        }
+      } else {
+        x1 = w - bx;
+        y1 = h;
+        if (ry >= 0) {
+          x2 = 0;
+          y2 = ry;
+        } else {
+          x2 = (-ry / Math.max(1, h - ry)) * (w - bx);
+          y2 = 0;
+        }
+      }
+
+      // 3. Soft curved drop shadow under lifted corner onto new page
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = (dir === 'next' ? 1 : -1) * (-dy / len);
+      const ny = (dir === 'next' ? 1 : -1) * (dx / len);
+      const flapDepth = Math.min(w * 0.42, len * 0.34) * Math.sin(Math.PI * Math.min(0.95, p + 0.08));
+
+      ctx.save();
+      const shadowGrad = ctx.createLinearGradient(
+        (x1 + x2) / 2,
+        (y1 + y2) / 2,
+        (x1 + x2) / 2 + nx * (flapDepth + 36),
+        (y1 + y2) / 2 + ny * (flapDepth + 36),
+      );
+      shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
+      shadowGrad.addColorStop(0.5, 'rgba(0, 0, 0, 0.09)');
+      shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = shadowGrad;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x2 + nx * (flapDepth + 36), y2 + ny * (flapDepth + 36));
+      ctx.lineTo(x1 + nx * (flapDepth + 36), y1 + ny * (flapDepth + 36));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 4. Curved lifted paper-back flap (smooth quadratic curl edge)
+      const cx = (x1 + x2) / 2 - nx * flapDepth * 1.15;
+      const cy = (y1 + y2) / 2 - ny * flapDepth * 1.15;
+
+      ctx.save();
+      const paperGrad = ctx.createLinearGradient(
+        (x1 + x2) / 2,
+        (y1 + y2) / 2,
+        cx,
+        cy,
+      );
+      paperGrad.addColorStop(0, '#dcd8cf');
+      paperGrad.addColorStop(0.28, '#fbfaf6');
+      paperGrad.addColorStop(0.7, '#ffffff');
+      paperGrad.addColorStop(1, '#ece8df');
+
+      ctx.fillStyle = paperGrad;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.24)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetX = dir === 'next' ? -6 : 6;
+      ctx.shadowOffsetY = 4;
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(cx, cy, x2, y2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      rafId = requestAnimationFrame(draw);
+    };
+
+    rafId = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(rafId);
+  }, [dir, snapshot]);
+
+  return (
+    <canvas
+      ref={overlayRef}
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        zIndex: 25,
+        pointerEvents: 'none',
+      }}
+    />
+  );
+}
+
 export default function BookReaderPage() {
   const params = useParams();
   const slug = String(params?.slug || '');
@@ -749,31 +945,11 @@ export default function BookReaderPage() {
               }}
             >
               {flipAnim && (
-                <div
+                <PageCurlOverlay
                   key={flipAnim.key}
-                  aria-hidden="true"
-                  className={`curl-stage curl-${flipAnim.dir}`}
-                >
-                  {[0, 1, 2, 3, 4, 5].map((stripIdx) => {
-                    const isNext = flipAnim.dir === 'next';
-                    const order = isNext ? stripIdx : 5 - stripIdx;
-                    return (
-                      <div
-                        key={stripIdx}
-                        className={`curl-strip curl-strip-${flipAnim.dir}`}
-                        style={{
-                          left: `${stripIdx * (100 / 6)}%`,
-                          width: `${100 / 6 + 0.4}%`,
-                          animationDelay: `${order * 24}ms`,
-                          backgroundImage: flipAnim.snapshot ? `url(${flipAnim.snapshot})` : undefined,
-                          backgroundSize: '600% 100%',
-                          backgroundPosition: `${stripIdx * 20}% 0%`,
-                        }}
-                      />
-                    );
-                  })}
-                  <div className={`curl-shadow curl-shadow-${flipAnim.dir}`} />
-                </div>
+                  dir={flipAnim.dir}
+                  snapshot={flipAnim.snapshot}
+                />
               )}
               <canvas
                 ref={canvasRef}
@@ -1182,146 +1358,6 @@ export default function BookReaderPage() {
           min-width: 0;
           overflow-x: auto;
           padding: 2px 4px 18px;
-          perspective: 2200px;
-        }
-        @keyframes bookTurnNext {
-          0% {
-            transform: rotateY(4deg) scale(0.995);
-          }
-          100% {
-            transform: rotateY(0deg) scale(1);
-          }
-        }
-        @keyframes bookTurnPrev {
-          0% {
-            transform: rotateY(-4deg) scale(0.995);
-          }
-          100% {
-            transform: rotateY(0deg) scale(1);
-          }
-        }
-        .book-page-turn-next {
-          transform-origin: left center;
-          animation: bookTurnNext 0.52s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .book-page-turn-prev {
-          transform-origin: right center;
-          animation: bookTurnPrev 0.52s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .curl-stage {
-          position: absolute;
-          inset: 0;
-          z-index: 25;
-          pointer-events: none;
-          perspective: 2200px;
-          transform-style: preserve-3d;
-        }
-        .curl-strip {
-          position: absolute;
-          top: 0;
-          bottom: 0;
-          background-color: #fbfaf7;
-          background-repeat: no-repeat;
-          backface-visibility: hidden;
-          transform-style: preserve-3d;
-          will-change: transform, opacity, filter;
-        }
-        .curl-strip::after {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(
-            90deg,
-            rgba(0, 0, 0, 0.14) 0%,
-            rgba(255, 255, 255, 0.28) 38%,
-            rgba(0, 0, 0, 0.08) 100%
-          );
-          pointer-events: none;
-        }
-        @keyframes curlStripNext {
-          0% {
-            transform: rotateY(0deg) translateZ(0px) skewY(0deg);
-            filter: brightness(1);
-            opacity: 1;
-          }
-          35% {
-            transform: rotateY(-38deg) translateZ(26px) skewY(-2.4deg);
-            filter: brightness(1.04);
-            opacity: 0.98;
-          }
-          70% {
-            transform: rotateY(-82deg) translateZ(18px) skewY(-3.5deg);
-            filter: brightness(0.92);
-            opacity: 0.72;
-          }
-          100% {
-            transform: rotateY(-122deg) translateZ(0px) skewY(-1deg);
-            filter: brightness(0.8);
-            opacity: 0;
-          }
-        }
-        @keyframes curlStripPrev {
-          0% {
-            transform: rotateY(0deg) translateZ(0px) skewY(0deg);
-            filter: brightness(1);
-            opacity: 1;
-          }
-          35% {
-            transform: rotateY(38deg) translateZ(26px) skewY(2.4deg);
-            filter: brightness(1.04);
-            opacity: 0.98;
-          }
-          70% {
-            transform: rotateY(82deg) translateZ(18px) skewY(3.5deg);
-            filter: brightness(0.92);
-            opacity: 0.72;
-          }
-          100% {
-            transform: rotateY(122deg) translateZ(0px) skewY(1deg);
-            filter: brightness(0.8);
-            opacity: 0;
-          }
-        }
-        .curl-strip-next {
-          transform-origin: left center;
-          animation: curlStripNext 0.48s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
-        }
-        .curl-strip-prev {
-          transform-origin: right center;
-          animation: curlStripPrev 0.48s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
-        }
-        @keyframes curlShadowSweepNext {
-          0% {
-            opacity: 0.42;
-            transform: translateX(0%);
-          }
-          100% {
-            opacity: 0;
-            transform: translateX(-100%);
-          }
-        }
-        @keyframes curlShadowSweepPrev {
-          0% {
-            opacity: 0.42;
-            transform: translateX(0%);
-          }
-          100% {
-            opacity: 0;
-            transform: translateX(100%);
-          }
-        }
-        .curl-shadow {
-          position: absolute;
-          inset: 0;
-          pointer-events: none;
-        }
-        .curl-shadow-next {
-          background: linear-gradient(90deg, transparent 55%, rgba(0, 0, 0, 0.28) 85%, transparent 100%);
-          animation: curlShadowSweepNext 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-        .curl-shadow-prev {
-          background: linear-gradient(270deg, transparent 55%, rgba(0, 0, 0, 0.28) 85%, transparent 100%);
-          animation: curlShadowSweepPrev 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         @media (max-width: 1120px) {
           .reader-shell {
