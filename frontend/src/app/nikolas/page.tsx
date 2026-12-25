@@ -38,6 +38,7 @@ export default function NikolasPage() {
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const counseledAttemptRef = useRef<string | null>(null);
 
   useEffect(() => {
     const auth = getAuthUser();
@@ -48,9 +49,31 @@ export default function NikolasPage() {
     setUserId(auth.id);
     setUserName(auth.name || 'Student');
 
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const attemptIdParam = params?.get('attemptId');
+
     apiFetch<{ messages: ChatMessage[] }>(`/nikolas/history?userId=${auth.id}`)
       .then((res) => {
         setMessages(res?.messages || []);
+        if (attemptIdParam && counseledAttemptRef.current !== attemptIdParam) {
+          counseledAttemptRef.current = attemptIdParam;
+          setSending(true);
+          apiFetch<{ userMessage?: ChatMessage; assistantMessage?: ChatMessage }>('/nikolas/counsel-attempt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: auth.id, attemptId: Number(attemptIdParam) }),
+          })
+            .then((cRes) => {
+              if (cRes?.userMessage && cRes?.assistantMessage) {
+                setMessages((prev) => [...prev, cRes.userMessage!, cRes.assistantMessage!]);
+              }
+              router.replace('/nikolas');
+            })
+            .catch((e: any) => {
+              setError(e?.message || 'Could not analyze attempt with Nikolas.');
+            })
+            .finally(() => setSending(false));
+        }
       })
       .catch((err: any) => {
         setError(err?.message || 'Could not load chat history.');

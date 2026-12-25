@@ -318,43 +318,167 @@ export class CoachService {
     return { ok: true, progress: safe };
   }
 
-  private extractQuestionMeta(partsJson: any): Map<number, { part: number; text: string }> {
-    const map = new Map<number, { part: number; text: string }>();
+  private formatQuestionTypeLabel(rawType?: string): string {
+    const t = String(rawType || '').toLowerCase();
+    if (t === 'mcq') return 'Multiple Choice (MCQ)';
+    if (t === 'multi') return 'Multi-Select (Choose Two)';
+    if (t === 'matching') return 'Matching / Map Labelling';
+    if (t === 'table') return 'Table Completion';
+    if (t === 'tfng') return 'True / False / Not Given';
+    if (t === 'ynng') return 'Yes / No / Not Given';
+    if (t === 'summary') return 'Summary Completion';
+    return 'Notes / Form Completion';
+  }
+
+  private extractQuestionMeta(partsJson: any): Map<number, { part: number; text: string; qType: string }> {
+    const map = new Map<number, { part: number; text: string; qType: string }>();
     const parts = Array.isArray(partsJson) ? partsJson : [];
+    const cleanBlanks = (s: string) =>
+      String(s || '')
+        .replace(/\{\{(\d{1,2})\}\}/g, '____ (Q$1)')
+        .replace(/\s+/g, ' ')
+        .trim();
+
     for (const p of parts) {
       const partNum = Number(p?.part || 1);
       const groups = Array.isArray(p?.groups) ? p.groups : [];
       for (const grp of groups) {
+        const gType = String(grp?.type || 'notes').toLowerCase();
+        const qType = this.formatQuestionTypeLabel(gType);
+        const heading = grp?.heading ? String(grp.heading).trim() : '';
+        const headingOpts =
+          Array.isArray(grp?.heading_list) && grp.heading_list.length > 0
+            ? ` [Options: ${grp.heading_list.slice(0, 10).join(' | ')}]`
+            : '';
+
+        // 1. Multi-select groups (nums: [21, 22])
+        if (gType === 'multi' && Array.isArray(grp?.nums)) {
+          const opts = Array.isArray(grp?.options) ? ` (${grp.options.join(' | ')})` : '';
+          const txt = `${grp?.q || `Choose ${grp.nums.length} letters`}${opts}`.trim();
+          for (const rawN of grp.nums) {
+            const n = Number(rawN);
+            if (n && !map.has(n)) map.set(n, { part: partNum, text: txt, qType });
+          }
+        }
+
+        // 2. Explicit questions array (mcq, tfng, ynng, matching)
         const qs = Array.isArray(grp?.questions) ? grp.questions : [];
         for (const q of qs) {
           const n = Number(q?.n);
           if (!n) continue;
-          const opts = Array.isArray(q?.options) ? ` (${q.options.join(' | ')})` : '';
-          map.set(n, { part: partNum, text: `${String(q?.q || '')}${opts}`.trim() });
+          const opts = Array.isArray(q?.options) && q.options.length > 0 ? ` (${q.options.join(' | ')})` : headingOpts;
+          const prefix = heading && !String(q?.q || '').includes(heading) ? `${heading}: ` : '';
+          const body = cleanBlanks(String(q?.q || ''));
+          map.set(n, {
+            part: partNum,
+            text: `${prefix}${body}${opts}`.trim() || `Question ${n}`,
+            qType,
+          });
         }
+
+        // 3. Notes / Summary / Matching items
         const items = Array.isArray(grp?.items) ? grp.items : [];
-        for (const it of items) {
-          const txt = typeof it === 'string' ? it : String(it?.text || '');
-          for (const m of txt.matchAll(/\{\{(\d{1,2})\}\}/g)) {
+        let lastSub = '';
+        for (let idx = 0; idx < items.length; idx++) {
+          const it = items[idx];
+          if (typeof it === 'object' && it?.sub && !it?.text) {
+            lastSub = String(it.sub).trim();
+            continue;
+          }
+          const subPart = typeof it === 'object' && it?.sub ? `${String(it.sub).trim()}: ` : lastSub ? `${lastSub}: ` : '';
+          const rawTxt = typeof it === 'string' ? it : String(it?.text || it?.q || '');
+          for (const m of rawTxt.matchAll(/\{\{(\d{1,2})\}\}/g)) {
             const n = Number(m[1]);
             if (n && !map.has(n)) {
-              map.set(n, { part: partNum, text: txt.replace(/\s+/g, ' ').trim() });
+              const prefix = heading && !subPart.includes(heading) ? `${heading} · ` : '';
+              map.set(n, {
+                part: partNum,
+                text: `${prefix}${subPart}${cleanBlanks(rawTxt)}${gType === 'matching' ? headingOpts : ''}`.trim(),
+                qType,
+              });
             }
           }
         }
+
+        // 4. Table rows paired with headers
+        const headers: string[] = Array.isArray(grp?.headers) ? grp.headers.map((h: any) => String(h || '').trim()) : [];
         const rows = Array.isArray(grp?.rows) ? grp.rows : [];
         for (const row of rows) {
-          const line = (Array.isArray(row) ? row : [row]).join(' · ');
-          for (const m of line.matchAll(/\{\{(\d{1,2})\}\}/g)) {
+          const cells = Array.isArray(row) ? row : [row];
+          const rowLabel = cells
+            .map((cell: any, ci: number) => {
+              const val = cleanBlanks(String(cell || ''));
+              if (!val) return '';
+              return headers[ci] ? `${headers[ci]}: ${val}` : val;
+            })
+            .filter(Boolean)
+            .join(' | ');
+          const rawRow = cells.map((c: any) => String(c || '')).join(' ');
+          for (const m of rawRow.matchAll(/\{\{(\d{1,2})\}\}/g)) {
             const n = Number(m[1]);
             if (n && !map.has(n)) {
-              map.set(n, { part: partNum, text: line.replace(/\s+/g, ' ').trim() });
+              const prefix = heading ? `${heading} · ` : '';
+              map.set(n, { part: partNum, text: `${prefix}${rowLabel}`.trim(), qType });
             }
           }
         }
       }
     }
     return map;
+  }
+
+  private computeTypeAndPartStats(
+    grading: any[],
+    qMeta: Map<number, { part: number; text: string; qType: string }>,
+    module: string,
+  ) {
+    const typeMap = new Map<string, { qType: string; total: number; wrong: number; missedQs: number[] }>();
+    const partMap = new Map<number, { part: number; total: number; wrong: number }>();
+
+    for (const g of grading) {
+      const n = Number(g.n);
+      const meta = qMeta.get(n);
+      const qType = meta?.qType || 'General Questions';
+      const part =
+        meta?.part ||
+        (module === 'LISTENING'
+          ? n <= 10
+            ? 1
+            : n <= 20
+              ? 2
+              : n <= 30
+                ? 3
+                : 4
+          : n <= 13
+            ? 1
+            : n <= 26
+              ? 2
+              : 3);
+
+      const tEntry = typeMap.get(qType) || { qType, total: 0, wrong: 0, missedQs: [] };
+      tEntry.total++;
+      if (!g.ok) {
+        tEntry.wrong++;
+        tEntry.missedQs.push(n);
+      }
+      typeMap.set(qType, tEntry);
+
+      const pEntry = partMap.get(part) || { part, total: 0, wrong: 0 };
+      pEntry.total++;
+      if (!g.ok) pEntry.wrong++;
+      partMap.set(part, pEntry);
+    }
+
+    const typeBreakdown = [...typeMap.values()]
+      .map((t) => ({
+        ...t,
+        correct: t.total - t.wrong,
+        accuracyPct: t.total ? Math.round(((t.total - t.wrong) / t.total) * 100) : 0,
+      }))
+      .sort((a, b) => b.wrong - a.wrong || a.accuracyPct - b.accuracyPct);
+
+    const partBreakdown = [...partMap.values()].sort((a, b) => a.part - b.part);
+    return { typeBreakdown, partBreakdown };
   }
 
   async getAttemptMistakeClips(attemptId: number, force = false, lang: 'en' | 'bn' = 'en') {
@@ -374,11 +498,13 @@ export class CoachService {
       attempt.aiExplanationJson && typeof attempt.aiExplanationJson === 'object'
         ? (attempt.aiExplanationJson as any)
         : {};
-    if (!force && cachedAll?.clips?.[lang]) {
+    if (!force && cachedAll?.clips?.[lang]?.typeBreakdown && cachedAll?.clips?.[lang]?.actionPlan) {
       return { clips: cachedAll.clips[lang], cached: true };
     }
 
     const grading = Array.isArray(attempt.gradingJson) ? (attempt.gradingJson as any[]) : [];
+    const qMeta = this.extractQuestionMeta(attempt.mockTest?.partsJson);
+    const { typeBreakdown, partBreakdown } = this.computeTypeAndPartStats(grading, qMeta, attempt.module);
     const missed = grading.filter((g) => !g.ok);
     if (!missed.length) {
       return {
@@ -386,13 +512,15 @@ export class CoachService {
           module: attempt.module,
           lang,
           summary: lang === 'bn' ? 'দারুণ! কোনো ভুল উত্তর নেই।' : 'Great job! No missed questions in this attempt.',
+          actionPlan: [],
+          typeBreakdown,
+          partBreakdown,
           items: [],
         },
         cached: false,
       };
     }
 
-    const qMeta = this.extractQuestionMeta(attempt.mockTest?.partsJson);
     const tracks = attempt.mockTest?.audioTracks || [];
     const isListening = attempt.module === 'LISTENING' && tracks.length > 0;
 
@@ -483,6 +611,9 @@ export class CoachService {
       module: attempt.module,
       lang,
       summary: analyzed.summary,
+      actionPlan: analyzed.actionPlan,
+      typeBreakdown,
+      partBreakdown,
       items,
     };
 
@@ -499,5 +630,74 @@ export class CoachService {
     });
 
     return { clips: result, cached: false };
+  }
+
+  async counselAttemptWithNikolas(userId: number, attemptId: number) {
+    if (!userId) throw new BadRequestException('userId is required');
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      include: { mockTest: true },
+    });
+    if (!attempt) throw new NotFoundException('Attempt not found');
+
+    const { user, summary } = await this.buildStudentDbContext(userId);
+    const grading = Array.isArray(attempt.gradingJson) ? (attempt.gradingJson as any[]) : [];
+    const qMeta = this.extractQuestionMeta(attempt.mockTest?.partsJson);
+    const { typeBreakdown, partBreakdown } = this.computeTypeAndPartStats(grading, qMeta, attempt.module);
+    const missed = grading.filter((g) => !g.ok);
+
+    const historyRows = await this.prisma.nikolasMessage.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+    });
+    const history = historyRows
+      .reverse()
+      .map((m) => ({ role: (m.role === 'assistant' ? 'assistant' : 'user') as 'user' | 'assistant', content: m.content }));
+
+    const testTitle = attempt.mockTest?.title || `${attempt.module} Mock`;
+    const userDisplayMsg = `আমার **${testTitle}** রেজাল্ট (${attempt.rawScore ?? 0}/${attempt.totalQuestions ?? 0}, Band ${attempt.bandScore ?? '—'}) দেখে কোথায় ও কোন কোন Question Type-এ বেশি ভুল হচ্ছে, কোন টেকনিক ফলো করবো আর কী প্র্যাকটিস করবো — সংক্ষেপে কাউন্সেলিং দাও।`;
+
+    const promptForNikolas =
+      `The student clicked "Counsel with Nikolas" directly from their test result page.\n` +
+      `TEST RESULT:\n` +
+      `- Test: ${testTitle} (${attempt.module})\n` +
+      `- Score: ${attempt.rawScore ?? 0}/${attempt.totalQuestions ?? 0} (Band ${attempt.bandScore ?? '—'})\n` +
+      `- Part Breakdown: ${partBreakdown.map((p) => `Part ${p.part}: ${p.total - p.wrong}/${p.total} (${p.wrong} wrong)`).join(', ')}\n` +
+      `- Question-Type Mistakes:\n${typeBreakdown.map((t) => `  • ${t.qType}: ${t.wrong}/${t.total} wrong (Missed: ${t.missedQs.map((q) => `Q${q}`).join(', ') || 'none'})`).join('\n')}\n` +
+      `- Sample Missed Questions:\n${missed
+        .slice(0, 8)
+        .map((m) => {
+          const meta = qMeta.get(Number(m.n));
+          return `  Q${m.n} [${meta?.qType || 'Question'}]: "${meta?.text?.slice(0, 140) || ''}" | Student: "${m.mine || '(blank)'}" vs Correct: "${m.k}"`;
+        })
+        .join('\n')}\n\n` +
+      `RESPONSE RULES (CRITICAL):\n` +
+      `- Reply in warm, crisp Bengali (বাংলা স্ক্রিপ্ট, with English IELTS terms).\n` +
+      `- Keep it SHORT, SCANNABLE, and HIGH-VALUE (under 170 words total — NO boring long essays!).\n` +
+      `- Structure into 3 tight sections:\n` +
+      `  1. **কোথায় বেশি ভুল হচ্ছে:** Which Part & Question Type has the most errors.\n` +
+      `  2. **সঠিক টেকনিক:** 2–3 exact techniques to avoid those mistakes.\n` +
+      `  3. **এখন কী প্র্যাকটিস করবে:** 2 concrete next practice steps.`;
+
+    const userRow = await this.prisma.nikolasMessage.create({
+      data: { userId, role: 'user', content: userDisplayMsg },
+    });
+
+    const reply = await this.ai.chatWithNikolas({
+      studentName: user.name,
+      dbContext: summary,
+      history,
+      message: promptForNikolas,
+    });
+
+    const assistantRow = await this.prisma.nikolasMessage.create({
+      data: { userId, role: 'assistant', content: reply },
+    });
+
+    return {
+      userMessage: userRow,
+      assistantMessage: assistantRow,
+    };
   }
 }

@@ -52,6 +52,14 @@ export class CoachController {
     return this.coachService.chatWithNikolas(Number(body?.userId || 0), body?.message || '');
   }
 
+  @Post('nikolas/counsel-attempt')
+  counselAttempt(@Body() body: { userId: number; attemptId: number }) {
+    return this.coachService.counselAttemptWithNikolas(
+      Number(body?.userId || 0),
+      Number(body?.attemptId || 0),
+    );
+  }
+
   @Delete('nikolas/history')
   clearNikolasHistory(@Query('userId') userId?: string) {
     return this.coachService.clearNikolasHistory(Number(userId || 0));

@@ -850,6 +850,7 @@ export class AiService {
     passageContext?: string;
   }): Promise<{
     summary: string;
+    actionPlan: string[];
     items: Array<{
       n: number;
       startSec: number | null;
@@ -860,8 +861,8 @@ export class AiService {
   }> {
     const isBn = params.lang === 'bn';
     const langRule = isBn
-      ? 'Write "summary" and every "whyWrong" in clear, natural Bengali (বাংলা স্ক্রিপ্ট). Keep "transcript" in original English.'
-      : 'Write "summary" and every "whyWrong" in clear, concise English.';
+      ? 'Write "summary", "actionPlan", and every "whyWrong" in clear, natural Bengali (বাংলা স্ক্রিপ্ট). Keep "transcript" in original English.'
+      : 'Write "summary", "actionPlan", and every "whyWrong" in clear, concise English.';
 
     const segBlock = params.segmentsByPart
       ? Object.entries(params.segmentsByPart)
@@ -892,9 +893,10 @@ export class AiService {
         ? `2. Set "startSec" and "endSec" to the exact timestamp range (in seconds) covering the speaker's distractor + true answer (typically 10-25 seconds long).\n`
         : `2. Set "startSec": null, "endSec": null.\n`) +
       `3. Copy the exact spoken/written evidence sentence(s) into "transcript".\n` +
-      `4. In "whyWrong", explain clearly in 1-2 sentences WHY the student's answer "${'mine'}" was wrong (e.g., speaker changed their mind / distractor trap / missed paraphrase / spelling) and why "${'correct'}" is right.\n\n` +
+      `4. In "whyWrong", explain clearly in 1-2 sentences WHY the student's answer was wrong (e.g., speaker changed their mind / distractor trap / missed paraphrase / spelling) and why the correct answer is right.\n` +
+      `5. In "actionPlan", give 2-3 very short, punchy bullet tips (max 12 words each) on the exact technique & practice needed to stop these mistakes.\n\n` +
       `Return ONLY valid JSON:\n` +
-      `{"summary":"1 crisp sentence summarizing their main mistake pattern","items":[{"n":22,"startSec":45,"endSec":66,"transcript":"exact quote","whyWrong":"clear explanation"}]}`;
+      `{"summary":"1 crisp sentence summarizing their main mistake pattern","actionPlan":["short tip 1","short tip 2"],"items":[{"n":22,"startSec":45,"endSec":66,"transcript":"exact quote","whyWrong":"clear explanation"}]}`;
 
     const raw = await this.callGroqOrFallback(
       [
@@ -907,8 +909,12 @@ export class AiService {
     );
     const parsed = this.parseJsonSafe(raw);
     const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
+    const actionPlan = Array.isArray(parsed?.actionPlan)
+      ? parsed.actionPlan.map((x: any) => String(x || '').trim()).filter(Boolean).slice(0, 3)
+      : [];
     return {
       summary: String(parsed?.summary || '').trim(),
+      actionPlan,
       items: rawItems.map((it: any) => ({
         n: Number(it?.n || 0),
         startSec: it?.startSec != null ? Math.max(0, Math.floor(Number(it.startSec)) - 2) : null,

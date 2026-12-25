@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
+  BarChart3,
   ChevronRight,
   Headphones,
   Loader2,
+  MessageSquare,
   Pause,
   Play,
   RefreshCw,
@@ -28,10 +31,21 @@ interface MistakeClipItem {
   whyWrong: string;
 }
 
+interface TypeBreakdownItem {
+  qType: string;
+  total: number;
+  wrong: number;
+  correct: number;
+  accuracyPct: number;
+  missedQs: number[];
+}
+
 interface MistakeClipsReport {
   module: string;
   lang: 'en' | 'bn';
   summary: string;
+  actionPlan?: string[];
+  typeBreakdown?: TypeBreakdownItem[];
   items: MistakeClipItem[];
 }
 
@@ -277,15 +291,27 @@ export default function AiCoachModalCard({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="btn btn-primary btn-sm btn-pill"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
-        >
-          <span>{isBn ? 'ভুল ও অডিও দেখুন' : 'View Mistakes & Audio'}</span>
-          <ChevronRight size={14} />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
+          {attemptId && (
+            <Link
+              href={`/nikolas?attemptId=${attemptId}`}
+              className="btn btn-soft btn-sm btn-pill"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <MessageSquare size={13} />
+              <span>{isBn ? 'নিকোলাসের সাথে পরামর্শ' : 'Counsel with Nikolas'}</span>
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="btn btn-primary btn-sm btn-pill"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            <span>{isBn ? 'ভুল ও অডিও দেখুন' : 'View Mistakes & Audio'}</span>
+            <ChevronRight size={14} />
+          </button>
+        </div>
       </div>
 
       {open && (
@@ -455,6 +481,69 @@ export default function AiCoachModalCard({
                     }}
                   >
                     {activeClips.summary}
+                  </div>
+                )}
+
+                {Array.isArray(activeClips.typeBreakdown) && activeClips.typeBreakdown.length > 0 && (
+                  <div
+                    style={{
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--line)',
+                      borderRadius: 16,
+                      padding: 14,
+                      display: 'grid',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <BarChart3 size={14} color="var(--a)" />
+                        {isBn ? 'কোন Question Type-এ কত ভুল হয়েছে' : 'Mistakes by Question Type'}
+                      </span>
+                      {attemptId && (
+                        <Link
+                          href={`/nikolas?attemptId=${attemptId}`}
+                          className="btn btn-primary btn-sm btn-pill"
+                          style={{ height: 28, padding: '0 11px', fontSize: 11.5 }}
+                        >
+                          <MessageSquare size={12} />
+                          <span>{isBn ? 'Counsel with Nikolas' : 'Counsel with Nikolas'}</span>
+                        </Link>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {activeClips.typeBreakdown.map((tb) => {
+                        const wrongPct = tb.total ? Math.round((tb.wrong / tb.total) * 100) : 0;
+                        return (
+                          <div key={tb.qType} style={{ display: 'grid', gap: 4 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, gap: 8 }}>
+                              <span style={{ fontWeight: 600 }}>{tb.qType}</span>
+                              <span className="mono" style={{ color: tb.wrong > 0 ? '#ef4444' : '#22c55e', fontWeight: 600 }}>
+                                {tb.wrong}/{tb.total} {isBn ? 'ভুল' : 'wrong'} ({tb.accuracyPct}%)
+                              </span>
+                            </div>
+                            <div style={{ height: 6, borderRadius: 999, background: 'var(--surface)', overflow: 'hidden', display: 'flex' }}>
+                              <div style={{ width: `${tb.accuracyPct}%`, background: '#22c55e', transition: 'width 0.3s ease' }} />
+                              <div style={{ width: `${wrongPct}%`, background: '#ef4444', transition: 'width 0.3s ease' }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {Array.isArray(activeClips.actionPlan) && activeClips.actionPlan.length > 0 && (
+                      <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, display: 'grid', gap: 4 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--a)', textTransform: 'uppercase' }}>
+                          {isBn ? 'সমাধান ও প্র্যাকটিস টেকনিক' : 'Quick Fix Techniques'}
+                        </div>
+                        {activeClips.actionPlan.map((tip, ti) => (
+                          <div key={ti} style={{ fontSize: 12.5, color: 'var(--fg)', lineHeight: 1.4 }}>
+                            • {tip}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
