@@ -275,6 +275,68 @@ export class CoachService {
     };
   }
 
+  private getDefaultDailyTasks() {
+    return [
+      { id: 'shadowing', label: 'Shadowing practice', category: 'Speaking', target: '20–30 min', isDefault: true },
+      { id: 'vocab-30', label: 'New vocab 30+', category: 'Vocabulary', target: '30+ words', isDefault: true },
+      { id: 'full-mock', label: '1 full mock', category: 'Mock Test', target: 'Full test', isDefault: true },
+      { id: 'reading-solution', label: 'Reading solution', category: 'Reading', target: 'Review mistakes', isDefault: true },
+      { id: 'writing-solution', label: 'Writing solution', category: 'Writing', target: 'Task 1 / Task 2', isDefault: true },
+      { id: 'speaking', label: 'Speaking', category: 'Speaking', target: 'Cue card + P3', isDefault: true },
+    ];
+  }
+
+  private normalizeDailyTasks(raw: any): Array<{ id: string; label: string; category: string; target?: string; isDefault?: boolean }> {
+    if (!Array.isArray(raw) || raw.length === 0) return this.getDefaultDailyTasks();
+    const cleaned = raw
+      .map((t: any) => ({
+        id: String(t?.id || '').trim().slice(0, 64),
+        label: String(t?.label || '').trim().slice(0, 120),
+        category: String(t?.category || 'Study').trim().slice(0, 40),
+        target: t?.target ? String(t.target).trim().slice(0, 60) : undefined,
+        isDefault: Boolean(t?.isDefault),
+      }))
+      .filter((t) => t.id && t.label);
+    return cleaned.length > 0 ? cleaned.slice(0, 40) : this.getDefaultDailyTasks();
+  }
+
+  private normalizeDailyHistory(raw: any): Record<string, { completedIds: string[]; taskSnapshot?: Array<{ id: string; label: string; category: string; target?: string }>; updatedAt: string }> {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out: Record<string, { completedIds: string[]; taskSnapshot?: Array<{ id: string; label: string; category: string; target?: string }>; updatedAt: string }> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || typeof v !== 'object') continue;
+      const entry = v as any;
+      const completedIds: string[] = Array.isArray(entry.completedIds)
+        ? Array.from(
+            new Set<string>(
+              entry.completedIds.map((id: any) => String(id || '').trim()).filter(Boolean),
+            ),
+          ).slice(0, 60)
+        : [];
+      const taskSnapshot = Array.isArray(entry.taskSnapshot)
+        ? entry.taskSnapshot
+            .map((t: any) => ({
+              id: String(t?.id || '').trim().slice(0, 64),
+              label: String(t?.label || '').trim().slice(0, 120),
+              category: String(t?.category || 'Study').trim().slice(0, 40),
+              target: t?.target ? String(t.target).trim().slice(0, 60) : undefined,
+            }))
+            .filter((t: { id: string; label: string }) => t.id && t.label)
+            .slice(0, 40)
+        : undefined;
+      out[k] = {
+        completedIds,
+        ...(taskSnapshot && taskSnapshot.length > 0 ? { taskSnapshot } : {}),
+        updatedAt: String(entry.updatedAt || new Date().toISOString()),
+      };
+    }
+    // Keep most recent 180 days max
+    const keys = Object.keys(out).sort().slice(-180);
+    const trimmed: typeof out = {};
+    for (const k of keys) trimmed[k] = out[k];
+    return trimmed;
+  }
+
   async getRoutine(userId: number) {
     if (!userId) throw new BadRequestException('userId is required');
     const user = await this.prisma.user.findUnique({
@@ -295,6 +357,8 @@ export class CoachService {
         checked: raw.checked && typeof raw.checked === 'object' ? raw.checked : {},
         spelling: raw.spelling && typeof raw.spelling === 'object' ? raw.spelling : {},
         errorLogs: Array.isArray(raw.errorLogs) ? raw.errorLogs : [],
+        dailyTasks: this.normalizeDailyTasks(raw.dailyTasks),
+        dailyHistory: this.normalizeDailyHistory(raw.dailyHistory),
       },
     };
   }
@@ -303,13 +367,35 @@ export class CoachService {
     if (!userId) throw new BadRequestException('userId is required');
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, routineEnabled: true },
+      select: { id: true, routineEnabled: true, routineProgressJson: true },
     });
     if (!user) throw new NotFoundException('User not found');
+    const existing = (user.routineProgressJson as any) || {};
     const safe = {
-      checked: progress?.checked && typeof progress.checked === 'object' ? progress.checked : {},
-      spelling: progress?.spelling && typeof progress.spelling === 'object' ? progress.spelling : {},
-      errorLogs: Array.isArray(progress?.errorLogs) ? progress.errorLogs.slice(0, 100) : [],
+      checked:
+        progress?.checked && typeof progress.checked === 'object'
+          ? progress.checked
+          : existing.checked && typeof existing.checked === 'object'
+            ? existing.checked
+            : {},
+      spelling:
+        progress?.spelling && typeof progress.spelling === 'object'
+          ? progress.spelling
+          : existing.spelling && typeof existing.spelling === 'object'
+            ? existing.spelling
+            : {},
+      errorLogs: Array.isArray(progress?.errorLogs)
+        ? progress.errorLogs.slice(0, 100)
+        : Array.isArray(existing.errorLogs)
+          ? existing.errorLogs.slice(0, 100)
+          : [],
+      dailyTasks: Array.isArray(progress?.dailyTasks)
+        ? this.normalizeDailyTasks(progress.dailyTasks)
+        : this.normalizeDailyTasks(existing.dailyTasks),
+      dailyHistory:
+        progress?.dailyHistory && typeof progress.dailyHistory === 'object'
+          ? this.normalizeDailyHistory(progress.dailyHistory)
+          : this.normalizeDailyHistory(existing.dailyHistory),
     };
     await this.prisma.user.update({
       where: { id: userId },

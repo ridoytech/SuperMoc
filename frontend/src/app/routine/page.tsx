@@ -17,6 +17,8 @@ import {
   Moon,
   BarChart3,
   CheckCircle2,
+  ListTodo,
+  History,
   Loader2,
 } from 'lucide-react';
 import { apiFetch, getAuthUser } from '@/lib/api';
@@ -26,8 +28,16 @@ import {
   getAllCheckableIds,
 } from '@/lib/routineData';
 import { EASE_APPLE, SPRING_SNAPPY } from '@/components/MotionPrimitives';
+import {
+  DEFAULT_DAILY_TASKS,
+  DailyHistoryEntry,
+  DailyHistoryView,
+  DailyTask,
+  DailyTodoView,
+  EmbeddedStudyClock,
+} from '@/components/DailyRoutinePanel';
 
-type RoutineTab = 'days' | 'overview' | 'resources';
+type RoutineTab = 'daily' | 'history' | 'days' | 'overview' | 'resources';
 
 function DonutRing({
   percent,
@@ -143,10 +153,14 @@ export default function RoutinePage() {
   const [userId, setUserId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [enabled, setEnabled] = useState(false);
-  const [tab, setTab] = useState<RoutineTab>('days');
+  const [tab, setTab] = useState<RoutineTab>('daily');
   const [activeDayNum, setActiveDayNum] = useState(1);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [spelling, setSpelling] = useState<Record<string, boolean>>({});
+  const [dailyTasks, setDailyTasks] = useState<DailyTask[]>(DEFAULT_DAILY_TASKS);
+  const [dailyHistory, setDailyHistory] = useState<Record<string, DailyHistoryEntry>>({});
+  const [dailyDateKey, setDailyDateKey] = useState<string | null>(null);
+  const [studyMap, setStudyMap] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dayStripRef = useRef<HTMLDivElement | null>(null);
@@ -188,6 +202,12 @@ export default function RoutinePage() {
         if (res?.progress) {
           setChecked(res.progress.checked || {});
           setSpelling(res.progress.spelling || {});
+          if (Array.isArray(res.progress.dailyTasks) && res.progress.dailyTasks.length > 0) {
+            setDailyTasks(res.progress.dailyTasks);
+          }
+          if (res.progress.dailyHistory && typeof res.progress.dailyHistory === 'object') {
+            setDailyHistory(res.progress.dailyHistory);
+          }
         }
       })
       .catch(() => {
@@ -196,7 +216,12 @@ export default function RoutinePage() {
       .finally(() => setLoading(false));
   }, [router]);
 
-  function scheduleSave(nextChecked: Record<string, boolean>, nextSpelling: Record<string, boolean>) {
+  function scheduleSave(
+    nextChecked: Record<string, boolean>,
+    nextSpelling: Record<string, boolean>,
+    nextDailyTasks: DailyTask[] = dailyTasks,
+    nextDailyHistory: Record<string, DailyHistoryEntry> = dailyHistory,
+  ) {
     if (!userId) return;
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     setSaving(true);
@@ -206,7 +231,12 @@ export default function RoutinePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId,
-          progress: { checked: nextChecked, spelling: nextSpelling },
+          progress: {
+            checked: nextChecked,
+            spelling: nextSpelling,
+            dailyTasks: nextDailyTasks,
+            dailyHistory: nextDailyHistory,
+          },
         }),
       })
         .catch(() => {})
@@ -217,7 +247,7 @@ export default function RoutinePage() {
   function toggleTask(id: string) {
     setChecked((prev) => {
       const next = { ...prev, [id]: !prev[id] };
-      scheduleSave(next, spelling);
+      scheduleSave(next, spelling, dailyTasks, dailyHistory);
       return next;
     });
   }
@@ -225,9 +255,88 @@ export default function RoutinePage() {
   function toggleSpelling(word: string) {
     setSpelling((prev) => {
       const next = { ...prev, [word]: !prev[word] };
-      scheduleSave(checked, next);
+      scheduleSave(checked, next, dailyTasks, dailyHistory);
       return next;
     });
+  }
+
+  function handleToggleDailyTask(dateK: string, taskId: string) {
+    setDailyHistory((prev) => {
+      const existing = prev[dateK];
+      const baseTasks =
+        existing?.taskSnapshot && existing.taskSnapshot.length > 0
+          ? existing.taskSnapshot
+          : dailyTasks.map(({ id, label, category, target }) => ({ id, label, category, target }));
+      const set = new Set(existing?.completedIds || []);
+      if (set.has(taskId)) set.delete(taskId);
+      else set.add(taskId);
+      const nextHistory = {
+        ...prev,
+        [dateK]: {
+          completedIds: [...set],
+          taskSnapshot: baseTasks,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+      scheduleSave(checked, spelling, dailyTasks, nextHistory);
+      return nextHistory;
+    });
+  }
+
+  function handleAddDailyTask(label: string, category: string, target: string) {
+    const id = `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const nextTasks: DailyTask[] = [
+      ...dailyTasks,
+      { id, label, category, ...(target ? { target } : {}), isDefault: false },
+    ];
+    setDailyTasks(nextTasks);
+    const now = new Date();
+    const todayK = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const existing = dailyHistory[todayK];
+    const nextHistory = {
+      ...dailyHistory,
+      [todayK]: {
+        completedIds: existing?.completedIds || [],
+        taskSnapshot: nextTasks.map(({ id: tid, label: tlbl, category: tcat, target: tt }) => ({
+          id: tid,
+          label: tlbl,
+          category: tcat,
+          target: tt,
+        })),
+        updatedAt: new Date().toISOString(),
+      },
+    };
+    setDailyHistory(nextHistory);
+    scheduleSave(checked, spelling, nextTasks, nextHistory);
+  }
+
+  function handleDeleteDailyTask(taskId: string) {
+    const nextTasks = dailyTasks.filter((t) => t.id !== taskId);
+    if (nextTasks.length === 0) return;
+    setDailyTasks(nextTasks);
+    const now = new Date();
+    const todayK = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const existing = dailyHistory[todayK];
+    const nextHistory = {
+      ...dailyHistory,
+      [todayK]: {
+        completedIds: (existing?.completedIds || []).filter((id) => id !== taskId),
+        taskSnapshot: nextTasks.map(({ id: tid, label: tlbl, category: tcat, target: tt }) => ({
+          id: tid,
+          label: tlbl,
+          category: tcat,
+          target: tt,
+        })),
+        updatedAt: new Date().toISOString(),
+      },
+    };
+    setDailyHistory(nextHistory);
+    scheduleSave(checked, spelling, nextTasks, nextHistory);
+  }
+
+  function handleRestoreDefaultDailyTasks() {
+    setDailyTasks(DEFAULT_DAILY_TASKS);
+    scheduleSave(checked, spelling, DEFAULT_DAILY_TASKS, dailyHistory);
   }
 
   const allIds = useMemo(() => getAllCheckableIds(), []);
@@ -298,10 +407,10 @@ export default function RoutinePage() {
             <Lock size={24} />
           </div>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--fg)' }}>
-            Special Routine Private
+            Daily Routine Private
           </h1>
           <p style={{ margin: 0, fontSize: 14.5, color: 'var(--mut)', maxWidth: 420, lineHeight: 1.6 }}>
-            এই ব্যক্তিগত ১১ দিনের Listening Sprint রুটিনটি শুধু অনুমোদিত ইউজারদের জন্য। অ্যাক্সেস পেতে Admin প্যানেল থেকে রুটিন চালু করে দিন।
+            এই ব্যক্তিগত Daily Routine (To-Do, History ও Study Clock) এবং ১১ দিনের Listening Sprint শুধু অনুমোদিত ইউজারদের জন্য। অ্যাক্সেস পেতে Admin প্যানেল থেকে রুটিন চালু করে দিন।
           </p>
           <Link href="/hub" className="btn btn-primary btn-pill" style={{ marginTop: 6 }}>
             Back to Modules
@@ -419,23 +528,85 @@ export default function RoutinePage() {
         </div>
       </motion.section>
 
+      {/* Embedded Live Study Clock (moved here from top bar) */}
+      <EmbeddedStudyClock userId={userId} onDailyMapUpdate={setStudyMap} />
+
       {/* Apple Segmented Control Tabs */}
-      <div className="seg" style={{ marginBottom: 18, width: '100%', maxWidth: 460 }}>
-        <button type="button" className={tab === 'days' ? 'on' : ''} onClick={() => setTab('days')} style={{ flex: 1 }}>
+      <div
+        className="seg"
+        style={{
+          marginBottom: 18,
+          width: '100%',
+          maxWidth: 740,
+          overflowX: 'auto',
+          scrollbarWidth: 'none',
+        }}
+      >
+        <button type="button" className={tab === 'daily' ? 'on' : ''} onClick={() => setTab('daily')} style={{ flex: '1 0 auto', whiteSpace: 'nowrap' }}>
+          <ListTodo size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+          Daily To-Do
+        </button>
+        <button type="button" className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')} style={{ flex: '1 0 auto', whiteSpace: 'nowrap' }}>
+          <History size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+          History
+        </button>
+        <button type="button" className={tab === 'days' ? 'on' : ''} onClick={() => setTab('days')} style={{ flex: '1 0 auto', whiteSpace: 'nowrap' }}>
           <CalendarDays size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
           ১১ দিনের রুটিন
         </button>
-        <button type="button" className={tab === 'overview' ? 'on' : ''} onClick={() => setTab('overview')} style={{ flex: 1 }}>
+        <button type="button" className={tab === 'overview' ? 'on' : ''} onClick={() => setTab('overview')} style={{ flex: '1 0 auto', whiteSpace: 'nowrap' }}>
           <BarChart3 size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
           স্কোর বিশ্লেষণ
         </button>
-        <button type="button" className={tab === 'resources' ? 'on' : ''} onClick={() => setTab('resources')} style={{ flex: 1 }}>
+        <button type="button" className={tab === 'resources' ? 'on' : ''} onClick={() => setTab('resources')} style={{ flex: '1 0 auto', whiteSpace: 'nowrap' }}>
           <BookOpen size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
           বই ও Spelling
         </button>
       </div>
 
       <AnimatePresence mode="wait">
+        {tab === 'daily' && (
+          <motion.div
+            key="tab-daily"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: EASE_APPLE }}
+          >
+            <DailyTodoView
+              tasks={dailyTasks}
+              history={dailyHistory}
+              studyMap={studyMap}
+              initialDateKey={dailyDateKey}
+              onToggleTask={handleToggleDailyTask}
+              onAddTask={handleAddDailyTask}
+              onDeleteTask={handleDeleteDailyTask}
+              onRestoreDefaults={handleRestoreDefaultDailyTasks}
+              onOpenHistory={() => setTab('history')}
+            />
+          </motion.div>
+        )}
+
+        {tab === 'history' && (
+          <motion.div
+            key="tab-history"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: EASE_APPLE }}
+          >
+            <DailyHistoryView
+              tasks={dailyTasks}
+              history={dailyHistory}
+              studyMap={studyMap}
+              onJumpDate={(k) => {
+                setDailyDateKey(k);
+                setTab('daily');
+              }}
+            />
+          </motion.div>
+        )}
+
         {tab === 'days' && (
           <motion.div
             key="tab-days"

@@ -10,7 +10,6 @@ import {
   BookMarked,
   BookOpen,
   CalendarDays,
-  Clock,
   GraduationCap,
   Headphones,
   History,
@@ -137,7 +136,7 @@ export default function Navbar() {
             : isCoach
               ? 'AI Band Coach'
               : isRoutine
-                ? 'Special Routine'
+                ? 'Daily Routine'
                 : isStudyTime
                   ? 'Study Time'
                   : activeMod
@@ -268,29 +267,11 @@ export default function Navbar() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {user && (
-              <Link
-                href="/study-time"
-                title="Study Time & Analytics"
-                aria-label="Study Time & Analytics"
-                className={`btn btn-sm btn-pill ${isStudyTime ? 'btn-primary' : 'btn-ghost'}`}
-                style={{
-                  width: 34,
-                  height: 32,
-                  padding: 0,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Clock size={15} strokeWidth={1.9} />
-              </Link>
-            )}
             {routineEnabled && (
               <Link
                 href="/routine"
-                title="11-Day Routine"
-                aria-label="11-Day Routine"
+                title="Daily Routine & Study Clock"
+                aria-label="Daily Routine & Study Clock"
                 className={`btn btn-sm btn-pill ${isRoutine ? 'btn-primary' : 'btn-ghost'}`}
                 style={{
                   width: 34,
@@ -325,30 +306,11 @@ export default function Navbar() {
         <div className="mobile-nav-center">{sectionTitle}</div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>
-          {user && (
-            <Link
-              href="/study-time"
-              title="Study Time & Analytics"
-              aria-label="Study Time & Analytics"
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 999,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: isStudyTime ? '#fff' : 'var(--fg)',
-                background: isStudyTime ? 'var(--a)' : 'transparent',
-              }}
-            >
-              <Clock size={16} strokeWidth={1.9} />
-            </Link>
-          )}
           {routineEnabled && (
             <Link
               href="/routine"
-              title="11-Day Routine"
-              aria-label="11-Day Routine"
+              title="Daily Routine & Study Clock"
+              aria-label="Daily Routine & Study Clock"
               style={{
                 width: 28,
                 height: 28,

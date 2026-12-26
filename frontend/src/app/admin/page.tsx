@@ -365,8 +365,8 @@ export default function AdminPortalPage() {
       });
       toast.success(
         nextEnabled
-          ? `Special Routine enabled for "${name}".`
-          : `Special Routine removed from "${name}".`,
+          ? `Daily Routine & Study Clock enabled for "${name}".`
+          : `Daily Routine & Study Clock removed from "${name}".`,
       );
       await loadDashboardData();
     } catch (err: any) {
@@ -1734,8 +1734,8 @@ export default function AdminPortalPage() {
                             whileHover={{ scale: 1.04 }}
                             whileTap={{ scale: 0.95 }}
                             transition={SPRING_SNAPPY}
-                            title={u.routineEnabled ? 'Disable 11-Day Special Routine' : 'Grant 11-Day Special Routine'}
-                            aria-label={`Toggle Special Routine for ${u.name}`}
+                            title={u.routineEnabled ? 'Disable Daily Routine & Study Clock' : 'Grant Daily Routine & Study Clock'}
+                            aria-label={`Toggle Daily Routine for ${u.name}`}
                             className="btn btn-sm btn-pill"
                             style={{
                               height: 32,
