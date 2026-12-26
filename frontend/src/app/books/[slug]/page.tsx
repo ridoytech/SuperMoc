@@ -723,9 +723,9 @@ export default function BookReaderPage() {
         return !s.points.some(([px, py]) => Math.hypot(px - pt[0], py - pt[1]) < threshold);
       }),
     );
-    const nx = pt[0] / 100;
-    const ny = pt[1] / 100;
-    const pad = 0.008;
+    const nx = pt[0];
+    const ny = pt[1];
+    const pad = 0.01;
     setMarks((prev) =>
       prev.filter((m) => {
         if (m.page !== page) return true;
