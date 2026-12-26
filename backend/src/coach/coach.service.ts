@@ -277,16 +277,16 @@ export class CoachService {
 
   private getDefaultDailyTasks() {
     return [
-      { id: 'shadowing', label: 'Shadowing practice', category: 'Speaking', target: '20–30 min', isDefault: true },
-      { id: 'vocab-30', label: 'New vocab 30+', category: 'Vocabulary', target: '30+ words', isDefault: true },
-      { id: 'full-mock', label: '1 full mock', category: 'Mock Test', target: 'Full test', isDefault: true },
-      { id: 'reading-solution', label: 'Reading solution', category: 'Reading', target: 'Review mistakes', isDefault: true },
-      { id: 'writing-solution', label: 'Writing solution', category: 'Writing', target: 'Task 1 / Task 2', isDefault: true },
-      { id: 'speaking', label: 'Speaking', category: 'Speaking', target: 'Cue card + P3', isDefault: true },
+      { id: 'shadowing', label: 'Shadowing practice', category: 'Speaking', target: '20–30 min', durationMin: 30, isDefault: true },
+      { id: 'vocab-30', label: 'New vocab 30+', category: 'Vocabulary', target: '30+ words', durationMin: 45, isDefault: true },
+      { id: 'full-mock', label: '1 full mock', category: 'Mock Test', target: 'Full test', durationMin: 150, isDefault: true },
+      { id: 'reading-solution', label: 'Reading solution', category: 'Reading', target: 'Review mistakes', durationMin: 60, isDefault: true },
+      { id: 'writing-solution', label: 'Writing solution', category: 'Writing', target: 'Task 1 / Task 2', durationMin: 60, isDefault: true },
+      { id: 'speaking', label: 'Speaking', category: 'Speaking', target: 'Cue card + P3', durationMin: 30, isDefault: true },
     ];
   }
 
-  private normalizeDailyTasks(raw: any): Array<{ id: string; label: string; category: string; target?: string; isDefault?: boolean }> {
+  private normalizeDailyTasks(raw: any): Array<{ id: string; label: string; category: string; target?: string; durationMin?: number; isDefault?: boolean }> {
     if (!Array.isArray(raw) || raw.length === 0) return this.getDefaultDailyTasks();
     const cleaned = raw
       .map((t: any) => ({
@@ -294,15 +294,19 @@ export class CoachService {
         label: String(t?.label || '').trim().slice(0, 120),
         category: String(t?.category || 'Study').trim().slice(0, 40),
         target: t?.target ? String(t.target).trim().slice(0, 60) : undefined,
+        durationMin:
+          t?.durationMin != null && Number.isFinite(Number(t.durationMin)) && Number(t.durationMin) > 0
+            ? Math.min(720, Math.round(Number(t.durationMin)))
+            : undefined,
         isDefault: Boolean(t?.isDefault),
       }))
       .filter((t) => t.id && t.label);
     return cleaned.length > 0 ? cleaned.slice(0, 40) : this.getDefaultDailyTasks();
   }
 
-  private normalizeDailyHistory(raw: any): Record<string, { completedIds: string[]; taskSnapshot?: Array<{ id: string; label: string; category: string; target?: string }>; updatedAt: string }> {
+  private normalizeDailyHistory(raw: any): Record<string, { completedIds: string[]; taskSnapshot?: Array<{ id: string; label: string; category: string; target?: string; durationMin?: number }>; updatedAt: string }> {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    const out: Record<string, { completedIds: string[]; taskSnapshot?: Array<{ id: string; label: string; category: string; target?: string }>; updatedAt: string }> = {};
+    const out: Record<string, { completedIds: string[]; taskSnapshot?: Array<{ id: string; label: string; category: string; target?: string; durationMin?: number }>; updatedAt: string }> = {};
     for (const [k, v] of Object.entries(raw)) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || typeof v !== 'object') continue;
       const entry = v as any;
@@ -320,6 +324,10 @@ export class CoachService {
               label: String(t?.label || '').trim().slice(0, 120),
               category: String(t?.category || 'Study').trim().slice(0, 40),
               target: t?.target ? String(t.target).trim().slice(0, 60) : undefined,
+              durationMin:
+                t?.durationMin != null && Number.isFinite(Number(t.durationMin)) && Number(t.durationMin) > 0
+                  ? Math.min(720, Math.round(Number(t.durationMin)))
+                  : undefined,
             }))
             .filter((t: { id: string; label: string }) => t.id && t.label)
             .slice(0, 40)
