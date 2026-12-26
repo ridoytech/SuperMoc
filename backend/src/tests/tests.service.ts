@@ -350,6 +350,7 @@ export class TestsService {
     const l4Main = bySlug.get('10ms-lecture-4');
     const l5Main = bySlug.get('10ms-lecture-5');
     const l5Extra = bySlug.get('10ms-lecture-5-extra');
+    const l6Main = bySlug.get('10ms-lecture-6');
 
     const lectures = [
       {
@@ -427,6 +428,22 @@ export class TestsService {
             badge: 'Extra Practice',
             description: 'Additional MCQ, multi-select & matching drills with matched audio',
             tests: l5Extra ? mapTests(l5Extra.tests) : [],
+          },
+        ].filter((c) => c.tests.length > 0),
+      },
+      {
+        id: 'lecture-6',
+        number: 6,
+        title: 'Lecture 6 · Map & Diagram',
+        topic: 'Map & Plan Labelling',
+        subtitle: 'Listening map, floor plan & diagram labelling practice sets with audio',
+        categories: [
+          {
+            id: 'l6-practice',
+            label: 'Map & Diagram Practice',
+            badge: 'Map Labelling',
+            description: 'Lecture 6 map, floor plan & station layout labelling sets (1–5)',
+            tests: l6Main ? mapTests(l6Main.tests) : [],
           },
         ].filter((c) => c.tests.length > 0),
       },
