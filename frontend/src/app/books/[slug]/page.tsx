@@ -723,6 +723,21 @@ export default function BookReaderPage() {
         return !s.points.some(([px, py]) => Math.hypot(px - pt[0], py - pt[1]) < threshold);
       }),
     );
+    const nx = pt[0] / 100;
+    const ny = pt[1] / 100;
+    const pad = 0.008;
+    setMarks((prev) =>
+      prev.filter((m) => {
+        if (m.page !== page) return true;
+        return !m.rects.some(
+          (r) =>
+            nx >= r.x - pad &&
+            nx <= r.x + r.w + pad &&
+            ny >= r.y - pad &&
+            ny <= r.y + r.h + pad,
+        );
+      }),
+    );
   }
 
   function onSvgPointerDown(e: React.PointerEvent<SVGSVGElement>) {
@@ -1070,6 +1085,28 @@ export default function BookReaderPage() {
               );
             })}
           </div>
+
+          {(pageMarks.length > 0 || pageStrokes.length > 0) && (
+            <button
+              type="button"
+              className="btn btn-sm btn-soft btn-pill"
+              onClick={() => {
+                setMarks((prev) => prev.filter((m) => m.page !== page));
+                setPenStrokes((prev) => prev.filter((s) => s.page !== page));
+                toast.info(`Cleared all marks on page ${page}`);
+              }}
+              style={{
+                justifyContent: 'flex-start',
+                height: 34,
+                padding: '0 14px',
+                color: '#ef4444',
+                borderColor: 'rgba(239,68,68,0.28)',
+              }}
+            >
+              <Trash2 size={14} />
+              <span>Clear Page Marks</span>
+            </button>
+          )}
 
           <div style={{ height: 1, background: 'var(--line)' }} />
 
