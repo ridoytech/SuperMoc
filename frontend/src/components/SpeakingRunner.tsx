@@ -236,15 +236,32 @@ export default function SpeakingRunner({
         )}
 
         {partIdx === 2 && (
-          <div className="cue-card">
-            <div style={{ fontWeight: 500, marginBottom: 8 }}>Discussion Questions</div>
-            <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 10 }}>
-              {(partData?.questions || []).map((q: string, qi: number) => (
-                <li key={qi} style={{ fontSize: 15, lineHeight: 1.6 }}>
-                  {q}
-                </li>
-              ))}
-            </ol>
+          <div style={{ display: 'grid', gap: 14 }}>
+            {Array.isArray(partData?.topics) && partData.topics.length > 0 ? (
+              partData.topics.map((top: any, ti: number) => (
+                <div key={ti} className="cue-card">
+                  {top.heading && <div style={{ fontWeight: 500, marginBottom: 8 }}>{top.heading}</div>}
+                  <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 10 }}>
+                    {(top.questions || []).map((q: string, qi: number) => (
+                      <li key={qi} style={{ fontSize: 15, lineHeight: 1.6 }}>
+                        {q}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))
+            ) : (
+              <div className="cue-card">
+                <div style={{ fontWeight: 500, marginBottom: 8 }}>Discussion Questions</div>
+                <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 10 }}>
+                  {(partData?.questions || []).map((q: string, qi: number) => (
+                    <li key={qi} style={{ fontSize: 15, lineHeight: 1.6 }}>
+                      {q}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
           </div>
         )}
       </div>
