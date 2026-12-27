@@ -101,6 +101,18 @@ function getPastDateKey(daysAgo: number): string {
   return dateKey(d);
 }
 
+function parseLocalDate(key: string): Date {
+  const [y, m, dd] = key.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, dd || 1);
+}
+
+function getEarliestTrackedKey(history: Record<string, DailyHistoryEntry>, todayK: string): string {
+  const valid = Object.keys(history)
+    .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && k <= todayK)
+    .sort();
+  return valid[0] || todayK;
+}
+
 function formatDayHeading(key: string): string {
   const todayK = getPastDateKey(0);
   const yestK = getPastDateKey(1);
@@ -851,11 +863,15 @@ export function DailyTodoView({
   }, [initialDateKey]);
 
   const stripDays = useMemo(() => {
+    const earliestK = getEarliestTrackedKey(history, todayK);
+    const diffDays = Math.max(
+      0,
+      Math.min(29, Math.round((parseLocalDate(todayK).getTime() - parseLocalDate(earliestK).getTime()) / 86400000)),
+    );
     const arr: Array<{ key: string; label: string; dayNum: string; done: number; total: number; pct: number }> = [];
-    for (let i = 9; i >= 0; i--) {
+    for (let i = diffDays; i >= 0; i--) {
       const k = getPastDateKey(i);
-      const [y, m, dd] = k.split('-').map(Number);
-      const d = new Date(y, (m || 1) - 1, dd || 1);
+      const d = parseLocalDate(k);
       const dt = resolveDayTasks(k, history, tasks);
       const comp = new Set(history[k]?.completedIds || []);
       const done = dt.filter((t) => comp.has(t.id)).length;
@@ -863,14 +879,16 @@ export function DailyTodoView({
       arr.push({
         key: k,
         label: i === 0 ? 'আজ' : i === 1 ? 'গতকাল' : d.toLocaleDateString('en-US', { weekday: 'short' }),
-        dayNum: String(dd),
+        dayNum: String(d.getDate()),
         done,
         total,
         pct: total > 0 ? (done / total) * 100 : 0,
       });
     }
     return arr;
-  }, [history, tasks]);
+  }, [history, tasks, todayK]);
+
+  const hasYesterdayData = Boolean(history[yestK]) || Number(studyMap[yestK] || 0) > 0;
 
   useEffect(() => {
     const el = stripRef.current;
@@ -1195,7 +1213,8 @@ export function DailyTodoView({
         </div>
       </section>
 
-      {/* Yesterday Summary */}
+      {/* Yesterday Summary (shown only when yesterday has tracked history or study time) */}
+      {hasYesterdayData && (
       <section
         style={{
           background: 'var(--surface)',
@@ -1242,6 +1261,7 @@ export function DailyTodoView({
           ))}
         </div>
       </section>
+      )}
 
       <TaskModal
         open={modalOpen}
@@ -1269,9 +1289,11 @@ export function DailyHistoryView({
   onJumpDate?: (k: string) => void;
 }) {
   const days = useMemo(() => {
-    const keySet = new Set<string>();
-    for (let i = 0; i < 14; i++) keySet.add(getPastDateKey(i));
-    for (const k of Object.keys(history)) keySet.add(k);
+    const todayK = getPastDateKey(0);
+    const keySet = new Set<string>([todayK]);
+    for (const k of Object.keys(history)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && k <= todayK) keySet.add(k);
+    }
     const sorted = [...keySet].sort().reverse().slice(0, 30);
 
     return sorted.map((k) => {
@@ -1305,7 +1327,7 @@ export function DailyHistoryView({
         <div className="stat-card">
           <small>গতকাল (Yesterday)</small>
           <strong className="tnum" style={{ color: yest && yest.pct >= 100 ? '#22c55e' : 'var(--a)' }}>
-            {yest ? `${yest.doneList.length}/${yest.total}` : '0/6'}
+            {yest ? `${yest.doneList.length}/${yest.total}` : '—'}
           </strong>
         </div>
         <div className="stat-card">
@@ -1423,11 +1445,14 @@ export function WeeklyReportView({
   const report = useMemo(() => {
     const targetSec = Math.max(1800, goalHours * 3600);
     const weeklyTargetSec = targetSec * 7;
+    const todayK = getPastDateKey(0);
+    const earliestK = getEarliestTrackedKey(history, todayK);
     const days: Array<{
       key: string;
       shortDay: string;
       fullLabel: string;
       isToday: boolean;
+      isTracked: boolean;
       done: number;
       total: number;
       pct: number;
@@ -1440,9 +1465,9 @@ export function WeeklyReportView({
 
     for (let i = 6; i >= 0; i--) {
       const k = getPastDateKey(i);
-      const [y, m, dd] = k.split('-').map(Number);
-      const d = new Date(y, (m || 1) - 1, dd || 1);
-      const dt = resolveDayTasks(k, history, tasks);
+      const d = parseLocalDate(k);
+      const isTracked = k >= earliestK || Boolean(history[k]);
+      const dt = isTracked ? resolveDayTasks(k, history, tasks) : [];
       const comp = new Set(history[k]?.completedIds || []);
       let done = 0;
 
@@ -1466,6 +1491,7 @@ export function WeeklyReportView({
         shortDay: i === 0 ? 'আজ' : d.toLocaleDateString('en-US', { weekday: 'short' }),
         fullLabel: formatDayHeading(k),
         isToday: i === 0,
+        isTracked,
         done,
         total: dt.length,
         pct: dt.length > 0 ? Math.round((done / dt.length) * 100) : 0,
@@ -1474,15 +1500,16 @@ export function WeeklyReportView({
       });
     }
 
-    const totalTasksDone = days.reduce((s, d) => s + d.done, 0);
-    const totalTasksAll = days.reduce((s, d) => s + d.total, 0);
+    const trackedDays = days.filter((d) => d.isTracked);
+    const totalTasksDone = trackedDays.reduce((s, d) => s + d.done, 0);
+    const totalTasksAll = trackedDays.reduce((s, d) => s + d.total, 0);
     const taskRatePct = totalTasksAll > 0 ? Math.round((totalTasksDone / totalTasksAll) * 100) : 0;
 
     const totalStudySec = days.reduce((s, d) => s + d.studySec, 0);
     const studyRatePct = Math.min(100, Math.round((totalStudySec / weeklyTargetSec) * 100));
     const goalHitDays = days.filter((d) => d.hitGoal).length;
-    const avgStudySec = totalStudySec / 7;
-    const bestDay = [...days].sort((a, b) => b.studySec - a.studySec || b.done - a.done)[0];
+    const avgStudySec = totalStudySec / Math.max(1, trackedDays.length);
+    const bestDay = [...trackedDays].sort((a, b) => b.studySec - a.studySec || b.done - a.done)[0] || days[days.length - 1];
 
     const categories = [...catStats.entries()]
       .map(([name, s]) => ({ name, done: s.done, total: s.total, pct: s.total > 0 ? Math.round((s.done / s.total) * 100) : 0 }))
@@ -1648,7 +1675,7 @@ export function WeeklyReportView({
                     {d.shortDay}
                   </span>
                   <span className="tnum" style={{ fontSize: 10, color: d.pct >= 100 ? '#22c55e' : 'var(--mut)', fontWeight: 600 }}>
-                    {d.done}/{d.total}
+                    {d.isTracked ? `${d.done}/${d.total}` : '—'}
                   </span>
                 </div>
               );
