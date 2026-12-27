@@ -116,11 +116,12 @@ function getEarliestTrackedKey(history: Record<string, DailyHistoryEntry>, today
 function formatDayHeading(key: string): string {
   const todayK = getPastDateKey(0);
   const yestK = getPastDateKey(1);
-  const [y, m, dd] = key.split('-').map(Number);
-  const d = new Date(y, (m || 1) - 1, dd || 1);
+  const tomK = getPastDateKey(-1);
+  const d = parseLocalDate(key);
   const short = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  if (key === todayK) return `আজ · ${short}`;
-  if (key === yestK) return `গতকাল · ${short}`;
+  if (key === todayK) return `Today · ${short}`;
+  if (key === yestK) return `Yesterday · ${short}`;
+  if (key === tomK) return `Tomorrow · ${short}`;
   return short;
 }
 
@@ -864,22 +865,25 @@ export function DailyTodoView({
 
   const stripDays = useMemo(() => {
     const earliestK = getEarliestTrackedKey(history, todayK);
-    const diffDays = Math.max(
+    const pastDiff = Math.max(
       0,
-      Math.min(29, Math.round((parseLocalDate(todayK).getTime() - parseLocalDate(earliestK).getTime()) / 86400000)),
+      Math.min(14, Math.round((parseLocalDate(todayK).getTime() - parseLocalDate(earliestK).getTime()) / 86400000)),
     );
-    const arr: Array<{ key: string; label: string; dayNum: string; done: number; total: number; pct: number }> = [];
-    for (let i = diffDays; i >= 0; i--) {
-      const k = getPastDateKey(i);
+    const upcomingCount = 13; // Today + next 13 days (2 full weeks)
+    const arr: Array<{ key: string; label: string; dayNum: string; isToday: boolean; done: number; total: number; pct: number }> = [];
+    for (let offset = -pastDiff; offset <= upcomingCount; offset++) {
+      const k = getPastDateKey(-offset);
       const d = parseLocalDate(k);
       const dt = resolveDayTasks(k, history, tasks);
       const comp = new Set(history[k]?.completedIds || []);
       const done = dt.filter((t) => comp.has(t.id)).length;
       const total = dt.length;
+      const isMonthStart = d.getDate() === 1;
       arr.push({
         key: k,
-        label: i === 0 ? 'আজ' : i === 1 ? 'গতকাল' : d.toLocaleDateString('en-US', { weekday: 'short' }),
-        dayNum: String(d.getDate()),
+        label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        dayNum: isMonthStart ? `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })}` : String(d.getDate()),
+        isToday: offset === 0,
         done,
         total,
         pct: total > 0 ? (done / total) * 100 : 0,
@@ -892,8 +896,10 @@ export function DailyTodoView({
 
   useEffect(() => {
     const el = stripRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, []);
+    if (!el) return;
+    const todayBtn = el.querySelector<HTMLButtonElement>(`[data-day-key="${todayK}"]`);
+    if (todayBtn) el.scrollLeft = Math.max(0, todayBtn.offsetLeft - 4);
+  }, [todayK]);
 
   const activeTasks = useMemo(() => resolveDayTasks(selectedKey, history, tasks), [selectedKey, history, tasks]);
   const completedSet = useMemo(() => new Set(history[selectedKey]?.completedIds || []), [history, selectedKey]);
@@ -923,7 +929,7 @@ export function DailyTodoView({
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
-      {/* Drag-to-scroll 10-day strip */}
+      {/* Drag-to-scroll upcoming date strip */}
       <div
         ref={stripRef}
         onPointerDown={(e) => {
@@ -959,6 +965,7 @@ export function DailyTodoView({
           return (
             <button
               key={d.key}
+              data-day-key={d.key}
               type="button"
               onClick={() => {
                 if (dragRef.current.moved) return;
@@ -969,7 +976,7 @@ export function DailyTodoView({
                 minWidth: 74,
                 padding: '10px 12px',
                 borderRadius: 16,
-                border: `1px solid ${active ? 'var(--a)' : 'var(--line)'}`,
+                border: `1px solid ${active ? 'var(--a)' : d.isToday ? 'rgba(249,115,22,0.55)' : 'var(--line)'}`,
                 background: active ? 'var(--a)' : 'var(--surface)',
                 color: active ? '#fff' : 'var(--fg)',
                 display: 'flex',
@@ -1033,7 +1040,7 @@ export function DailyTodoView({
               </div>
               <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--mut)' }}>
                 {activeDone === activeTotal && activeTotal > 0
-                  ? 'আজকের সব কাজ সম্পন্ন! অসাধারণ!'
+                  ? 'সব কাজ সম্পন্ন! অসাধারণ!'
                   : `${activeTotal - activeDone}টি কাজ বাকি`}
                 {activePlannedMin > 0 ? ` · প্ল্যান ${fmtMinutes(activePlannedMin)}` : ''}
                 {studyMap[selectedKey] ? ` · পড়া ${fmtShortHM(studyMap[selectedKey])}` : ''}
