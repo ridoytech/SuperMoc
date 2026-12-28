@@ -449,7 +449,7 @@ export class VoiceService {
         : mode === 'coach'
           ? 165
           : mode === 'vocab'
-            ? (params.modeContext?.language === 'bn' ? 120 : 95)
+            ? (params.modeContext?.language === 'bn' ? 150 : 135)
             : 110;
 
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
