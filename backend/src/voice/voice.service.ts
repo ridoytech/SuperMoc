@@ -79,18 +79,20 @@ export class VoiceService {
           .join(' | ');
         const dirRule =
           ctx?.vocabDirection === 'bn_to_en'
-            ? 'বাংলা অর্থ বলে ইংরেজি শব্দটি জিজ্ঞেস করো।'
+            ? 'বাংলা অর্থ বলে শুধু ইংরেজি শব্দটি জিজ্ঞেস করো।'
             : ctx?.vocabDirection === 'en_to_bn'
-              ? 'শুধু ইংরেজি শব্দটি বলো এবং ইউজারের কাছে এর বাংলা অর্থ জিজ্ঞেস করো (যেমন: "Elevate মানে কী?")। ইউজার বাংলায় অর্থ বলবে।'
-              : 'কখনো ইংরেজি শব্দ বলে বাংলা অর্থ, আবার কখনো বাংলা অর্থ বলে ইংরেজি শব্দ জিজ্ঞেস করো।';
+              ? 'শুধু ইংরেজি শব্দটি বলো এবং বাংলা অর্থ জিজ্ঞেস করো (যেমন: "Genial মানে কী?")। ইউজার বাংলায় অর্থ বলবে।'
+              : 'কখনো ইংরেজি শব্দ বলে বাংলা অর্থ, কখনো বাংলা অর্থ বলে ইংরেজি শব্দ জিজ্ঞেস করো।';
         return (
           bnBase +
           `MODE: LIVE VOCABULARY QUIZ TUTOR (পড়া ধরা) — Deck: "${deckName}".\n` +
-          `- Word list to quiz from: ${wordsList || 'Elevate, Enquire, Ethical, Enormous, Encourage'}.\n` +
+          `- Word list: ${wordsList || 'Elevate, Enquire, Ethical, Enormous, Encourage'}.\n` +
           `- ${dirRule}\n` +
-          `- একসাথে শুধু একটি শব্দ ধরো। ইউজার উত্তর দিলে ১ লাইনে সঠিক হয়েছে কি না বলে (ভুল হলে সঠিক অর্থ/শব্দ জানিয়ে) সাথে সাথে পরের শব্দটি ধরো।\n` +
-          `- কখনোই ব্র্যাকেট জোরে পড়বে না। প্রতিটি উত্তরের একদম শেষে নতুন লাইনে একটি হিডেন ট্যাগ দেবে:\n` +
-          `[[VOCAB|<word>|<bangla>|<asked|correct|retry>|<short 3-6 word hint or praise>]]`
+          `- STRICT ONE-WORD RULE: প্রতি উত্তরে একদমই শুধু একটি প্রশ্ন করবে। কখনোই একসাথে দুটি শব্দ ধরবে না বা নিজের প্রশ্নের উত্তর নিজেই দেবে না। ঠিক একটি প্রশ্নবোধক চিহ্ন (?) দিয়ে সাথে সাথে থামবে।\n` +
+          `- WRONG ANSWER RULE: ইউজার ভুল উত্তর দিলে বা "জানি না" বললে কোনো হিন্ট না দিয়ে সরাসরি সঠিক উত্তরটা স্পষ্টভাবে বলবে (যেমন: "ভুল হয়েছে! <Word> এর অর্থ হলো <exact Bangla meaning>। পরের শব্দ: <NextWord> মানে কী?" অথবা "ভুল হয়েছে! এর উত্তর হলো <exact English word>। পরের প্রশ্ন: ...?")।\n` +
+          `- CORRECT ANSWER RULE: সঠিক হলে সংক্ষেপে "একদম ঠিক! পরের শব্দ: <NextWord> মানে কী?" বলবে।\n` +
+          `- আগে ধরা হয়েছে এমন শব্দ আবার ধরবে না। প্রতিটি উত্তরের একদম শেষে নতুন লাইনে একটি হিডেন ট্যাগ দেবে:\n` +
+          `[[VOCAB|<word>|<bangla>|<asked|correct|retry>|<short 3-5 word note>]]`
         );
       }
       const topicLine = ctx?.freeTopic ? `- Topic: ${ctx.freeTopic}.\n` : '';
@@ -182,19 +184,22 @@ export class VoiceService {
         .join(' | ');
       const dirRule =
         ctx?.vocabDirection === 'bn_to_en'
-          ? 'Give the Bangla meaning/hint and ask the student to say the exact English word.'
+          ? 'Give the Bangla meaning and ask the student to say the exact English word.'
           : ctx?.vocabDirection === 'en_to_bn'
-            ? 'Say ONLY the English word and ask the student for its Bangla meaning (e.g., "What does Elevate mean?"). The student will answer in Bangla (or English).'
-            : 'Mix it up: sometimes say the English word and ask for its Bangla meaning, and sometimes give the meaning and ask for the English word.';
+            ? 'Say ONLY the English word and ask for its Bangla meaning (e.g., "What does Genial mean?"). The student will answer in Bangla (or English).'
+            : 'Alternate between asking the Bangla meaning of an English word and asking the English word for a Bangla meaning.';
       return (
         base +
         `MODE: LIVE VOCABULARY QUIZ TUTOR ("PORA DHORA") — Deck: "${deckName}".\n` +
-        `- Word list to quiz from: ${wordsList || 'Elevate, Enquire, Ethical, Enormous, Encourage'}.\n` +
+        `- Word list: ${wordsList || 'Elevate, Enquire, Ethical, Enormous, Encourage'}.\n` +
         `- ${dirRule}\n` +
-        `- Quiz ONE word at a time and do not repeat words already covered in this session.\n` +
-        `- When ${first} answers (in Bangla or English), check if it matches the word's meaning, give brief warm feedback in 1 short sentence, then immediately ask the NEXT word.\n` +
-        `- At the VERY END on a new line, append EXACTLY ONE hidden metadata tag with 4 fields (never read brackets aloud, and use ONLY asked, correct, or retry as the 3rd field):\n` +
-        `[[VOCAB|<word>|<bangla>|<asked|correct|retry>|<short 3-5 word tip>]]`
+        `- STRICT ONE-WORD RULE: Ask EXACTLY ONE word per reply and STOP immediately after ONE question mark (?). NEVER ask two words in one reply, NEVER simulate extra turns, and NEVER repeat a word already asked in history.\n` +
+        `- WRONG ANSWER RULE: If ${first}'s answer is wrong or they say "I don't know", NEVER give vague hints or ask them to retry. DIRECTLY state the exact answer from the word list in one crisp sentence, then ask the ONE next word.\n` +
+        `  - Example (Word -> Meaning wrong): "Wrong. Grim means গম্ভীর. Next: What does Gist mean?"\n` +
+        `  - Example (Bangla -> Word wrong): "Wrong. The answer is Grim. Next: Which word means সারমর্ম?"\n` +
+        `- CORRECT ANSWER RULE: "Correct! Next: What does <NextWord> mean?"\n` +
+        `- At the VERY END on a new line, append EXACTLY ONE hidden metadata tag (never read brackets aloud; use ONLY asked, correct, or retry as the 3rd field):\n` +
+        `[[VOCAB|<word>|<bangla>|<asked|correct|retry>|<short 3-5 word note>]]`
       );
     }
 
@@ -443,7 +448,9 @@ export class VoiceService {
         ? 185
         : mode === 'coach'
           ? 165
-          : 110;
+          : mode === 'vocab'
+            ? (params.modeContext?.language === 'bn' ? 120 : 95)
+            : 110;
 
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
       { role: 'system', content: this.buildSystemPrompt(mode, params.userName, params.modeContext) },
@@ -472,23 +479,118 @@ export class VoiceService {
 
     messages.push({ role: 'user', content: String(params.message || '').trim() });
 
-    if (groqKey && !signal.aborted) {
+    // Prevent fallback models from concatenating a second reply onto a partially streamed response,
+    // and stop Vocab Quiz from ever chaining 2+ questions in a single turn.
+    const innerCtl = new AbortController();
+    const onParentAbort = () => innerCtl.abort();
+    if (signal.aborted) return '';
+    signal.addEventListener('abort', onParentAbort, { once: true });
+
+    let emittedAny = false;
+    let rawEmitted = '';
+    let vocabLoopCut = false;
+    let vocabAfterQ = false;
+    let vocabInTag = false;
+    let vocabHoldBuf = '';
+
+    const emitDelta = (chunk: string) => {
+      if (!chunk || vocabLoopCut || innerCtl.signal.aborted) return;
+      if (mode === 'vocab') {
+        if (vocabInTag) {
+          emittedAny = true;
+          rawEmitted += chunk;
+          onDelta(chunk);
+          return;
+        }
+        if (vocabAfterQ) {
+          vocabHoldBuf += chunk;
+          const tagIdx = vocabHoldBuf.indexOf('[[');
+          if (tagIdx >= 0) {
+            const beforeTag = vocabHoldBuf.slice(0, tagIdx);
+            if (beforeTag.trim().length > 0) {
+              vocabLoopCut = true;
+              innerCtl.abort();
+              return;
+            }
+            const toSend = vocabHoldBuf;
+            vocabHoldBuf = '';
+            vocabAfterQ = false;
+            vocabInTag = true;
+            emittedAny = true;
+            rawEmitted += toSend;
+            onDelta(toSend);
+            return;
+          }
+          if (vocabHoldBuf.trim().length > 0 && !/^\s*\[$/.test(vocabHoldBuf)) {
+            vocabLoopCut = true;
+            innerCtl.abort();
+          }
+          return;
+        }
+
+        const candidate = rawEmitted + chunk;
+        const tagIdx = candidate.indexOf('[[');
+        const spokenPart = tagIdx >= 0 ? candidate.slice(0, tagIdx) : candidate;
+        const qIdx = spokenPart.indexOf('?');
+        if (qIdx >= 0) {
+          const keep = spokenPart.slice(0, qIdx + 1);
+          const extra = keep.slice(rawEmitted.length);
+          const trailing = candidate.slice(qIdx + 1);
+          if (extra) {
+            emittedAny = true;
+            rawEmitted += extra;
+            onDelta(extra);
+          }
+          vocabAfterQ = true;
+          if (trailing) {
+            const tIdx = trailing.indexOf('[[');
+            if (tIdx >= 0) {
+              if (trailing.slice(0, tIdx).trim().length > 0) {
+                vocabLoopCut = true;
+                innerCtl.abort();
+                return;
+              }
+              vocabAfterQ = false;
+              vocabInTag = true;
+              emittedAny = true;
+              rawEmitted += trailing;
+              onDelta(trailing);
+            } else if (trailing.trim().length > 0 && !/^\s*\[$/.test(trailing)) {
+              vocabLoopCut = true;
+              innerCtl.abort();
+            } else {
+              vocabHoldBuf = trailing;
+            }
+          }
+          return;
+        }
+      }
+      emittedAny = true;
+      rawEmitted += chunk;
+      onDelta(chunk);
+    };
+
+    try {
+    if (groqKey && !innerCtl.signal.aborted) {
       const groqModelsRaw = (this.config.get<string>('GROQ_MODELS') || 'openai/gpt-oss-120b,llama-3.3-70b-versatile')
         .split(',')
         .map((m) => m.trim())
         .filter(Boolean);
       const groqModels = groqModelsRaw.length ? groqModelsRaw : ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile'];
       for (const gm of groqModels) {
-        if (signal.aborted) return '';
+        if (innerCtl.signal.aborted) return rawEmitted.trim();
         try {
-          const text = await this.streamGroqModel(gm, groqKey, messages, signal, 5000, onDelta, maxTokens);
-          if (text) return text;
+          const text = await this.streamGroqModel(gm, groqKey, messages, innerCtl.signal, 5000, emitDelta, maxTokens);
+          if (text) return vocabLoopCut ? rawEmitted.trim() : text;
         } catch (err: any) {
+          if (vocabLoopCut || emittedAny) return rawEmitted.trim();
           if (signal.aborted) return '';
           this.logger.warn(`Groq voice model ${gm} fallback: ${err?.message}`);
         }
       }
     }
+
+    if (vocabLoopCut || emittedAny) return rawEmitted.trim();
 
     if (!apiKey) {
       throw new Error('Voice AI models unavailable right now.');
@@ -497,9 +599,9 @@ export class VoiceService {
     const models = this.getFastModelPool();
     let lastError: any = null;
 
-    // Hedged race on top 2 models: if primary doesn't emit a token within 650ms,
+    // Hedged race on top 2 models: if primary doesn't emit a token within 400ms,
     // launch secondary in parallel and let the first token win.
-    if (models.length >= 2 && !signal.aborted) {
+    if (models.length >= 2 && !innerCtl.signal.aborted) {
       const primary = models[0];
       const secondary = models[1];
       const primaryCtl = new AbortController();
@@ -508,7 +610,7 @@ export class VoiceService {
         primaryCtl.abort();
         secondaryCtl.abort();
       };
-      signal.addEventListener('abort', onOuterAbort, { once: true });
+      innerCtl.signal.addEventListener('abort', onOuterAbort, { once: true });
 
       let winner: string | null = null;
       let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -535,13 +637,13 @@ export class VoiceService {
           primaryCtl.signal,
           3800,
           () => claimWin(primary, secondaryCtl),
-          onDelta,
+          emitDelta,
           maxTokens,
         );
 
         const secondaryPromise = new Promise<string>((resolve, reject) => {
           const startSecondary = () => {
-            if (signal.aborted || winner) {
+            if (innerCtl.signal.aborted || winner) {
               reject(new Error('Hedge cancelled'));
               return;
             }
@@ -552,7 +654,7 @@ export class VoiceService {
               secondaryCtl.signal,
               3800,
               () => claimWin(secondary, primaryCtl),
-              onDelta,
+              emitDelta,
               maxTokens,
             ).then(resolve, reject);
           };
@@ -568,45 +670,53 @@ export class VoiceService {
         });
 
         const result = await Promise.any([primaryPromise, secondaryPromise]);
+        if (vocabLoopCut || emittedAny) return rawEmitted.trim();
         if (result && result.trim()) {
           return result.trim();
         }
       } catch (aggErr: any) {
+        if (vocabLoopCut || emittedAny) return rawEmitted.trim();
         if (signal.aborted) return '';
         const errs = Array.isArray(aggErr?.errors) ? aggErr.errors : [aggErr];
         lastError = errs[errs.length - 1] || aggErr;
         this.logger.warn(`Hedged voice models (${primary}, ${secondary}) failed: ${lastError?.message}`);
       } finally {
         if (hedgeTimer) clearTimeout(hedgeTimer);
-        signal.removeEventListener('abort', onOuterAbort);
+        innerCtl.signal.removeEventListener('abort', onOuterAbort);
       }
     }
 
     const remaining = models.length >= 2 ? models.slice(2) : models;
     for (const model of remaining) {
-      if (signal.aborted) break;
+      if (innerCtl.signal.aborted || emittedAny) break;
       try {
         const text = await this.streamSingleModel(
           model,
           apiKey,
           messages,
-          signal,
+          innerCtl.signal,
           4500,
           () => {
             this.lastFastestModel = model;
             return true;
           },
-          onDelta,
+          emitDelta,
           maxTokens,
         );
+        if (vocabLoopCut || emittedAny) return rawEmitted.trim();
         if (text) return text;
       } catch (err: any) {
+        if (vocabLoopCut || emittedAny) return rawEmitted.trim();
         if (signal.aborted) return '';
         lastError = err;
         this.logger.warn(`Voice model ${model} fallback: ${err?.message}`);
       }
     }
 
+    if (vocabLoopCut || emittedAny) return rawEmitted.trim();
     throw lastError || new Error('Voice AI models unavailable right now.');
+    } finally {
+      signal.removeEventListener('abort', onParentAbort);
+    }
   }
 }

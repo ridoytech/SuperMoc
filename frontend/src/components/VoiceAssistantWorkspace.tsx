@@ -262,7 +262,7 @@ function splitSpeechClauses(
   let firstChunk = allowEarlyComma;
 
   while (work.length > 0) {
-    const endMatch = work.match(/^([\s\S]*?[.!?])(?:\s+|$)/);
+    const endMatch = work.match(/^([\s\S]*?[.!?।])(?:\s+|$)/);
     if (endMatch && endMatch[1].trim().length >= 6) {
       ready.push(endMatch[1].trim());
       work = work.slice(endMatch[0].length);
@@ -1159,7 +1159,7 @@ export default function VoiceAssistantWorkspace() {
         const reqCtl = new AbortController();
         const onOuterAbort = () => reqCtl.abort();
         outerSignal.addEventListener('abort', onOuterAbort, { once: true });
-        const timeout = window.setTimeout(() => reqCtl.abort(), 7500);
+        const timeout = window.setTimeout(() => reqCtl.abort(), 12000);
 
         try {
           const res = await fetch(`${API_BASE}/api/voice/tts`, {
