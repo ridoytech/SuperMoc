@@ -204,14 +204,15 @@
 .sm-astro-hero {
   position: relative;
   width: 100%;
-  padding: 50px 0 42px;
+  padding: 50px 0 64px;
   overflow: hidden;
   background:
-    radial-gradient(60% 45% at 15% 100%, rgba(255, 198, 148, 0.34) 0%, transparent 70%),
-    radial-gradient(60% 45% at 85% 100%, rgba(255, 168, 97, 0.24) 0%, transparent 70%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0) 58%, #ffffff 100%),
+    radial-gradient(58% 48% at 15% 84%, rgba(255, 198, 148, 0.34) 0%, transparent 72%),
+    radial-gradient(58% 48% at 85% 84%, rgba(255, 168, 97, 0.24) 0%, transparent 72%),
     #ffffff;
   border: 0;
-  border-bottom: 1px solid rgba(28, 25, 23, 0.06);
+  border-bottom: 0;
 }
 
 .sm-astro-top {
@@ -251,7 +252,7 @@
 
 .sm-astro-sub {
   margin: 18px auto 26px;
-  max-width: 580px;
+  max-width: 680px;
   font-size: clamp(15px, 1.4vw, 17px);
   line-height: 1.55;
   color: var(--l-ink-2);
