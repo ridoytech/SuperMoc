@@ -516,8 +516,8 @@ export default function LandingPage() {
 
   return (
     <div className="sm-land" data-lang={lang}>
-      {/* ==================== SEAMLESS WHITE HERO (NO OUTER BORDER) ==================== */}
-      <section className="sm-hero-frame" aria-label="SuperMoc Hero">
+      {/* ==================== STICKY TOP NAV ==================== */}
+      <div className="sm-sticky-nav-wrap">
         <header className="sm-nav">
           <Link href="/" className="sm-brand">
             <BrandLogo size={34} radius={10} />
@@ -557,6 +557,10 @@ export default function LandingPage() {
             </Link>
           </div>
         </header>
+      </div>
+
+      {/* ==================== SEAMLESS WHITE HERO (NO OUTER BORDER) ==================== */}
+      <section className="sm-hero-frame" aria-label="SuperMoc Hero">
 
         <div className="sm-hero-split">
           <motion.div
@@ -895,7 +899,14 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="sm-spotlight-card" style={{ maxWidth: 'none' }}>
+          <motion.div
+            className="sm-spotlight-card"
+            style={{ maxWidth: 'none' }}
+            initial={{ opacity: 0, y: 24, scale: 0.97 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.48, ease: EASE_APPLE }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span className="sm-mock-chip">Q12 · Part 2</span>
@@ -937,7 +948,7 @@ export default function LandingPage() {
               <TrendingUp size={15} />
               <span>{t.coach.btn}</span>
             </Link>
-          </div>
+          </motion.div>
         </div>
       </section>
 
@@ -953,7 +964,13 @@ export default function LandingPage() {
           </div>
 
           <div className="sm-hub-stage">
-            <div className="sm-spoke-col left">
+            <motion.div
+              className="sm-spoke-col left"
+              initial={{ opacity: 0, x: -26 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.46, delay: 0.08, ease: EASE_APPLE }}
+            >
               <div className="sm-spoke-pill">
                 <span className="sm-spoke-ico"><Mic size={15} /></span>
                 <span>IELTS Speaking</span>
@@ -962,9 +979,15 @@ export default function LandingPage() {
                 <span className="sm-spoke-ico"><PenLine size={15} /></span>
                 <span>Grammar Coach</span>
               </div>
-            </div>
+            </motion.div>
 
-            <div className="sm-voice-hub">
+            <motion.div
+              className="sm-voice-hub"
+              initial={{ opacity: 0, y: 22, scale: 0.96 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.48, ease: EASE_APPLE }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div className="sm-orb-mini">
                   <AudioLines size={26} />
@@ -986,9 +1009,15 @@ export default function LandingPage() {
                 <span>{t.voice.hubNote}</span>
                 <span style={{ color: '#1b6b2f', fontWeight: 700 }}>100% Free</span>
               </div>
-            </div>
+            </motion.div>
 
-            <div className="sm-spoke-col right">
+            <motion.div
+              className="sm-spoke-col right"
+              initial={{ opacity: 0, x: 26 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.46, delay: 0.08, ease: EASE_APPLE }}
+            >
               <div className="sm-spoke-pill">
                 <span className="sm-spoke-ico"><Sparkles size={15} /></span>
                 <span>Topic Debate</span>
@@ -997,7 +1026,7 @@ export default function LandingPage() {
                 <span className="sm-spoke-ico"><BookA size={15} /></span>
                 <span>Vocab Quiz</span>
               </div>
-            </div>
+            </motion.div>
           </div>
 
           <div className="sm-voice-modes-grid">
