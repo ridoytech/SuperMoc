@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -17,7 +17,6 @@ import {
   Headphones,
   Highlighter,
   LayoutGrid,
-  Menu,
   Mic,
   PenLine,
   Play,
@@ -26,7 +25,6 @@ import {
   Sparkles,
   TrendingUp,
   Volume2,
-  X,
 } from 'lucide-react';
 import { AuthUser, getAuthUser } from '@/lib/api';
 import BrandLogo from '@/components/BrandLogo';
@@ -90,7 +88,6 @@ export default function LandingPage() {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [activeTab, setActiveTab] = useState<ShowcaseKey>('voice');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [quickPhone, setQuickPhone] = useState('');
 
   useEffect(() => {
@@ -112,13 +109,12 @@ export default function LandingPage() {
 
   return (
     <div className="sm-land">
-      {/* ==================== HERO FRAME ==================== */}
+      {/* ==================== HERO FRAME (Dark Editorial Split) ==================== */}
       <section className="sm-hero-frame" aria-label="SuperMoc Hero">
-        <div className="sm-hero-geo" aria-hidden="true">
-          <div className="sm-hero-tile t1" />
-          <div className="sm-hero-tile t2" />
-          <div className="sm-hero-tile t3" />
-          <div className="sm-hero-tile t4" />
+        <div className="sm-hero-ambient" aria-hidden="true">
+          <div className="sm-hero-grid-bg" />
+          <div className="sm-hero-glow-a" />
+          <div className="sm-hero-glow-b" />
         </div>
 
         {/* Navigation Bar */}
@@ -135,183 +131,161 @@ export default function LandingPage() {
             <a href="#routine" className="sm-nav-link">Routine</a>
           </nav>
 
-          <div className="sm-nav-right" style={{ position: 'relative' }}>
-            <Link
-              href={user ? '/dashboard' : '/login'}
-              className="sm-nav-link"
-              style={{ color: '#fff', fontWeight: 700, padding: '7px 10px' }}
-            >
-              {user ? 'Dashboard' : 'Login'}
-            </Link>
-            <button
-              type="button"
-              className="sm-menu-btn"
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-expanded={menuOpen}
-              aria-label="Open menu"
-            >
-              <span className="sm-menu-dot">
-                {menuOpen ? <X size={14} /> : <Menu size={14} />}
+          <div className="sm-nav-right">
+            <Link href="/dashboard" className="sm-dash-btn">
+              <span className="sm-dash-dot">
+                <LayoutGrid size={13} strokeWidth={2.2} />
               </span>
-              <span>Menu</span>
-            </button>
-
-            <AnimatePresence>
-              {menuOpen && (
-                <motion.div
-                  className="sm-dropdown"
-                  initial={{ opacity: 0, y: -8, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                  transition={{ duration: 0.16, ease: EASE_APPLE }}
-                >
-                  <a href="#features" onClick={() => setMenuOpen(false)}>Core Features <ArrowRight size={14} /></a>
-                  <a href="#coach" onClick={() => setMenuOpen(false)}>Mistake Audio Clips <ArrowRight size={14} /></a>
-                  <a href="#voice" onClick={() => setMenuOpen(false)}>Live Voice Tutor <ArrowRight size={14} /></a>
-                  <a href="#routine" onClick={() => setMenuOpen(false)}>Books &amp; Routine <ArrowRight size={14} /></a>
-                  <div style={{ height: 1, background: 'rgba(28,25,23,0.08)', margin: '4px 6px' }} />
-                  <Link href="/login" onClick={() => setMenuOpen(false)}>Login <ArrowUpRight size={14} /></Link>
-                  <Link href="/dashboard" onClick={() => setMenuOpen(false)} style={{ color: '#e25303' }}>
-                    Dashboard <ArrowUpRight size={14} />
-                  </Link>
-                </motion.div>
-              )}
-            </AnimatePresence>
+              <span>Dashboard</span>
+            </Link>
           </div>
         </header>
 
-        {/* Hero Center Copy */}
-        <motion.div
-          className="sm-hero-body"
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: EASE_APPLE }}
-        >
-          <div className="sm-hero-pill">
-            <Sparkles size={13} />
-            <span>Cambridge 11–19 · AI Band Coach · Live Voice</span>
-          </div>
-
-          <h1 className="sm-hero-h1">
-            Make Your IELTS Prep
-            <br />
-            Fast &amp; Smarter with{' '}
-            <span style={{ whiteSpace: 'nowrap' }}>
-              <span className="sm-inline-badge" aria-hidden="true">
-                <BrandLogo size={38} radius={99} />
-              </span>{' '}
-              SuperMoc
-            </span>
-          </h1>
-
-          <p className="sm-hero-sub">
-            Practice authentic Listening, Reading &amp; Speaking mocks, pinpoint mistakes with exact audio clips, and quiz vocabulary live in natural English &amp; Bangla.
-          </p>
-
-          <form className="sm-cta-bar" onSubmit={handleQuickStart}>
-            <input
-              type="text"
-              className="sm-cta-input"
-              value={quickPhone}
-              onChange={(e) => setQuickPhone(e.target.value)}
-              placeholder={user ? `Signed in as ${user.name}` : 'Enter your phone number'}
-              aria-label="Phone number"
-              disabled={Boolean(user)}
-            />
-            <button type="submit" className="sm-cta-submit">
-              <span className="sm-cta-play">
-                <Play size={11} fill="currentColor" />
-              </span>
-              <span>{primaryLabel}</span>
-            </button>
-          </form>
-        </motion.div>
-
-        {/* 3 Overlapping Glass UI Cards rising from bottom */}
-        <motion.div
-          className="sm-hero-stage"
-          initial={{ opacity: 0, y: 34 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.1, ease: EASE_APPLE }}
-        >
-          {/* Left: Daily Routine */}
-          <div className="sm-glass-mock side">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <span className="sm-mock-chip"><CalendarDays size={12} /> Daily Routine</span>
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#248a3d' }}>6 / 6 done</span>
+        {/* Split Asymmetric Hero Content */}
+        <div className="sm-hero-split">
+          {/* Left: Editorial Copy & Actions */}
+          <motion.div
+            className="sm-hero-copy"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: EASE_APPLE }}
+          >
+            <div className="sm-hero-pill">
+              <span className="sm-live-dot" aria-hidden="true" />
+              <span>Cambridge 11–19 · AI Band Coach · BD Voice</span>
             </div>
-            <div className="sm-mock-kpi">8h<span>daily goal</span></div>
-            <div className="sm-mock-bar-track" style={{ margin: '10px 0 14px' }}>
-              <div className="sm-mock-bar-fill" style={{ width: '82%' }} />
-            </div>
-            <div style={{ display: 'grid', gap: 7 }}>
-              <div className="sm-mock-row">
-                <span>1 Full Mock Test</span>
-                <CheckCircle2 size={14} color="#248a3d" />
+
+            <h1 className="sm-hero-h1">
+              Master IELTS
+              <br />
+              With Real Mocks
+              <br />
+              &amp; <span className="sm-hero-accent">Live AI.</span>
+            </h1>
+
+            <p className="sm-hero-sub">
+              Practice authentic Listening, Reading &amp; Speaking papers, replay exact audio clips for every mistake, and drill vocabulary live in natural English &amp; Bangla.
+            </p>
+
+            <form className="sm-cta-bar" onSubmit={handleQuickStart}>
+              <input
+                type="text"
+                className="sm-cta-input"
+                value={quickPhone}
+                onChange={(e) => setQuickPhone(e.target.value)}
+                placeholder={user ? `Signed in as ${user.name}` : 'Enter your phone number'}
+                aria-label="Phone number"
+                disabled={Boolean(user)}
+              />
+              <button type="submit" className="sm-cta-submit">
+                <span className="sm-cta-play">
+                  <Play size={11} fill="currentColor" />
+                </span>
+                <span>{primaryLabel}</span>
+              </button>
+            </form>
+
+            <div className="sm-hero-stats" aria-label="Platform highlights">
+              <div className="sm-stat-item">
+                <strong>108+</strong>
+                <span>Cambridge Papers</span>
               </div>
-              <div className="sm-mock-row">
-                <span>New Vocab 30+</span>
-                <CheckCircle2 size={14} color="#248a3d" />
+              <div className="sm-stat-div" aria-hidden="true" />
+              <div className="sm-stat-item">
+                <strong>2,945+</strong>
+                <span>Vocab Words</span>
+              </div>
+              <div className="sm-stat-div" aria-hidden="true" />
+              <div className="sm-stat-item">
+                <strong>4 Modes</strong>
+                <span>Live Voice Tutor</span>
               </div>
             </div>
-          </div>
+          </motion.div>
 
-          {/* Center: Cambridge Mock Score Report */}
-          <div className="sm-glass-mock center">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                <BrandLogo size={24} radius={7} />
-                <span className="sm-mock-title">Cambridge 19 · Listening</span>
+          {/* Right: Layered Floating App Preview Stack */}
+          <motion.div
+            className="sm-hero-visual"
+            initial={{ opacity: 0, y: 26, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.52, delay: 0.08, ease: EASE_APPLE }}
+          >
+            {/* Floating Top-Right: Vocab Quiz Pill */}
+            <div className="sm-float-card top">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <span className="sm-float-chip"><Mic size={11} /> Vocab Quiz</span>
+                <span className="sm-float-meta">Nabanita (BD)</span>
               </div>
-              <span className="sm-mock-chip" style={{ background: 'rgba(36,138,61,0.12)', color: '#1b6b2f' }}>
-                Band 7.5
-              </span>
+              <div className="sm-float-title">
+                &ldquo;Grim&rdquo; <span lang="bn" className="sm-bn">মানে কী?</span>
+              </div>
+              <div className="sm-float-sub">
+                Correct answer: <span lang="bn" className="sm-bn" style={{ color: '#ffb06b' }}>গম্ভীর</span> · 18/19
+              </div>
             </div>
-            <div className="sm-mock-kpi" style={{ fontSize: 38 }}>33 / 40<span>correct</span></div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, margin: '16px 0 14px' }}>
-              {[
-                { p: 'P1', s: '9/10', w: '90%' },
-                { p: 'P2', s: '8/10', w: '80%' },
-                { p: 'P3', s: '7/10', w: '70%' },
-                { p: 'P4', s: '9/10', w: '90%' },
-              ].map((x) => (
-                <div key={x.p} style={{ background: '#fcf8f3', borderRadius: 12, padding: '8px 9px', border: '1px solid rgba(28,25,23,0.06)' }}>
-                  <div style={{ fontSize: 11, color: '#7a6d62', fontWeight: 700 }}>{x.p}</div>
-                  <div style={{ fontSize: 13.5, fontWeight: 800, margin: '2px 0 5px' }}>{x.s}</div>
-                  <div className="sm-mock-bar-track" style={{ height: 5 }}>
-                    <div className="sm-mock-bar-fill" style={{ width: x.w }} />
+
+            {/* Centerpiece Elevated Mock Report Card */}
+            <div className="sm-hero-main-card">
+              <div className="sm-hmc-head">
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                  <BrandLogo size={28} radius={8} />
+                  <div>
+                    <div className="sm-hmc-title">Cambridge 19 · Listening</div>
+                    <div className="sm-hmc-sub">Full Timed Mock · 4 Parts</div>
                   </div>
                 </div>
-              ))}
-            </div>
-            <div className="sm-mock-row" style={{ background: 'rgba(226,83,3,0.07)', borderColor: 'rgba(226,83,3,0.2)', color: '#b83d00' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Volume2 size={14} /> Audio clips ready for 7 mistakes
-              </span>
-              <ArrowRight size={14} />
-            </div>
-          </div>
+                <span className="sm-hmc-band">Band 7.5</span>
+              </div>
 
-          {/* Right: Live Voice Vocab Quiz */}
-          <div className="sm-glass-mock side">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <span className="sm-mock-chip"><Mic size={12} /> Vocab Quiz</span>
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#e25303' }}>BD Voice</span>
+              <div className="sm-hmc-score">
+                <span className="num">33</span>
+                <span className="den">/ 40</span>
+                <span className="lbl">correct answers</span>
+              </div>
+
+              <div className="sm-hmc-parts">
+                {[
+                  { p: 'P1', s: '9/10', w: '90%' },
+                  { p: 'P2', s: '8/10', w: '80%' },
+                  { p: 'P3', s: '7/10', w: '70%' },
+                  { p: 'P4', s: '9/10', w: '90%' },
+                ].map((x) => (
+                  <div key={x.p} className="sm-hmc-part">
+                    <div className="p">{x.p}</div>
+                    <div className="s">{x.s}</div>
+                    <div className="sm-hmc-track">
+                      <div className="sm-hmc-fill" style={{ width: x.w }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="sm-hmc-clip">
+                <span className="sm-hmc-play">
+                  <Play size={10} fill="currentColor" /> Play Clip · 00:43–01:01
+                </span>
+                <span className="sm-hmc-clip-txt">
+                  <Volume2 size={13} /> 7 mistakes ready
+                </span>
+              </div>
             </div>
-            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>
-              &ldquo;Grim&rdquo; <span lang="bn" className="sm-bn">মানে কী?</span>
+
+            {/* Floating Bottom-Left: Daily Routine Pill */}
+            <div className="sm-float-card bottom">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <span className="sm-float-chip green"><CalendarDays size={11} /> Daily Routine</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#4ade80' }}>6 / 6 done</span>
+              </div>
+              <div className="sm-float-row">
+                <span>1 Full Mock · 8h Goal</span>
+                <CheckCircle2 size={14} color="#4ade80" />
+              </div>
+              <div className="sm-hmc-track" style={{ height: 5 }}>
+                <div className="sm-hmc-fill" style={{ width: '84%' }} />
+              </div>
             </div>
-            <div style={{ fontSize: 12.5, color: '#7a6d62', lineHeight: 1.55, marginBottom: 12 }}>
-              Wrong. Grim means <span lang="bn" className="sm-bn" style={{ color: '#1c1917' }}>গম্ভীর</span>. Next: What does Gist mean?
-            </div>
-            <div className="sm-mock-row">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <AudioLines size={14} color="#e25303" /> Nabanita (BD)
-              </span>
-              <span style={{ color: '#e25303' }}>18/19</span>
-            </div>
-          </div>
-        </motion.div>
+          </motion.div>
+        </div>
       </section>
 
       {/* ==================== CONTENT PILL MARQUEE ==================== */}
