@@ -720,19 +720,9 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ==================== METRICS & MARQUEE ==================== */}
-      <section className="sm-sec" style={{ paddingTop: 34, paddingBottom: 28 }}>
-        <div className="sm-metrics-grid">
-          {t.metrics.map((m: any) => (
-            <div key={m.l} className="sm-metric-card">
-              <strong>{m.v}</strong>
-              <span className="lbl">{m.l}</span>
-              <span className="sub">{m.s}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="sm-marquee-wrap" style={{ marginTop: 28 }}>
+      {/* ==================== MARQUEE STRIP ==================== */}
+      <section className="sm-sec" style={{ paddingTop: 22, paddingBottom: 22 }}>
+        <div className="sm-marquee-wrap">
           <div className="sm-marquee-track">
             {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => {
               const Icon = item.icon;
