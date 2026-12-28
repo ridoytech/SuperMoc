@@ -31,7 +31,7 @@ function labelForBackPath(href: string, fallbackModule: string): string {
   if (path === '/ten-minute') return '10 Minute School';
   if (path === '/attempts') return 'History';
   if (path === '/coach') return 'AI Coach';
-  if (path === '/hub') return 'Dashboard';
+  if (path === '/dashboard' || path === '/hub') return 'Dashboard';
   if (path === '/routine') return 'Routine';
   if (path === '/books') return 'Books';
   if (path === '/') return 'Home';
@@ -194,7 +194,7 @@ export default function AttemptResultPage() {
   const defaultBackHref = isTenMinTitle
     ? '/ten-minute'
     : attempt.module === 'SPEAKING'
-      ? '/hub'
+      ? '/dashboard'
       : `/modules/${moduleSlug}`;
   const backHref = fromPath || defaultBackHref;
   const backLabel = labelForBackPath(backHref, moduleSlug[0].toUpperCase() + moduleSlug.slice(1));

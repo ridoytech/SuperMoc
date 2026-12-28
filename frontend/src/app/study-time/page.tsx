@@ -101,7 +101,7 @@ export default function StudyTimePage() {
   useEffect(() => {
     const auth = getAuthUser();
     if (!auth) {
-      router.replace('/');
+      router.replace('/login');
       return;
     }
     setUserId(auth.id);

@@ -22,7 +22,7 @@ export default function AttemptsListPage() {
   useEffect(() => {
     const auth = getAuthUser();
     if (!auth) {
-      router.replace('/');
+      router.replace('/login');
       return;
     }
     apiFetch<any>(`/attempts?userId=${auth.id}`)
@@ -44,7 +44,7 @@ export default function AttemptsListPage() {
     <main className="page">
       <div style={{ marginBottom: 12 }}>
         <Link
-          href="/hub"
+          href="/dashboard"
           style={{
             display: 'inline-flex',
             alignItems: 'center',

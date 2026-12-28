@@ -6,7 +6,7 @@ import { ArrowUpRight } from 'lucide-react';
 
 export default function SiteFooter() {
   const pathname = usePathname();
-  if (pathname !== '/' && pathname !== '/hub') {
+  if (pathname !== '/dashboard') {
     return null;
   }
 

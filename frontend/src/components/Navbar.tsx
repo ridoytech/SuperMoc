@@ -96,17 +96,17 @@ export default function Navbar() {
     return () => window.clearInterval(timer);
   }, []);
 
-  if (pathname === '/' || pathname?.startsWith('/exam/') || pathname?.startsWith('/admin')) {
+  if (pathname === '/' || pathname === '/login' || pathname?.startsWith('/exam/') || pathname?.startsWith('/admin')) {
     return null;
   }
 
   function handleSignOut() {
     clearAuthUser();
     setUser(null);
-    router.push('/');
+    router.push('/login');
   }
 
-  const isHub = pathname === '/hub';
+  const isHub = pathname === '/dashboard' || pathname === '/hub';
   const isTenMin = pathname === '/ten-minute';
   const isVocab = pathname === '/vocabulary';
   const isPara = pathname === '/paraphrase';
@@ -162,7 +162,7 @@ export default function Navbar() {
       {/* Desktop iPadOS / macOS Translucent Sidebar */}
       <aside className="ios-sidebar" aria-label="App Navigation">
         <div className="sidebar-header">
-          <Link href="/hub" className="brand" style={{ padding: 0 }}>
+          <Link href="/dashboard" className="brand" style={{ padding: 0 }}>
             <motion.div
               aria-hidden="true"
               whileHover={{ rotate: -6, scale: 1.06 }}
@@ -183,7 +183,7 @@ export default function Navbar() {
           <div>
             <div className="sidebar-group-lbl">Studio</div>
             <div className="sidebar-list">
-              <SidebarNavItem href="/hub" label="All Modules" icon={LayoutGrid} active={Boolean(isHub)} />
+              <SidebarNavItem href="/dashboard" label="All Modules" icon={LayoutGrid} active={Boolean(isHub)} />
               <SidebarNavItem href="/coach" label="AI Band Coach" icon={Sparkles} active={Boolean(isCoach)} />
               <SidebarNavItem href="/attempts" label="History" icon={History} active={Boolean(isHistory)} />
             </div>
@@ -252,7 +252,7 @@ export default function Navbar() {
             </button>
           </div>
         ) : (
-          <Link href="/" className="btn btn-primary btn-full btn-sm" style={{ margin: '0 14px', width: 'auto' }}>
+          <Link href="/login" className="btn btn-primary btn-full btn-sm" style={{ margin: '0 14px', width: 'auto' }}>
             Sign in
           </Link>
         )}
@@ -299,7 +299,7 @@ export default function Navbar() {
 
       {/* Compact Mobile Header (< 860px) */}
       <header className="mobile-nav">
-        <Link href="/hub" className="brand" style={{ padding: 0, gap: 8, flex: 'none' }}>
+        <Link href="/dashboard" className="brand" style={{ padding: 0, gap: 8, flex: 'none' }}>
           <BrandLogo size={28} radius={8} />
         </Link>
 
@@ -345,7 +345,7 @@ export default function Navbar() {
       {/* Bottom Tab Bar on compact mobile screens (< 860px) */}
       <nav className="ios-tabbar" aria-label="Tab Bar">
         {[
-          { href: '/hub', label: 'Modules', icon: LayoutGrid, active: Boolean(isHub || pathname?.startsWith('/modules/')) },
+          { href: '/dashboard', label: 'Modules', icon: LayoutGrid, active: Boolean(isHub || pathname?.startsWith('/modules/')) },
           { href: '/coach', label: 'Coach', icon: Sparkles, active: Boolean(isCoach) },
           { href: '/voice', label: 'Voice', icon: AudioLines, active: Boolean(isVoice) },
           { href: '/nikolas', label: 'Nikolas', icon: NikolasMenuIcon, active: Boolean(isNikolas) },

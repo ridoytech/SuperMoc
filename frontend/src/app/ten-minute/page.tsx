@@ -56,7 +56,7 @@ function TenMinuteModulesInner() {
   async function loadTenMin() {
     const auth = getAuthUser();
     if (!auth) {
-      router.replace('/');
+      router.replace('/login');
       return;
     }
     setLoading(true);
@@ -107,7 +107,7 @@ function TenMinuteModulesInner() {
     <main className="page">
       <div style={{ marginBottom: 14 }}>
         <Link
-          href="/hub"
+          href="/dashboard"
           style={{
             display: 'inline-flex',
             alignItems: 'center',

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpDown,
@@ -195,6 +196,7 @@ async function fetchDirectRelations(word: string): Promise<WordRelations> {
 }
 
 export default function FloatingTranslator() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [autoDetect, setAutoDetect] = useState(true);
   const [sourceLang, setSourceLang] = useState<LangCode>('en');
@@ -477,6 +479,10 @@ export default function FloatingTranslator() {
   }
 
   const hasWordRelations = synonyms.length > 0 || antonyms.length > 0 || relationsBusy;
+
+  if (pathname === '/' || pathname === '/login') {
+    return null;
+  }
 
   return (
     <div className="floating-translator-root" aria-live="polite">

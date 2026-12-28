@@ -24,7 +24,7 @@ export default function AiCoachPage() {
   useEffect(() => {
     const auth = getAuthUser();
     if (!auth) {
-      router.replace('/');
+      router.replace('/login');
       return;
     }
     setUserName(auth.name || 'Student');

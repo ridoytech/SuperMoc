@@ -241,7 +241,7 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
   useEffect(() => {
     const auth = getAuthUser();
     if (!auth) {
-      router.replace('/');
+      router.replace('/login');
       return;
     }
     setUserId(auth.id);

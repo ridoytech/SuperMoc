@@ -40,7 +40,7 @@ export default function RoutinePage() {
   useEffect(() => {
     const auth = getAuthUser();
     if (!auth) {
-      router.replace('/');
+      router.replace('/login');
       return;
     }
     setUserId(auth.id);
@@ -248,7 +248,7 @@ export default function RoutinePage() {
           <p style={{ margin: 0, fontSize: 14.5, color: 'var(--mut)', maxWidth: 420, lineHeight: 1.6 }}>
             এই ব্যক্তিগত Daily Routine (To-Do, Study Clock, History ও Weekly Report) শুধু অনুমোদিত ইউজারদের জন্য। অ্যাক্সেস পেতে Admin প্যানেল থেকে রুটিন চালু করে দিন।
           </p>
-          <Link href="/hub" className="btn btn-primary btn-pill" style={{ marginTop: 6 }}>
+          <Link href="/dashboard" className="btn btn-primary btn-pill" style={{ marginTop: 6 }}>
             Back to Modules
           </Link>
         </div>

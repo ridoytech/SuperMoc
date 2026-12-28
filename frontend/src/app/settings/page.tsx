@@ -77,7 +77,7 @@ export default function SettingsPage() {
 
   function handleSignOut() {
     clearAuthUser();
-    router.push('/');
+    router.push('/login');
   }
 
   return (
@@ -251,7 +251,7 @@ export default function SettingsPage() {
             </button>
           </form>
         ) : (
-          <Link href="/" className="ios-row ios-row-btn">
+          <Link href="/login" className="ios-row ios-row-btn">
             <span style={{ fontWeight: 500, color: 'var(--a)' }}>Sign in or create a profile</span>
             <ChevronRight size={16} style={{ color: '#c7c7cc' }} />
           </Link>

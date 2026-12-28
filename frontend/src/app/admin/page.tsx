@@ -626,7 +626,7 @@ export default function AdminPortalPage() {
           </form>
 
           <div style={{ textAlign: 'center', marginTop: 18 }}>
-            <Link href="/" style={{ fontSize: 13.5, color: 'var(--mut)' }}>
+            <Link href="/dashboard" style={{ fontSize: 13.5, color: 'var(--mut)' }}>
               Return to Student App
             </Link>
           </div>

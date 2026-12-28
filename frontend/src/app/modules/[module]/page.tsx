@@ -118,7 +118,7 @@ export default function ModuleLibraryPage() {
 
   useEffect(() => {
     if (!getAuthUser()) {
-      router.replace('/');
+      router.replace('/login');
       return;
     }
     loadModuleTests();
@@ -172,7 +172,7 @@ export default function ModuleLibraryPage() {
         }}
       >
         <Link
-          href="/hub"
+          href="/dashboard"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
