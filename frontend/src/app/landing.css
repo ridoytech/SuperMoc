@@ -1003,6 +1003,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 12px 14px;
   border-radius: 14px;
   background: rgba(36, 138, 61, 0.08);
@@ -1010,6 +1011,11 @@
   color: #1b6b2f;
   font-size: 13.5px;
   font-weight: 700;
+}
+
+.sm-status-strip a {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* ==================== BOTTOM ORANGE CTA BANNER ==================== */
@@ -1199,6 +1205,22 @@
 
   .sm-tab-pill {
     border-radius: 14px;
+  }
+
+  .sm-clip-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .sm-clip-play {
+    justify-content: center;
+  }
+
+  .sm-wave {
+    flex: none;
+    width: 100%;
+    height: 22px;
   }
 
   .sm-mock-title {
