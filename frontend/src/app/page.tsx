@@ -586,12 +586,23 @@ export default function LandingPage() {
                 : 'Cambridge 11–19, Custom Mocks, AI Routine, Vocab & Live Voice — All Free.'}
             </p>
 
-            <Link href={primaryHref} className="sm-astro-cta">
-              <span className="sm-astro-play">
-                <Play size={12} fill="currentColor" />
-              </span>
-              <span>{primaryLabel}</span>
-            </Link>
+            <form className="sm-cta-bar sm-cta-bar-center" onSubmit={handleQuickStart}>
+              <input
+                type="text"
+                className="sm-cta-input"
+                value={quickPhone}
+                onChange={(e) => setQuickPhone(e.target.value)}
+                placeholder={user ? `Signed in as ${user.name}` : t.hero.phonePlaceholder}
+                aria-label="Phone number"
+                disabled={Boolean(user)}
+              />
+              <button type="submit" className="sm-cta-submit">
+                <span className="sm-cta-play">
+                  <Play size={11} fill="currentColor" />
+                </span>
+                <span>{primaryLabel}</span>
+              </button>
+            </form>
           </motion.div>
         </div>
 
