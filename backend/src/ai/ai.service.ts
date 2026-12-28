@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { KeyCooldownPool, readKeyPool } from './llm-keys.util';
 
 export type AiContentPart =
   | { type: 'text'; text: string }
@@ -8,6 +9,7 @@ export type AiContentPart =
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
+  private readonly keyPool = new KeyCooldownPool();
 
   constructor(private readonly config: ConfigService) {}
 
@@ -1150,48 +1152,118 @@ export class AiService {
     maxTokens = 2400,
     temperature = 0.35,
   ): Promise<string> {
-    const groqKey = this.getGroqKey();
-    if (groqKey) {
+    const groqKeys = readKeyPool(this.config, 'GROQ_API_KEYS', 'GROQ_API_KEY');
+    if (groqKeys.length) {
       const models = this.getGroqModels();
       for (const model of models) {
-        const ctl = new AbortController();
-        const timer = setTimeout(() => ctl.abort(), json ? 14000 : 9000);
-        try {
-          const isGptOss = model.startsWith('openai/gpt-oss');
-          const payload: Record<string, any> = {
-            model,
-            messages,
-            temperature: json ? 0.15 : temperature,
-            max_tokens: isGptOss ? Math.max(maxTokens, 1200) : maxTokens,
-          };
-          if (isGptOss) payload.reasoning_effort = 'low';
-          if (json) payload.response_format = { type: 'json_object' };
-          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-            method: 'POST',
-            signal: ctl.signal,
-            headers: {
-              Authorization: `Bearer ${groqKey}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(payload),
-          });
-          const data: any = await res.json().catch(() => ({}));
-          if (res.ok && data?.choices?.[0]?.message?.content) {
-            return String(data.choices[0].message.content);
+        const activeKeys = this.keyPool.orderedKeys('groq', groqKeys, model);
+        for (const groqKey of activeKeys) {
+          const ctl = new AbortController();
+          const timer = setTimeout(() => ctl.abort(), json ? 14000 : 9000);
+          try {
+            const isGptOss = model.startsWith('openai/gpt-oss');
+            const payload: Record<string, any> = {
+              model,
+              messages,
+              temperature: json ? 0.15 : temperature,
+              max_tokens: isGptOss ? Math.max(maxTokens, 1200) : maxTokens,
+            };
+            if (isGptOss) payload.reasoning_effort = 'low';
+            if (json) payload.response_format = { type: 'json_object' };
+            const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST',
+              signal: ctl.signal,
+              headers: {
+                Authorization: `Bearer ${groqKey}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(payload),
+            });
+            const data: any = await res.json().catch(() => ({}));
+            if (res.ok && data?.choices?.[0]?.message?.content) {
+              return String(data.choices[0].message.content);
+            }
+            const errMsg = `${res.status}: ${data?.error?.message || 'unknown'}`;
+            this.keyPool.markFailure('groq', groqKey, model, errMsg);
+            this.logger.warn(`Groq (${model}) failed (${errMsg})`);
+          } catch (err: any) {
+            this.keyPool.markFailure('groq', groqKey, model, String(err?.message || ''));
+            this.logger.warn(`Groq (${model}) error: ${err?.message}`);
+          } finally {
+            clearTimeout(timer);
           }
-          this.logger.warn(`Groq (${model}) failed (${res.status}): ${data?.error?.message || 'unknown'}`);
-        } catch (err: any) {
-          this.logger.warn(`Groq (${model}) error: ${err?.message}`);
-        } finally {
-          clearTimeout(timer);
         }
       }
     }
 
-    // Fallback to OpenRouter if Groq is unavailable or unconfigured
-    const orKey = this.getApiKey();
-    if (!orKey) {
-      throw new Error('Neither GROQ_API_KEY nor OPENROUTER_API_KEY is configured.');
+    // Fallback to Gemini (Google AI Studio) & Mistral if configured
+    const extraProviders: Array<{
+      id: string;
+      label: string;
+      endpoint: string;
+      keys: string[];
+      models: string[];
+    }> = [
+      {
+        id: 'gemini',
+        label: 'Gemini',
+        endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+        keys: readKeyPool(this.config, 'GEMINI_API_KEYS', 'GEMINI_API_KEY'),
+        models: ['gemini-2.5-flash', 'gemini-2.0-flash'],
+      },
+      {
+        id: 'mistral',
+        label: 'Mistral',
+        endpoint: 'https://api.mistral.ai/v1/chat/completions',
+        keys: readKeyPool(this.config, 'MISTRAL_API_KEYS', 'MISTRAL_API_KEY'),
+        models: ['mistral-small-latest'],
+      },
+    ];
+    for (const prov of extraProviders) {
+      if (!prov.keys.length) continue;
+      for (const model of prov.models) {
+        const activeKeys = this.keyPool.orderedKeys(prov.id, prov.keys, model);
+        for (const k of activeKeys) {
+          const ctl = new AbortController();
+          const timer = setTimeout(() => ctl.abort(), json ? 16000 : 11000);
+          try {
+            const payload: Record<string, any> = {
+              model,
+              messages,
+              temperature: json ? 0.15 : temperature,
+              max_tokens: maxTokens,
+            };
+            if (json) payload.response_format = { type: 'json_object' };
+            const res = await fetch(prov.endpoint, {
+              method: 'POST',
+              signal: ctl.signal,
+              headers: {
+                Authorization: `Bearer ${k}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(payload),
+            });
+            const data: any = await res.json().catch(() => ({}));
+            if (res.ok && data?.choices?.[0]?.message?.content) {
+              return String(data.choices[0].message.content);
+            }
+            const errMsg = `${res.status}: ${data?.error?.message || 'unknown'}`;
+            this.keyPool.markFailure(prov.id, k, model, errMsg);
+            this.logger.warn(`${prov.label} (${model}) failed (${errMsg})`);
+          } catch (err: any) {
+            this.keyPool.markFailure(prov.id, k, model, String(err?.message || ''));
+            this.logger.warn(`${prov.label} (${model}) error: ${err?.message}`);
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+      }
+    }
+
+    // Final fallback to OpenRouter (supports OPENROUTER_API_KEYS rotation)
+    const orKeys = readKeyPool(this.config, 'OPENROUTER_API_KEYS', 'OPENROUTER_API_KEY');
+    if (!orKeys.length) {
+      throw new Error('No AI provider API key is configured.');
     }
     const mergedPrompt = messages
       .map((m) => `[${m.role.toUpperCase()}]\n${m.content}`)
@@ -1199,21 +1271,25 @@ export class AiService {
     const pool = this.getModelPool(false);
     let lastErr: any = null;
     for (const model of pool) {
-      try {
-        return await this.callOpenRouterOnce(
-          [{ type: 'text', text: mergedPrompt }],
-          json,
-          model,
-          orKey,
-          maxTokens,
-          true,
-          10000,
-        );
-      } catch (err: any) {
-        lastErr = err;
+      const activeKeys = this.keyPool.orderedKeys('openrouter', orKeys, model);
+      for (const orKey of activeKeys) {
+        try {
+          return await this.callOpenRouterOnce(
+            [{ type: 'text', text: mergedPrompt }],
+            json,
+            model,
+            orKey,
+            maxTokens,
+            true,
+            10000,
+          );
+        } catch (err: any) {
+          this.keyPool.markFailure('openrouter', orKey, model, String(err?.message || ''));
+          lastErr = err;
+        }
       }
     }
-    throw lastErr || new Error('AI Coach request failed across Groq and OpenRouter.');
+    throw lastErr || new Error('AI request failed across all configured providers.');
   }
 
   async generateMockCoach(params: {

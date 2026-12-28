@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { KeyCooldownPool, readKeyPool } from '../ai/llm-keys.util';
 
 export type VoiceMode = 'free' | 'ielts' | 'coach' | 'debate' | 'vocab';
 
@@ -32,7 +33,7 @@ export interface VoiceHistoryTurn {
 export class VoiceService {
   private readonly logger = new Logger(VoiceService.name);
   private lastFastestModel: string | null = null;
-  private readonly groqCooldownUntil = new Map<string, number>();
+  private readonly keyPool = new KeyCooldownPool();
 
   constructor(private readonly config: ConfigService) {}
 
@@ -347,6 +348,8 @@ export class VoiceService {
     timeoutMs: number,
     onDelta: (chunk: string) => void,
     maxTokens = 115,
+    endpoint = 'https://api.groq.com/openai/v1/chat/completions',
+    providerLabel = 'Groq',
   ): Promise<string> {
     const reqCtl = new AbortController();
     const onOuterAbort = () => reqCtl.abort();
@@ -366,7 +369,7 @@ export class VoiceService {
         payload.reasoning_effort = 'low';
       }
 
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      const res = await fetch(endpoint, {
         method: 'POST',
         signal: reqCtl.signal,
         headers: {
@@ -378,7 +381,7 @@ export class VoiceService {
 
       if (!res.ok || !res.body) {
         const errText = await res.text().catch(() => '');
-        throw new Error(`Groq ${model} HTTP ${res.status}: ${errText.slice(0, 140)}`);
+        throw new Error(`${providerLabel} ${model} HTTP ${res.status}: ${errText.slice(0, 140)}`);
       }
 
       const reader = res.body.getReader();
@@ -430,9 +433,11 @@ export class VoiceService {
     onDelta: (chunk: string) => void,
     signal: AbortSignal,
   ): Promise<string> {
-    const groqKey = (this.config.get<string>('GROQ_API_KEY') || '').trim();
-    const apiKey = (this.config.get<string>('OPENROUTER_API_KEY') || '').trim();
-    if (!groqKey && !apiKey) {
+    const groqKeys = readKeyPool(this.config, 'GROQ_API_KEYS', 'GROQ_API_KEY');
+    const geminiKeys = readKeyPool(this.config, 'GEMINI_API_KEYS', 'GEMINI_API_KEY');
+    const mistralKeys = readKeyPool(this.config, 'MISTRAL_API_KEYS', 'MISTRAL_API_KEY');
+    const openRouterKeys = readKeyPool(this.config, 'OPENROUTER_API_KEYS', 'OPENROUTER_API_KEY');
+    if (!groqKeys.length && !geminiKeys.length && !mistralKeys.length && !openRouterKeys.length) {
       throw new Error('No voice AI API key configured.');
     }
 
@@ -572,37 +577,80 @@ export class VoiceService {
     };
 
     try {
-    if (groqKey && !innerCtl.signal.aborted) {
+    if (groqKeys.length && !innerCtl.signal.aborted) {
       const deadGroq = /^llama-3\.(3-70b-versatile|1-8b-instant)$/;
       const configured = (this.config.get<string>('GROQ_MODELS') || '')
         .split(',')
         .map((m) => m.trim())
         .filter((m) => Boolean(m) && !deadGroq.test(m));
       const healthyDefaults = ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
-      const now = Date.now();
-      const groqModels = Array.from(new Set([...healthyDefaults, ...configured])).filter(
-        (m) => (this.groqCooldownUntil.get(m) || 0) <= now,
-      );
+      const groqModels = Array.from(new Set([...healthyDefaults, ...configured]));
       for (const gm of groqModels) {
-        if (innerCtl.signal.aborted) return rawEmitted.trim();
-        try {
-          const text = await this.streamGroqModel(gm, groqKey, messages, innerCtl.signal, 5000, emitDelta, maxTokens);
-          if (text) return vocabLoopCut ? rawEmitted.trim() : text;
-        } catch (err: any) {
-          if (vocabLoopCut || emittedAny) return rawEmitted.trim();
-          if (signal.aborted) return '';
-          if (/HTTP 429|rate limit/i.test(String(err?.message || ''))) {
-            this.groqCooldownUntil.set(gm, Date.now() + 5 * 60 * 1000);
+        const activeKeys = this.keyPool.orderedKeys('groq', groqKeys, gm);
+        for (const key of activeKeys) {
+          if (innerCtl.signal.aborted) return rawEmitted.trim();
+          try {
+            const text = await this.streamGroqModel(gm, key, messages, innerCtl.signal, 5000, emitDelta, maxTokens);
+            if (text) return vocabLoopCut ? rawEmitted.trim() : text;
+          } catch (err: any) {
+            if (vocabLoopCut || emittedAny) return rawEmitted.trim();
+            if (signal.aborted) return '';
+            this.keyPool.markFailure('groq', key, gm, String(err?.message || ''));
+            this.logger.warn(`Groq voice model ${gm} fallback: ${err?.message}`);
           }
-          this.logger.warn(`Groq voice model ${gm} fallback: ${err?.message}`);
         }
       }
     }
 
     if (vocabLoopCut || emittedAny) return rawEmitted.trim();
 
+    if (geminiKeys.length && !innerCtl.signal.aborted) {
+      const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      const endpoint = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+      for (const gm of geminiModels) {
+        const activeKeys = this.keyPool.orderedKeys('gemini', geminiKeys, gm);
+        for (const key of activeKeys) {
+          if (innerCtl.signal.aborted) return rawEmitted.trim();
+          try {
+            const text = await this.streamGroqModel(gm, key, messages, innerCtl.signal, 5500, emitDelta, maxTokens, endpoint, 'Gemini');
+            if (text) return vocabLoopCut ? rawEmitted.trim() : text;
+          } catch (err: any) {
+            if (vocabLoopCut || emittedAny) return rawEmitted.trim();
+            if (signal.aborted) return '';
+            this.keyPool.markFailure('gemini', key, gm, String(err?.message || ''));
+            this.logger.warn(`Gemini voice model ${gm} fallback: ${err?.message}`);
+          }
+        }
+      }
+    }
+
+    if (vocabLoopCut || emittedAny) return rawEmitted.trim();
+
+    if (mistralKeys.length && !innerCtl.signal.aborted) {
+      const mistralModels = ['mistral-small-latest'];
+      const endpoint = 'https://api.mistral.ai/v1/chat/completions';
+      for (const mm of mistralModels) {
+        const activeKeys = this.keyPool.orderedKeys('mistral', mistralKeys, mm);
+        for (const key of activeKeys) {
+          if (innerCtl.signal.aborted) return rawEmitted.trim();
+          try {
+            const text = await this.streamGroqModel(mm, key, messages, innerCtl.signal, 5500, emitDelta, maxTokens, endpoint, 'Mistral');
+            if (text) return vocabLoopCut ? rawEmitted.trim() : text;
+          } catch (err: any) {
+            if (vocabLoopCut || emittedAny) return rawEmitted.trim();
+            if (signal.aborted) return '';
+            this.keyPool.markFailure('mistral', key, mm, String(err?.message || ''));
+            this.logger.warn(`Mistral voice model ${mm} fallback: ${err?.message}`);
+          }
+        }
+      }
+    }
+
+    if (vocabLoopCut || emittedAny) return rawEmitted.trim();
+
+    const apiKey = this.keyPool.orderedKeys('openrouter', openRouterKeys, 'voice-pool')[0] || openRouterKeys[0];
     if (!apiKey) {
-      throw new Error('Voice AI models unavailable right now.');
+      throw new Error('All configured voice AI keys are currently rate-limited. Please try again in a minute.');
     }
 
     const models = this.getFastModelPool();
