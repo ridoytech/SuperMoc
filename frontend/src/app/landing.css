@@ -37,9 +37,16 @@
   box-sizing: border-box;
 }
 
-.sm-land a {
+:where(.sm-land) a {
   color: inherit;
   text-decoration: none;
+}
+
+.sm-bn {
+  font-family: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.55;
 }
 
 .sm-land-shell {
@@ -241,7 +248,7 @@
   position: relative;
   z-index: 10;
   text-align: center;
-  max-width: 790px;
+  max-width: 880px;
   margin: 0 auto;
 }
 
@@ -262,9 +269,9 @@
 
 .sm-hero-h1 {
   margin: 0;
-  font-size: clamp(34px, 5.4vw, 60px);
+  font-size: clamp(32px, 4.9vw, 56px);
   font-weight: 800;
-  line-height: 1.07;
+  line-height: 1.09;
   letter-spacing: -0.035em;
   color: #ffffff;
   text-shadow: 0 2px 24px rgba(130, 34, 0, 0.18);
@@ -404,12 +411,15 @@
   color: var(--l-a);
   font-size: 11.5px;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .sm-mock-title {
   font-size: 14px;
   font-weight: 700;
   color: var(--l-ink);
+  white-space: nowrap;
 }
 
 .sm-mock-kpi {
@@ -613,7 +623,7 @@
   z-index: 0;
 }
 
-.sm-tab-btn > span,
+.sm-tab-btn > span:not(.sm-tab-pill),
 .sm-tab-btn > svg {
   position: relative;
   z-index: 1;
@@ -832,9 +842,11 @@
 .sm-spoke-col {
   display: grid;
   gap: 36px;
+  position: relative;
 }
 
 .sm-spoke-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -846,6 +858,26 @@
   font-size: 13.5px;
   font-weight: 700;
   color: var(--l-ink);
+}
+
+.sm-spoke-col.left .sm-spoke-pill::after,
+.sm-spoke-col.right .sm-spoke-pill::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 26px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(226, 83, 3, 0.36), rgba(226, 83, 3, 0.12));
+  pointer-events: none;
+}
+
+.sm-spoke-col.left .sm-spoke-pill::after {
+  left: 100%;
+}
+
+.sm-spoke-col.right .sm-spoke-pill::before {
+  right: 100%;
+  background: linear-gradient(90deg, rgba(226, 83, 3, 0.12), rgba(226, 83, 3, 0.36));
 }
 
 .sm-spoke-ico {
@@ -1105,7 +1137,9 @@
     gap: 10px;
   }
 
-  .sm-circuit-line {
+  .sm-circuit-line,
+  .sm-spoke-col.left .sm-spoke-pill::after,
+  .sm-spoke-col.right .sm-spoke-pill::before {
     display: none;
   }
 
@@ -1144,8 +1178,35 @@
 
   .sm-tabs {
     width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
+    border-radius: 18px;
+    padding: 4px;
+    gap: 3px;
+  }
+
+  .sm-tab-btn {
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 9px 6px;
+    font-size: 11.5px;
+    line-height: 1.2;
+    border-radius: 14px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .sm-tab-pill {
+    border-radius: 14px;
+  }
+
+  .sm-mock-title {
+    font-size: 12.5px;
+  }
+
+  .sm-glass-mock.center {
+    padding: 18px 16px 22px;
   }
 
   .sm-pill-grid,

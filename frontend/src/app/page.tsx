@@ -193,13 +193,15 @@ export default function LandingPage() {
           </div>
 
           <h1 className="sm-hero-h1">
-            Make Your IELTS Prep Fast
+            Make Your IELTS Prep
             <br />
-            and Smarter with
-            <span className="sm-inline-badge" aria-hidden="true">
-              <BrandLogo size={38} radius={99} />
+            Fast &amp; Smarter with{' '}
+            <span style={{ whiteSpace: 'nowrap' }}>
+              <span className="sm-inline-badge" aria-hidden="true">
+                <BrandLogo size={38} radius={99} />
+              </span>{' '}
+              SuperMoc
             </span>
-            SuperMoc
           </h1>
 
           <p className="sm-hero-sub">
@@ -296,9 +298,11 @@ export default function LandingPage() {
               <span className="sm-mock-chip"><Mic size={12} /> Vocab Quiz</span>
               <span style={{ fontSize: 11.5, fontWeight: 700, color: '#e25303' }}>BD Voice</span>
             </div>
-            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>&ldquo;Grim&rdquo; মানে কী?</div>
-            <div style={{ fontSize: 12.5, color: '#7a6d62', lineHeight: 1.45, marginBottom: 12 }}>
-              Wrong. Grim means <strong style={{ color: '#1c1917' }}>গম্ভীর</strong>. Next: What does Gist mean?
+            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>
+              &ldquo;Grim&rdquo; <span lang="bn" className="sm-bn">মানে কী?</span>
+            </div>
+            <div style={{ fontSize: 12.5, color: '#7a6d62', lineHeight: 1.55, marginBottom: 12 }}>
+              Wrong. Grim means <span lang="bn" className="sm-bn" style={{ color: '#1c1917' }}>গম্ভীর</span>. Next: What does Gist mean?
             </div>
             <div className="sm-mock-row">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -387,14 +391,6 @@ export default function LandingPage() {
                 transition={SPRING_SNAPPY}
                 className={`sm-show-card ${featured ? 'featured' : ''}`}
                 onClick={() => setActiveTab(item.key)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setActiveTab(item.key);
-                  }
-                }}
               >
                 <div>
                   <div className="sm-show-ico">
@@ -450,17 +446,17 @@ export default function LandingPage() {
         >
           <div className="sm-circuit-line" aria-hidden="true" />
           <div className="sm-spotlight-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span className="sm-mock-chip">Q12 · Part 2</span>
-                <span style={{ fontSize: 12.5, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'rgba(215,0,21,0.09)', color: '#b80012' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'rgba(215,0,21,0.09)', color: '#b80012', whiteSpace: 'nowrap' }}>
                   Your answer: D
                 </span>
-                <span style={{ fontSize: 12.5, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'rgba(36,138,61,0.1)', color: '#1b6b2f' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'rgba(36,138,61,0.1)', color: '#1b6b2f', whiteSpace: 'nowrap' }}>
                   Correct: B
                 </span>
               </div>
-              <span style={{ fontSize: 12.5, color: '#7a6d62', fontWeight: 600 }}>Exact Timestamp</span>
+              <span style={{ fontSize: 12, color: '#7a6d62', fontWeight: 600, whiteSpace: 'nowrap' }}>Exact Timestamp</span>
             </div>
 
             <p style={{ margin: '14px 0 0', fontSize: 14.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.45 }}>
@@ -520,7 +516,7 @@ export default function LandingPage() {
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.45, ease: EASE_APPLE }}
         >
-          <div className="sm-spoke-col">
+          <div className="sm-spoke-col left">
             <div className="sm-spoke-pill">
               <span className="sm-spoke-ico"><Mic size={15} /></span>
               <span>IELTS Speaking</span>
@@ -545,9 +541,9 @@ export default function LandingPage() {
               <span>Selected Deck</span>
               <span style={{ color: '#e25303' }}>Cambridge 10–18</span>
             </div>
-            <div style={{ padding: '12px 14px', borderRadius: 14, background: '#fcf8f3', border: '1px solid rgba(28,25,23,0.08)', fontSize: 13.5, lineHeight: 1.5 }}>
+            <div style={{ padding: '12px 14px', borderRadius: 14, background: '#fcf8f3', border: '1px solid rgba(28,25,23,0.08)', fontSize: 13.5, lineHeight: 1.6 }}>
               <span style={{ color: '#7a6d62', fontWeight: 600 }}>AI Tutor: </span>
-              <strong>&ldquo;Wrong. Grim means গম্ভীর. Next: What does Gist mean?&rdquo;</strong>
+              <strong>&ldquo;Wrong. Grim means <span lang="bn" className="sm-bn">গম্ভীর</span>. Next: What does Gist mean?&rdquo;</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, color: '#7a6d62', fontWeight: 600 }}>
               <span>1 word at a time · No loops</span>
@@ -555,7 +551,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="sm-spoke-col">
+          <div className="sm-spoke-col right">
             <div className="sm-spoke-pill">
               <span className="sm-spoke-ico"><Sparkles size={15} /></span>
               <span>Topic Debate</span>
