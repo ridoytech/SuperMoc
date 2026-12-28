@@ -27,7 +27,7 @@
   font-family: var(--l-font);
   min-height: 100vh;
   overflow-x: clip;
-  padding: 4px 4px 0;
+  padding: 5px 5px 0;
   color-scheme: light;
 }
 
@@ -61,7 +61,7 @@
   width: 100%;
   max-width: none;
   margin: 0 auto;
-  min-height: min(calc(100vh - 8px), 920px);
+  min-height: min(calc(100vh - 10px), 920px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1165,7 +1165,7 @@
 
 @media (max-width: 600px) {
   .sm-land {
-    padding: 4px 4px 0;
+    padding: 5px 5px 0;
   }
 
   .sm-hero-frame {
