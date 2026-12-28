@@ -613,12 +613,11 @@ export default function LandingPage() {
             {/* Card 1: Custom Mock */}
             <Link href={primaryHref} className="sm-pin-card c1">
               <span className="sm-clothespin" aria-hidden="true" />
-              <div className="sm-pin-art orange-soft">
-                <FilePlus2 size={30} strokeWidth={1.9} />
-                <div className="sm-pin-mini-badge">PDF + Audio</div>
+              <div className="sm-pin-art sm-pin-photo">
+                <img src="/hero-posters/custom-mock.png" alt="Custom Mock IELTS Audio Banner" className="sm-pin-img" />
               </div>
               <div className="sm-pin-body">
-                <strong>{lang === 'bn' ? 'Custom Mock' : 'Custom Mock'}</strong>
+                <strong>Custom Mock</strong>
                 <span>{lang === 'bn' ? 'নিজের প্রশ্ন ও অডিও আপলোড করে মক' : 'Upload PDF & audio to mock'}</span>
               </div>
             </Link>
@@ -626,15 +625,8 @@ export default function LandingPage() {
             {/* Card 2: AI Mistake Fix */}
             <Link href={primaryHref} className="sm-pin-card c2">
               <span className="sm-clothespin" aria-hidden="true" />
-              <div className="sm-pin-art warm">
-                <div className="sm-pin-clip-mini">
-                  <Play size={10} fill="currentColor" /> 00:43–01:01
-                </div>
-                <div className="sm-pin-diff">
-                  <span className="bad">B</span>
-                  <span className="arrow">→</span>
-                  <span className="ok">E</span>
-                </div>
+              <div className="sm-pin-art sm-pin-photo">
+                <img src="/hero-posters/ai-mistake-fix.png" alt="AI Mistake Correction Banner" className="sm-pin-img" />
               </div>
               <div className="sm-pin-body">
                 <strong>{lang === 'bn' ? 'AI ভুল সংশোধন' : 'AI Mistake Fix'}</strong>
@@ -645,17 +637,8 @@ export default function LandingPage() {
             {/* Card 3: Cambridge 11–19 (Centerpiece) */}
             <Link href={primaryHref} className="sm-pin-card c3">
               <span className="sm-clothespin" aria-hidden="true" />
-              <div className="sm-pin-art vivid">
-                <div className="sm-pin-score">
-                  <strong>33/40</strong>
-                  <span>Band 7.5</span>
-                </div>
-                <div className="sm-pin-bars" aria-hidden="true">
-                  <span style={{ height: '90%' }} />
-                  <span style={{ height: '78%' }} />
-                  <span style={{ height: '65%' }} />
-                  <span style={{ height: '92%' }} />
-                </div>
+              <div className="sm-pin-art sm-pin-photo">
+                <img src="/hero-posters/cambridge-11-19.png" alt="Cambridge 11–19+ Educational Banner" className="sm-pin-img" />
               </div>
               <div className="sm-pin-body">
                 <strong>Cambridge 11–19</strong>
@@ -666,14 +649,11 @@ export default function LandingPage() {
             {/* Card 4: Live Voice (BD) */}
             <Link href={primaryHref} className="sm-pin-card c4">
               <span className="sm-clothespin" aria-hidden="true" />
-              <div className="sm-pin-art peach">
-                <Mic size={26} strokeWidth={1.9} />
-                <div className="sm-pin-bn-word">
-                  &ldquo;Grim&rdquo; → <span lang="bn" className="sm-bn">গম্ভীর</span>
-                </div>
+              <div className="sm-pin-art sm-pin-photo">
+                <img src="/hero-posters/live-voice-bd.png" alt="Live Voice BD Promotional Banner" className="sm-pin-img" />
               </div>
               <div className="sm-pin-body">
-                <strong>{lang === 'bn' ? 'Live Voice (BD)' : 'Live Voice (BD)'}</strong>
+                <strong>Live Voice (BD)</strong>
                 <span>{lang === 'bn' ? 'বাংলা ও ইংরেজিতে Vocab Quiz ও Speaking' : 'Bangla & EN speaking + vocab quiz'}</span>
               </div>
             </Link>
@@ -681,12 +661,11 @@ export default function LandingPage() {
             {/* Card 5: AI Routine */}
             <Link href={primaryHref} className="sm-pin-card c5">
               <span className="sm-clothespin" aria-hidden="true" />
-              <div className="sm-pin-art mint">
-                <CalendarDays size={28} strokeWidth={1.9} />
-                <div className="sm-pin-mini-badge green">6/6 · 8h Goal</div>
+              <div className="sm-pin-art sm-pin-photo">
+                <img src="/hero-posters/ai-routine.png" alt="AI Routine Productivity Banner" className="sm-pin-img" />
               </div>
               <div className="sm-pin-body">
-                <strong>{lang === 'bn' ? 'AI Routine' : 'AI Routine'}</strong>
+                <strong>AI Routine</strong>
                 <span>{lang === 'bn' ? 'ডেইলি চেকলিস্ট ও Study Clock' : 'Daily checklist & study clock'}</span>
               </div>
             </Link>
