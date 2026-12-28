@@ -27,7 +27,7 @@
   font-family: var(--l-font);
   min-height: 100vh;
   overflow-x: clip;
-  padding: 16px 16px 0;
+  padding: 4px 4px 0;
   color-scheme: light;
 }
 
@@ -58,10 +58,15 @@
 /* ==================== HERO STAGE (Admin Orange Glass) ==================== */
 .sm-hero-frame {
   position: relative;
-  max-width: 1220px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
-  border-radius: 30px;
-  padding: 20px 28px 0;
+  min-height: min(calc(100vh - 8px), 920px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 24px;
+  padding: 20px clamp(18px, 3vw, 44px) 0;
   overflow: hidden;
   background:
     radial-gradient(62% 72% at 50% 4%, rgba(255, 199, 138, 0.72) 0%, rgba(255, 134, 48, 0.22) 48%, transparent 74%),
@@ -127,11 +132,13 @@
 .sm-nav {
   position: relative;
   z-index: 20;
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto 36px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 44px;
 }
 
 .sm-brand {
@@ -370,12 +377,13 @@
 .sm-hero-stage {
   position: relative;
   z-index: 10;
+  width: 100%;
   display: grid;
   grid-template-columns: 1fr 1.24fr 1fr;
   align-items: end;
   gap: 18px;
-  max-width: 1020px;
-  margin: 44px auto 0;
+  max-width: 1080px;
+  margin: 40px auto 0;
   padding: 0 8px;
 }
 
@@ -466,9 +474,9 @@
 
 /* ==================== TRUSTED / FEATURE PILL STRIP ==================== */
 .sm-strip-sec {
-  max-width: 1180px;
+  max-width: 1212px;
   margin: 0 auto;
-  padding: 72px 8px 46px;
+  padding: 72px 20px 46px;
   text-align: center;
 }
 
@@ -529,9 +537,9 @@
 
 /* ==================== SECTION HEADERS ==================== */
 .sm-sec {
-  max-width: 1180px;
+  max-width: 1212px;
   margin: 0 auto;
-  padding: 76px 12px;
+  padding: 76px 20px;
 }
 
 .sm-sec-head {
@@ -1023,6 +1031,7 @@
   position: relative;
   max-width: 1180px;
   margin: 24px auto 0;
+  width: calc(100% - 24px);
   border-radius: 28px;
   padding: 62px 24px;
   text-align: center;
@@ -1047,9 +1056,9 @@
 
 /* ==================== MINIMAL FOOTER ==================== */
 .sm-footer {
-  max-width: 1180px;
+  max-width: 1212px;
   margin: 0 auto;
-  padding: 54px 12px 28px;
+  padding: 54px 20px 28px;
 }
 
 .sm-footer-grid {
@@ -1156,12 +1165,13 @@
 
 @media (max-width: 600px) {
   .sm-land {
-    padding: 10px 10px 0;
+    padding: 4px 4px 0;
   }
 
   .sm-hero-frame {
     padding: 16px 16px 0;
-    border-radius: 24px;
+    border-radius: 20px;
+    min-height: auto;
   }
 
   .sm-cta-bar {
