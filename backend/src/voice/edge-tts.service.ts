@@ -35,15 +35,15 @@ export const EDGE_NEURAL_VOICES: EdgeVoiceOption[] = [
   },
   {
     id: 'bn-female',
-    label: 'Tanishaa (Bangla Natural)',
-    edgeVoice: 'bn-IN-TanishaaNeural',
-    lang: 'bn-IN',
+    label: 'Nabanita (BD Bangla Natural)',
+    edgeVoice: 'bn-BD-NabanitaNeural',
+    lang: 'bn-BD',
   },
   {
     id: 'bn-male',
-    label: 'Bashkar (Bangla Male)',
-    edgeVoice: 'bn-IN-BashkarNeural',
-    lang: 'bn-IN',
+    label: 'Pradeep (BD Bangla Male)',
+    edgeVoice: 'bn-BD-PradeepNeural',
+    lang: 'bn-BD',
   },
 ];
 
