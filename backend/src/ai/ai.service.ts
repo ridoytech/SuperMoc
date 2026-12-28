@@ -1135,16 +1135,13 @@ export class AiService {
   }
 
   private getGroqModels(): string[] {
-    const raw =
-      this.config.get<string>('GROQ_MODELS') ||
-      'openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b';
+    const raw = this.config.get<string>('GROQ_MODELS') || '';
     const parsed = raw
       .split(',')
       .map((s) => s.trim())
       .filter((m) => m && !/^llama-3\.(3-70b-versatile|1-8b-instant)$/.test(m));
-    return parsed.length
-      ? parsed
-      : ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
+    const healthy = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+    return Array.from(new Set([...parsed, ...healthy]));
   }
 
   async callGroqOrFallback(

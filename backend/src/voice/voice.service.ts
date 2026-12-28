@@ -32,6 +32,7 @@ export interface VoiceHistoryTurn {
 export class VoiceService {
   private readonly logger = new Logger(VoiceService.name);
   private lastFastestModel: string | null = null;
+  private readonly groqCooldownUntil = new Map<string, number>();
 
   constructor(private readonly config: ConfigService) {}
 
@@ -572,11 +573,16 @@ export class VoiceService {
 
     try {
     if (groqKey && !innerCtl.signal.aborted) {
-      const groqModelsRaw = (this.config.get<string>('GROQ_MODELS') || 'openai/gpt-oss-120b,llama-3.3-70b-versatile')
+      const deadGroq = /^llama-3\.(3-70b-versatile|1-8b-instant)$/;
+      const configured = (this.config.get<string>('GROQ_MODELS') || '')
         .split(',')
         .map((m) => m.trim())
-        .filter(Boolean);
-      const groqModels = groqModelsRaw.length ? groqModelsRaw : ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile'];
+        .filter((m) => Boolean(m) && !deadGroq.test(m));
+      const healthyDefaults = ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+      const now = Date.now();
+      const groqModels = Array.from(new Set([...healthyDefaults, ...configured])).filter(
+        (m) => (this.groqCooldownUntil.get(m) || 0) <= now,
+      );
       for (const gm of groqModels) {
         if (innerCtl.signal.aborted) return rawEmitted.trim();
         try {
@@ -585,6 +591,9 @@ export class VoiceService {
         } catch (err: any) {
           if (vocabLoopCut || emittedAny) return rawEmitted.trim();
           if (signal.aborted) return '';
+          if (/HTTP 429|rate limit/i.test(String(err?.message || ''))) {
+            this.groqCooldownUntil.set(gm, Date.now() + 5 * 60 * 1000);
+          }
           this.logger.warn(`Groq voice model ${gm} fallback: ${err?.message}`);
         }
       }
