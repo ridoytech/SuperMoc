@@ -275,7 +275,15 @@ export default function ExamPage() {
       if (typeof window !== 'undefined') {
         localStorage.removeItem(`ims_exam_draft_${id}`);
       }
-      router.push(`/attempts/${attempt.id}`);
+      const fromParam =
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('from') : null;
+      const safeFrom =
+        fromParam && fromParam.startsWith('/') && !fromParam.startsWith('//') ? fromParam : null;
+      router.push(
+        safeFrom
+          ? `/attempts/${attempt.id}?from=${encodeURIComponent(safeFrom)}`
+          : `/attempts/${attempt.id}`,
+      );
     } catch (e: any) {
       setErr(e?.message || 'Submission failed');
       setSubmitting(false);

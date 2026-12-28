@@ -181,7 +181,7 @@ export default function AiCoachPage() {
         </Link>
 
         {attempts.slice(0, 4).map((a) => (
-          <Link key={a.id} href={`/attempts/${a.id}`} className="ios-row ios-row-btn">
+          <Link key={a.id} href={`/attempts/${a.id}?from=${encodeURIComponent('/coach')}`} className="ios-row ios-row-btn">
             <div style={{ minWidth: 0 }}>
               <div
                 style={{

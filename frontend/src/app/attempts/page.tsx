@@ -96,7 +96,7 @@ export default function AttemptsListPage() {
           attempts.map((a) => {
             const Icon = MODULE_ICONS[a.module as ModuleKey] || Headphones;
             return (
-              <Link key={a.id} href={`/attempts/${a.id}`} className="ios-row ios-row-btn">
+              <Link key={a.id} href={`/attempts/${a.id}?from=${encodeURIComponent('/attempts')}`} className="ios-row ios-row-btn">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
                   <div className="squircle-icon" style={{ width: 34, height: 34, borderRadius: 9, flex: 'none' }}>
                     <Icon size={16} strokeWidth={1.9} />

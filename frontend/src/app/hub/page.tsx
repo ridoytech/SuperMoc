@@ -460,7 +460,7 @@ export default function ModuleHubPage() {
             attempts.slice(0, 6).map((a) => {
               const ModIcon = MODULE_ICONS[a.module as ModuleKey] || Headphones;
               return (
-                <Link key={a.id} href={`/attempts/${a.id}`} className="ios-row ios-row-btn">
+                <Link key={a.id} href={`/attempts/${a.id}?from=${encodeURIComponent('/hub')}`} className="ios-row ios-row-btn">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
                     <div className="squircle-icon" style={{ width: 34, height: 34, borderRadius: 9, flex: 'none' }}>
                       <ModIcon size={16} strokeWidth={1.9} />

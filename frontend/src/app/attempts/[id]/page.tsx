@@ -18,9 +18,34 @@ import { apiFetch, fmtTime } from '@/lib/api';
 import type { CoachReport } from '@/components/AiCoachCard';
 import AiCoachModalCard from '@/components/AiCoachModalCard';
 
+function safeInternalPath(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const s = raw.trim();
+  if (!s.startsWith('/') || s.startsWith('//')) return null;
+  if (s.startsWith('/exam/') || /\/attempts\/\d+\/mistakes/.test(s)) return null;
+  return s;
+}
+
+function labelForBackPath(href: string, fallbackModule: string): string {
+  const path = href.split('?')[0];
+  if (path === '/ten-minute') return '10 Minute School';
+  if (path === '/attempts') return 'History';
+  if (path === '/coach') return 'AI Coach';
+  if (path === '/hub') return 'Dashboard';
+  if (path === '/routine') return 'Routine';
+  if (path === '/books') return 'Books';
+  if (path === '/') return 'Home';
+  if (path.startsWith('/modules/')) {
+    const m = path.slice('/modules/'.length).split('/')[0];
+    return m ? m[0].toUpperCase() + m.slice(1) : fallbackModule;
+  }
+  return 'Back';
+}
+
 export default function AttemptResultPage() {
   const { id } = useParams<{ id: string }>();
   const [attempt, setAttempt] = useState<any>(null);
+  const [fromPath, setFromPath] = useState<string | null>(null);
   const [filter, setFilter] = useState<'wrong' | 'all' | 'right'>('wrong');
   const [manualKey, setManualKey] = useState('');
   const [busyAi, setBusyAi] = useState(false);
@@ -83,6 +108,32 @@ export default function AttemptResultPage() {
   }
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && id) {
+      const storageKey = `ims_attempt_back_${id}`;
+      const params = new URLSearchParams(window.location.search);
+      const qFrom = safeInternalPath(params.get('from'));
+      if (qFrom) {
+        sessionStorage.setItem(storageKey, qFrom);
+        setFromPath(qFrom);
+      } else {
+        let refPath: string | null = null;
+        if (document.referrer) {
+          try {
+            const refUrl = new URL(document.referrer);
+            if (refUrl.origin === window.location.origin) {
+              refPath = safeInternalPath(`${refUrl.pathname}${refUrl.search}`);
+            }
+          } catch {}
+        }
+        if (refPath && !refPath.startsWith(`/attempts/${id}`)) {
+          sessionStorage.setItem(storageKey, refPath);
+          setFromPath(refPath);
+        } else {
+          const saved = safeInternalPath(sessionStorage.getItem(storageKey));
+          if (saved) setFromPath(saved);
+        }
+      }
+    }
     load();
   }, [id]);
 
@@ -139,6 +190,14 @@ export default function AttemptResultPage() {
   }
 
   const moduleSlug = String(attempt.module || 'LISTENING').toLowerCase();
+  const isTenMinTitle = /^(?:Lecture\s+\d+|MCQ\s+Extra\s+\d+)/i.test(String(attempt.mockTest?.title || ''));
+  const defaultBackHref = isTenMinTitle
+    ? '/ten-minute'
+    : attempt.module === 'SPEAKING'
+      ? '/hub'
+      : `/modules/${moduleSlug}`;
+  const backHref = fromPath || defaultBackHref;
+  const backLabel = labelForBackPath(backHref, moduleSlug[0].toUpperCase() + moduleSlug.slice(1));
 
   if (attempt.module === 'SPEAKING') {
     const g = attempt.gradingJson || {};
@@ -147,11 +206,11 @@ export default function AttemptResultPage() {
       <main className="page" style={{ maxWidth: 920 }}>
         <div style={{ marginBottom: 12 }}>
           <Link
-            href="/hub"
+            href={backHref}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: 'var(--a)', fontSize: 15, fontWeight: 500 }}
           >
             <ChevronLeft size={20} strokeWidth={2} />
-            <span>Modules</span>
+            <span>{backLabel}</span>
           </Link>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 18, flexWrap: 'wrap', gap: 12 }}>
@@ -163,7 +222,7 @@ export default function AttemptResultPage() {
               Speaking · Duration {fmtTime(attempt.timeSpentSec)} · {attempt.studentName}
             </small>
           </div>
-          <Link href={`/exam/${attempt.mockTestId}`} className="btn btn-ghost btn-sm btn-pill">
+          <Link href={`/exam/${attempt.mockTestId}?from=${encodeURIComponent(backHref)}`} className="btn btn-ghost btn-sm btn-pill">
             <RotateCcw size={13} strokeWidth={1.8} />
             <span>Practice again</span>
           </Link>
@@ -250,11 +309,11 @@ export default function AttemptResultPage() {
       <main className="page" style={{ maxWidth: 920 }}>
         <div style={{ marginBottom: 12 }}>
           <Link
-            href={`/modules/${moduleSlug}`}
+            href={backHref}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: 'var(--a)', fontSize: 15, fontWeight: 500 }}
           >
             <ChevronLeft size={20} strokeWidth={2} />
-            <span>Writing</span>
+            <span>{backLabel}</span>
           </Link>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 18, flexWrap: 'wrap', gap: 12 }}>
@@ -266,7 +325,7 @@ export default function AttemptResultPage() {
               Writing · Duration {fmtTime(attempt.timeSpentSec)} · {attempt.studentName}
             </small>
           </div>
-          <Link href={`/exam/${attempt.mockTestId}`} className="btn btn-ghost btn-sm btn-pill">
+          <Link href={`/exam/${attempt.mockTestId}?from=${encodeURIComponent(backHref)}`} className="btn btn-ghost btn-sm btn-pill">
             <RotateCcw size={13} strokeWidth={1.8} />
             <span>Write again</span>
           </Link>
@@ -380,11 +439,11 @@ export default function AttemptResultPage() {
     <main className="page" style={{ maxWidth: 920 }}>
       <div style={{ marginBottom: 12 }}>
         <Link
-          href={`/modules/${moduleSlug}`}
+          href={backHref}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: 'var(--a)', fontSize: 15, fontWeight: 500 }}
         >
           <ChevronLeft size={20} strokeWidth={2} />
-          <span>{moduleSlug[0].toUpperCase() + moduleSlug.slice(1)}</span>
+          <span>{backLabel}</span>
         </Link>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 18, flexWrap: 'wrap', gap: 12 }}>
@@ -396,7 +455,7 @@ export default function AttemptResultPage() {
             Duration {fmtTime(attempt.timeSpentSec)} · {attempt.studentName}
           </small>
         </div>
-        <Link href={`/exam/${attempt.mockTestId}`} className="btn btn-ghost btn-sm btn-pill">
+        <Link href={`/exam/${attempt.mockTestId}?from=${encodeURIComponent(backHref)}`} className="btn btn-ghost btn-sm btn-pill">
           <RotateCcw size={13} strokeWidth={1.8} />
           <span>Retake</span>
         </Link>

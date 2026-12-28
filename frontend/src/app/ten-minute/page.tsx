@@ -517,7 +517,7 @@ function TenMinuteModulesInner() {
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                               {att ? (
                                 <Link
-                                  href={`/attempts/${att.id}`}
+                                  href={`/attempts/${att.id}?from=${encodeURIComponent('/ten-minute')}`}
                                   style={{ fontSize: 12.5, fontWeight: 600, color: TEN_MIN_RED }}
                                 >
                                   Last Result →
@@ -526,7 +526,7 @@ function TenMinuteModulesInner() {
                                 <span style={{ fontSize: 12, color: 'var(--mut)' }}>Ready to practice</span>
                               )}
                               <Link
-                                href={`/exam/${t.id}`}
+                                href={`/exam/${t.id}?from=${encodeURIComponent('/ten-minute')}`}
                                 className="btn btn-sm btn-pill"
                                 style={{
                                   background: TEN_MIN_RED,
