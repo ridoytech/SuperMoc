@@ -36,7 +36,7 @@
   font-family: var(--l-font);
   min-height: 100vh;
   overflow-x: clip;
-  padding: 5px 5px 0;
+  padding: 0;
   color-scheme: light;
 }
 
@@ -45,6 +45,17 @@
 .sm-land h3,
 .sm-head-font {
   font-family: var(--l-font-head);
+  letter-spacing: 0;
+  word-spacing: 0.04em;
+}
+
+.sm-land[data-lang='en'] h1,
+.sm-land[data-lang='en'] h2,
+.sm-land[data-lang='en'] h3 {
+  font-family: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  word-spacing: 0;
 }
 
 .sm-land *,
@@ -71,21 +82,18 @@
   margin: 0 auto;
 }
 
-/* ==================== HERO STAGE (Pure White #FFFFFF Editorial) ==================== */
+/* ==================== HERO STAGE (Seamless Borderless Pure White) ==================== */
 .sm-hero-frame {
   position: relative;
   width: 100%;
   max-width: none;
   margin: 0 auto;
-  min-height: min(calc(100vh - 10px), 860px);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  border-radius: 22px;
-  padding: 22px clamp(20px, 3.8vw, 52px) clamp(40px, 5vw, 68px);
+  padding: 20px clamp(20px, 4vw, 56px) 52px;
   overflow: hidden;
   background: #ffffff;
-  border: 1px solid rgba(28, 25, 23, 0.09);
+  border: 0;
+  border-bottom: 1px solid rgba(28, 25, 23, 0.07);
+  border-radius: 0;
   color: var(--l-ink);
 }
 
@@ -175,7 +183,35 @@
 .sm-nav-right {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+}
+
+.sm-lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f6f1ec;
+  border: 1px solid rgba(28, 25, 23, 0.1);
+}
+
+.sm-lang-btn {
+  border: 0;
+  background: transparent;
+  color: var(--l-ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+  white-space: nowrap;
+}
+
+.sm-lang-btn.on {
+  background: #ffffff;
+  color: var(--l-a);
+  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.08);
 }
 
 .sm-dash-btn {
@@ -719,17 +755,291 @@
   }
 }
 
-/* ==================== SECTION HEADERS ==================== */
+/* ==================== SECTION HEADERS (Tighter, Denser Rhythm) ==================== */
 .sm-sec {
   max-width: 1212px;
   margin: 0 auto;
-  padding: 76px 20px;
+  padding: 52px 20px;
+}
+
+.sm-sec-band {
+  background: #fcfaf7;
+  border-top: 1px solid rgba(28, 25, 23, 0.06);
+  border-bottom: 1px solid rgba(28, 25, 23, 0.06);
 }
 
 .sm-sec-head {
   text-align: center;
-  max-width: 680px;
-  margin: 0 auto 38px;
+  max-width: 720px;
+  margin: 0 auto 30px;
+}
+
+/* 4-Card Platform Metrics Strip */
+.sm-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 1212px;
+  margin: 0 auto;
+}
+
+.sm-metric-card {
+  border-radius: 18px;
+  padding: 18px 20px;
+  background: #fcfaf7;
+  border: 1px solid var(--l-line);
+  display: grid;
+  gap: 4px;
+}
+
+.sm-metric-card strong {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--l-a);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sm-metric-card .lbl {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--l-ink);
+}
+
+.sm-metric-card .sub {
+  font-size: 12.5px;
+  color: var(--l-mut);
+}
+
+/* Feature Checklist inside Bento Cards */
+.sm-feat-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(28, 25, 23, 0.07);
+}
+
+.sm-feat-li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--l-ink-2);
+}
+
+.sm-feat-li svg {
+  color: #1b6b2f;
+  flex-shrink: 0;
+}
+
+/* 3-Step How It Works */
+.sm-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sm-step-card {
+  border-radius: 20px;
+  padding: 22px;
+  background: #ffffff;
+  border: 1px solid var(--l-line);
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.sm-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--l-a);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.sm-step-card h3 {
+  margin: 4px 0 0;
+  font-size: 19px;
+  font-weight: 400;
+  color: var(--l-ink);
+}
+
+.sm-step-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.58;
+  color: var(--l-mut);
+}
+
+/* 2-Column Coach Spotlight */
+.sm-coach-grid {
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  align-items: center;
+  gap: 36px;
+}
+
+.sm-coach-points {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.sm-coach-pt {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid var(--l-line);
+}
+
+.sm-coach-pt-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--l-soft);
+  color: var(--l-a);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sm-coach-pt strong {
+  display: block;
+  font-size: 14px;
+  color: var(--l-ink);
+  margin-bottom: 2px;
+}
+
+.sm-coach-pt span {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--l-mut);
+}
+
+/* 4-Mode Strip beneath Voice Hub */
+.sm-voice-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.sm-vmode-card {
+  border-radius: 16px;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid var(--l-line);
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+
+.sm-vmode-card strong {
+  font-size: 14.5px;
+  color: var(--l-ink);
+}
+
+.sm-vmode-card span {
+  font-size: 12.8px;
+  line-height: 1.5;
+  color: var(--l-mut);
+}
+
+/* Comparison Table */
+.sm-cmp-wrap {
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid var(--l-line);
+  background: #ffffff;
+  box-shadow: 0 12px 30px -22px rgba(28, 25, 23, 0.14);
+}
+
+.sm-cmp-row {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(28, 25, 23, 0.06);
+  font-size: 14px;
+}
+
+.sm-cmp-row:last-child {
+  border-bottom: 0;
+}
+
+.sm-cmp-row.head {
+  background: #fcf8f3;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--l-ink);
+}
+
+.sm-cmp-yes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #1b6b2f;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+.sm-cmp-no {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #8c7e73;
+  font-size: 13.5px;
+}
+
+/* Compact FAQ Accordion */
+.sm-faq-list {
+  display: grid;
+  gap: 10px;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.sm-faq-item {
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--l-line);
+  overflow: hidden;
+}
+
+.sm-faq-q {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--l-ink);
+  cursor: pointer;
+}
+
+.sm-faq-a {
+  padding: 0 18px 16px;
+  font-size: 14px;
+  line-height: 1.62;
+  color: var(--l-mut);
 }
 
 .sm-eyebrow {
@@ -1404,11 +1714,15 @@
   .sm-hero-split,
   .sm-showcase-grid,
   .sm-hub-stage,
-  .sm-split {
+  .sm-split,
+  .sm-coach-grid,
+  .sm-steps-grid {
     grid-template-columns: 1fr;
   }
 
-  .sm-bento-grid {
+  .sm-bento-grid,
+  .sm-metrics-grid,
+  .sm-voice-modes-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1463,13 +1777,18 @@
 
 @media (max-width: 600px) {
   .sm-land {
-    padding: 5px 5px 0;
+    padding: 0;
   }
 
   .sm-hero-frame {
-    padding: 16px 16px 26px;
-    border-radius: 20px;
-    min-height: auto;
+    padding: 14px 16px 28px;
+    border-radius: 0;
+  }
+
+  .sm-cmp-row {
+    grid-template-columns: 1.3fr 1fr 0.9fr;
+    padding: 12px 14px;
+    font-size: 12.5px;
   }
 
   .sm-hmc-parts {
@@ -1554,7 +1873,9 @@
   .sm-pill-grid,
   .sm-spoke-col,
   .sm-footer-grid,
-  .sm-bento-grid {
+  .sm-bento-grid,
+  .sm-metrics-grid,
+  .sm-voice-modes-grid {
     grid-template-columns: 1fr;
   }
 
