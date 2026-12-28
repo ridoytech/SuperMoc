@@ -351,6 +351,8 @@ export class TestsService {
     const l5Main = bySlug.get('10ms-lecture-5');
     const l5Extra = bySlug.get('10ms-lecture-5-extra');
     const l6Main = bySlug.get('10ms-lecture-6');
+    const l7Main = bySlug.get('10ms-lecture-7');
+    const l7Extra = bySlug.get('10ms-lecture-7-extra');
 
     const lectures = [
       {
@@ -444,6 +446,29 @@ export class TestsService {
             badge: 'Map Labelling',
             description: 'Lecture 6 map, floor plan & station layout labelling sets (1–5)',
             tests: l6Main ? mapTests(l6Main.tests) : [],
+          },
+        ].filter((c) => c.tests.length > 0),
+      },
+      {
+        id: 'lecture-7',
+        number: 7,
+        title: 'Lecture 7 · Matching Information',
+        topic: 'Matching Information',
+        subtitle: 'Class matching practices (1–5) plus extra Matching Information drills (6–10)',
+        categories: [
+          {
+            id: 'l7-practice',
+            label: 'Class Practice',
+            badge: 'Matching Info',
+            description: 'Lecture 7 matching information & multi-select sets (1–5)',
+            tests: l7Main ? mapTests(l7Main.tests) : [],
+          },
+          {
+            id: 'l7-extra',
+            label: 'Extra Matching Practice',
+            badge: 'Extra Practice',
+            description: 'Additional Matching Information listening drills (6–10) with matched audio',
+            tests: l7Extra ? mapTests(l7Extra.tests) : [],
           },
         ].filter((c) => c.tests.length > 0),
       },
