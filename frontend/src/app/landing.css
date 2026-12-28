@@ -200,6 +200,365 @@
   box-shadow: 0 2px 6px rgba(28, 25, 23, 0.08);
 }
 
+/* ==================== ASTRO-STYLE CLOTHESLINE POLAROID HERO ==================== */
+.sm-astro-hero {
+  position: relative;
+  width: 100%;
+  padding: 50px 0 42px;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 45% at 15% 100%, rgba(255, 198, 148, 0.34) 0%, transparent 70%),
+    radial-gradient(60% 45% at 85% 100%, rgba(255, 168, 97, 0.24) 0%, transparent 70%),
+    #ffffff;
+  border: 0;
+  border-bottom: 1px solid rgba(28, 25, 23, 0.06);
+}
+
+.sm-astro-top {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 20px;
+  text-align: center;
+}
+
+.sm-astro-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid rgba(28, 25, 23, 0.14);
+  box-shadow: 0 4px 12px -6px rgba(28, 25, 23, 0.1);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--l-ink);
+  margin-bottom: 22px;
+}
+
+.sm-astro-h1 {
+  margin: 0;
+  font-size: clamp(38px, 5.4vw, 68px);
+  line-height: 1.08;
+  color: var(--l-ink);
+  text-align: center;
+}
+
+.sm-astro-accent {
+  color: var(--l-a);
+  white-space: nowrap;
+}
+
+.sm-astro-sub {
+  margin: 18px auto 26px;
+  max-width: 580px;
+  font-size: clamp(15px, 1.4vw, 17px);
+  line-height: 1.55;
+  color: var(--l-ink-2);
+  font-weight: 500;
+}
+
+.sm-astro-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 50px;
+  padding: 0 32px;
+  border-radius: 999px;
+  background: var(--l-a-vivid);
+  color: #ffffff;
+  font-size: 15.5px;
+  font-weight: 700;
+  border: 1.5px solid var(--l-ink);
+  box-shadow: 0 3px 0 var(--l-ink);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  white-space: nowrap;
+}
+
+.sm-astro-cta:hover {
+  background: var(--l-a);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--l-ink);
+}
+
+.sm-astro-cta:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--l-ink);
+}
+
+/* Curved Rope + Pinned Polaroids */
+.sm-line-stage {
+  position: relative;
+  width: 100%;
+  margin-top: 28px;
+  padding: 18px 0 16px;
+}
+
+.sm-line-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 130px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.sm-pinned-row {
+  position: relative;
+  z-index: 2;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 20px 18px 18px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+
+.sm-pin-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1.5px solid rgba(28, 25, 23, 0.11);
+  padding: 10px 10px 14px;
+  box-shadow: 0 16px 32px -18px rgba(28, 25, 23, 0.22);
+  transform-origin: top center;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+}
+
+.sm-pin-card.c1 {
+  margin-top: -2px;
+  transform: rotate(-7deg);
+  animation: sm-sway-1 5.6s ease-in-out infinite;
+}
+
+.sm-pin-card.c2 {
+  margin-top: 26px;
+  transform: rotate(-3.5deg);
+  animation: sm-sway-2 6.2s ease-in-out infinite;
+}
+
+.sm-pin-card.c3 {
+  margin-top: 42px;
+  transform: rotate(0deg);
+  animation: sm-sway-3 5.2s ease-in-out infinite;
+}
+
+.sm-pin-card.c4 {
+  margin-top: 26px;
+  transform: rotate(3.5deg);
+  animation: sm-sway-2 6.4s ease-in-out infinite reverse;
+}
+
+.sm-pin-card.c5 {
+  margin-top: -2px;
+  transform: rotate(7deg);
+  animation: sm-sway-1 5.8s ease-in-out infinite reverse;
+}
+
+.sm-pin-card:hover {
+  animation-play-state: paused;
+  transform: rotate(0deg) translateY(-8px) scale(1.03);
+  border-color: var(--l-a);
+  box-shadow: 0 24px 44px -18px rgba(226, 83, 3, 0.28);
+  z-index: 6;
+}
+
+@keyframes sm-sway-1 {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(-4.5deg); }
+}
+
+@keyframes sm-sway-2 {
+  0%, 100% { transform: rotate(-3.5deg); }
+  50% { transform: rotate(-1.5deg); }
+}
+
+@keyframes sm-sway-3 {
+  0%, 100% { transform: rotate(-1deg); }
+  50% { transform: rotate(1deg); }
+}
+
+/* Orange Clothespin Clip */
+.sm-clothespin {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 15px;
+  height: 32px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #ff7e21 0%, #e25303 100%);
+  border: 1.5px solid var(--l-ink);
+  box-shadow: 0 3px 6px rgba(28, 25, 23, 0.22);
+  z-index: 4;
+}
+
+.sm-clothespin::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+/* Miniature Visual Inside Each Polaroid */
+.sm-pin-art {
+  height: 118px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  text-align: center;
+}
+
+.sm-pin-art.orange-soft {
+  background: linear-gradient(155deg, #fff1e5, #ffdcb8);
+  color: var(--l-a-deep);
+}
+
+.sm-pin-art.warm {
+  background: linear-gradient(155deg, #fcf6f0, #f5e6d8);
+  color: var(--l-ink);
+}
+
+.sm-pin-art.vivid {
+  background: linear-gradient(145deg, #ff8026 0%, #e25303 100%);
+  color: #ffffff;
+}
+
+.sm-pin-art.peach {
+  background: linear-gradient(155deg, #fff3eb, #ffe0ca);
+  color: var(--l-a-deep);
+}
+
+.sm-pin-art.mint {
+  background: linear-gradient(155deg, #eefaf2, #d3f3de);
+  color: #1b6b2f;
+}
+
+.sm-pin-mini-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--l-a-deep);
+  border: 1px solid rgba(28, 25, 23, 0.08);
+}
+
+.sm-pin-mini-badge.green {
+  color: #1b6b2f;
+}
+
+.sm-pin-clip-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--l-a);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sm-pin-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.sm-pin-diff .bad {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: rgba(215, 0, 21, 0.12);
+  color: #b80012;
+}
+
+.sm-pin-diff .ok {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: rgba(34, 197, 94, 0.18);
+  color: #1b6b2f;
+}
+
+.sm-pin-score {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.sm-pin-score strong {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.sm-pin-score span {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.sm-pin-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 36px;
+  width: 80%;
+}
+
+.sm-pin-bars span {
+  flex: 1;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.sm-pin-bn-word {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--l-ink);
+  background: #ffffff;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(28, 25, 23, 0.08);
+}
+
+.sm-pin-body {
+  display: grid;
+  gap: 2px;
+  padding: 10px 4px 0;
+  text-align: left;
+}
+
+.sm-pin-body strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--l-ink);
+}
+
+.sm-pin-body span {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--l-mut);
+}
+
 .sm-dash-btn {
   display: inline-flex;
   align-items: center;
@@ -207,18 +566,19 @@
   height: 40px;
   padding: 0 18px 0 8px;
   border-radius: 999px;
-  background: var(--l-ink);
+  background: var(--l-a-vivid);
   color: #ffffff;
   font-size: 13.5px;
   font-weight: 700;
-  border: 0;
-  transition: transform 150ms ease, background-color 150ms ease;
+  border: 1.5px solid var(--l-ink);
+  box-shadow: 0 2px 0 var(--l-ink);
+  transition: transform 140ms ease, box-shadow 140ms ease;
   white-space: nowrap;
 }
 
 .sm-dash-btn:hover {
-  background: #2f2824;
   transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--l-ink);
 }
 
 .sm-dash-dot {
@@ -1999,6 +2359,31 @@
     display: none;
   }
 
+  .sm-pinned-row {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 14px;
+    padding: 28px 18px 20px;
+    scrollbar-width: none;
+  }
+
+  .sm-pinned-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sm-pin-card {
+    flex: 0 0 210px;
+    scroll-snap-align: center;
+    margin-top: 0 !important;
+    animation: none !important;
+    transform: rotate(0deg) !important;
+  }
+
+  .sm-line-svg {
+    display: none;
+  }
+
   .sm-hero-split,
   .sm-win-grid,
   .sm-showcase-grid,
@@ -2300,6 +2685,7 @@
   .sm-wave span.lit,
   .sm-clip-play,
   .sm-spoke-pill,
+  .sm-pin-card,
   .sm-spoke-col.left .sm-spoke-pill::after,
   .sm-spoke-col.right .sm-spoke-pill::before {
     animation: none;

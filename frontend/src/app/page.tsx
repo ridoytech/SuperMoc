@@ -559,164 +559,138 @@ export default function LandingPage() {
         </header>
       </div>
 
-      {/* ==================== SEAMLESS WHITE HERO (CENTERED + UNIFIED STUDIO WINDOW) ==================== */}
-      <section className="sm-hero-frame" aria-label="SuperMoc Hero">
-        <div className="sm-hero-center">
+      {/* ==================== ASTRO-STYLE CLOTHESLINE POLAROID HERO ==================== */}
+      <section className="sm-hero-frame sm-astro-hero" aria-label="SuperMoc Hero">
+        <div className="sm-astro-top">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.38, ease: EASE_APPLE }}
+            transition={{ duration: 0.36, ease: EASE_APPLE }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}
           >
-            <div className="sm-hero-pill">
+            <div className="sm-astro-badge">
               <span className="sm-free-tag">{t.hero.freeBadge}</span>
               <span>{t.hero.pillText}</span>
             </div>
 
-            <h1 className="sm-hero-h1 sm-hero-h1-center">
+            <h1 className="sm-astro-h1">
               {t.hero.h1a}
               <br />
               {t.hero.h1b}{' '}
-              <span className="sm-hero-accent" style={{ whiteSpace: 'nowrap' }}>
-                {t.hero.h1Accent}
-              </span>
+              <span className="sm-astro-accent">{t.hero.h1Accent}</span>
             </h1>
 
-            <p className="sm-hero-sub sm-hero-sub-center">{t.hero.sub}</p>
+            <p className="sm-astro-sub">
+              {lang === 'bn'
+                ? 'Cambridge 11–19, Custom Mock, AI রুটিন, Vocab ও Live Voice — সবকিছু একদম ফ্রি।'
+                : 'Cambridge 11–19, Custom Mocks, AI Routine, Vocab & Live Voice — All Free.'}
+            </p>
 
-            <form className="sm-cta-bar sm-cta-bar-center" onSubmit={handleQuickStart}>
-              <input
-                type="text"
-                className="sm-cta-input"
-                value={quickPhone}
-                onChange={(e) => setQuickPhone(e.target.value)}
-                placeholder={user ? `Signed in as ${user.name}` : t.hero.phonePlaceholder}
-                aria-label="Phone number"
-                disabled={Boolean(user)}
-              />
-              <button type="submit" className="sm-cta-submit">
-                <span className="sm-cta-play">
-                  <Play size={11} fill="currentColor" />
-                </span>
-                <span>{primaryLabel}</span>
-              </button>
-            </form>
+            <Link href={primaryHref} className="sm-astro-cta">
+              <Play size={13} fill="currentColor" />
+              <span>{primaryLabel}</span>
+            </Link>
           </motion.div>
+        </div>
 
-          {/* Unified Clean 3-Column Studio Window Preview */}
-          <motion.div
-            className="sm-studio-win"
-            initial={{ opacity: 0, y: 24, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.08, ease: EASE_APPLE }}
+        {/* Curved Clothesline String + 5 Pinned Feature Polaroid Cards */}
+        <div className="sm-line-stage" aria-label="SuperMoc core features preview">
+          <svg
+            className="sm-line-svg"
+            viewBox="0 0 1440 130"
+            preserveAspectRatio="none"
+            aria-hidden="true"
           >
-            <div className="sm-win-bar">
-              <div className="sm-win-dots" aria-hidden="true">
-                <span />
-                <span />
-                <span />
+            <path
+              d="M -20 12 Q 720 126 1460 12"
+              fill="none"
+              stroke="rgba(28, 25, 23, 0.16)"
+              strokeWidth="2"
+            />
+          </svg>
+
+          <div className="sm-pinned-row">
+            {/* Card 1: Custom Mock */}
+            <Link href={primaryHref} className="sm-pin-card c1">
+              <span className="sm-clothespin" aria-hidden="true" />
+              <div className="sm-pin-art orange-soft">
+                <FilePlus2 size={30} strokeWidth={1.9} />
+                <div className="sm-pin-mini-badge">PDF + Audio</div>
               </div>
-              <div className="sm-win-url">supermoc.vercel.app/dashboard</div>
-              <span className="sm-hmc-band">Band 7.5</span>
-            </div>
+              <div className="sm-pin-body">
+                <strong>{lang === 'bn' ? 'Custom Mock' : 'Custom Mock'}</strong>
+                <span>{lang === 'bn' ? 'নিজের প্রশ্ন ও অডিও আপলোড করে মক' : 'Upload PDF & audio to mock'}</span>
+              </div>
+            </Link>
 
-            <div className="sm-win-grid">
-              {/* Col 1: Listening Mock Report */}
-              <div className="sm-win-pane">
-                <div className="sm-hmc-head">
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-                    <BrandLogo size={26} radius={7} />
-                    <div>
-                      <div className="sm-hmc-title">Cambridge 19 · Listening</div>
-                      <div className="sm-hmc-sub">{t.hero.mockSub}</div>
-                    </div>
-                  </div>
+            {/* Card 2: AI Mistake Fix */}
+            <Link href={primaryHref} className="sm-pin-card c2">
+              <span className="sm-clothespin" aria-hidden="true" />
+              <div className="sm-pin-art warm">
+                <div className="sm-pin-clip-mini">
+                  <Play size={10} fill="currentColor" /> 00:43–01:01
                 </div>
-
-                <div className="sm-hmc-score">
-                  <span className="num" style={{ fontSize: 38 }}>33</span>
-                  <span className="den">/ 40</span>
-                  <span className="lbl">{t.hero.mockCorrect}</span>
-                </div>
-
-                <div className="sm-hmc-parts">
-                  {[
-                    { p: 'P1', s: '9/10', w: '90%' },
-                    { p: 'P2', s: '8/10', w: '80%' },
-                    { p: 'P3', s: '7/10', w: '70%' },
-                    { p: 'P4', s: '9/10', w: '90%' },
-                  ].map((x) => (
-                    <div key={x.p} className="sm-hmc-part">
-                      <div className="p">{x.p}</div>
-                      <div className="s">{x.s}</div>
-                      <div className="sm-hmc-track">
-                        <div className="sm-hmc-fill" style={{ width: x.w }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="sm-hmc-clip">
-                  <span className="sm-hmc-play">
-                    <Play size={10} fill="currentColor" /> Play Clip · 00:43–01:01
-                  </span>
-                  <span className="sm-hmc-clip-txt">
-                    <Volume2 size={13} /> {t.hero.mockClipNote}
-                  </span>
+                <div className="sm-pin-diff">
+                  <span className="bad">B</span>
+                  <span className="arrow">→</span>
+                  <span className="ok">E</span>
                 </div>
               </div>
+              <div className="sm-pin-body">
+                <strong>{lang === 'bn' ? 'AI ভুল সংশোধন' : 'AI Mistake Fix'}</strong>
+                <span>{lang === 'bn' ? 'এক্সাক্ট অডিও ক্লিপ ও চার্টসহ ব্যাখ্যা' : 'Audio clip slices & band charts'}</span>
+              </div>
+            </Link>
 
-              {/* Col 2: Live Voice Tutor */}
-              <div className="sm-win-pane">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span className="sm-float-chip"><Mic size={11} /> {t.hero.vocabChip}</span>
-                  <span className="sm-float-meta">Nabanita (BD)</span>
+            {/* Card 3: Cambridge 11–19 (Centerpiece) */}
+            <Link href={primaryHref} className="sm-pin-card c3">
+              <span className="sm-clothespin" aria-hidden="true" />
+              <div className="sm-pin-art vivid">
+                <div className="sm-pin-score">
+                  <strong>33/40</strong>
+                  <span>Band 7.5</span>
                 </div>
-
-                <div className="sm-win-voice-box">
-                  <div className="sm-float-title" style={{ fontSize: 15.5 }}>
-                    &ldquo;Grim&rdquo; <span lang="bn" className="sm-bn">মানে কী?</span>
-                  </div>
-                  <div className="sm-float-sub" style={{ fontSize: 13, marginTop: 4 }}>
-                    {t.hero.vocabAns} <span lang="bn" className="sm-bn" style={{ color: '#e25303' }}>গম্ভীর</span> · Score 18/19
-                  </div>
-                </div>
-
-                <div className="sm-win-chip-row">
-                  <span>IELTS Speaking</span>
-                  <span>Grammar Coach</span>
-                  <span>Topic Debate</span>
-                  <span>Vocab Quiz</span>
+                <div className="sm-pin-bars" aria-hidden="true">
+                  <span style={{ height: '90%' }} />
+                  <span style={{ height: '78%' }} />
+                  <span style={{ height: '65%' }} />
+                  <span style={{ height: '92%' }} />
                 </div>
               </div>
+              <div className="sm-pin-body">
+                <strong>Cambridge 11–19</strong>
+                <span>{lang === 'bn' ? '১০৮+ Listening, Reading ও Speaking' : '108+ L, R & S full timed papers'}</span>
+              </div>
+            </Link>
 
-              {/* Col 3: AI Routine Plan */}
-              <div className="sm-win-pane">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span className="sm-float-chip green"><CalendarDays size={11} /> {t.hero.routineChip}</span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#1b6b2f' }}>6 / 6 done</span>
-                </div>
-
-                <div style={{ display: 'grid', gap: 8 }}>
-                  {['1 Full Mock Test', 'New Vocab 30+', 'Shadowing · 20m'].map((task) => (
-                    <div key={task} className="sm-win-task">
-                      <span>{task}</span>
-                      <CheckCircle2 size={14} color="#1b6b2f" />
-                    </div>
-                  ))}
-                </div>
-
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, fontWeight: 600, color: '#6f6258', marginBottom: 6 }}>
-                    <span>Daily Goal</span>
-                    <span style={{ color: '#1c1917' }}>6.7h / 8h</span>
-                  </div>
-                  <div className="sm-hmc-track" style={{ height: 6 }}>
-                    <div className="sm-hmc-fill" style={{ width: '84%' }} />
-                  </div>
+            {/* Card 4: Live Voice (BD) */}
+            <Link href={primaryHref} className="sm-pin-card c4">
+              <span className="sm-clothespin" aria-hidden="true" />
+              <div className="sm-pin-art peach">
+                <Mic size={26} strokeWidth={1.9} />
+                <div className="sm-pin-bn-word">
+                  &ldquo;Grim&rdquo; → <span lang="bn" className="sm-bn">গম্ভীর</span>
                 </div>
               </div>
-            </div>
-          </motion.div>
+              <div className="sm-pin-body">
+                <strong>{lang === 'bn' ? 'Live Voice (BD)' : 'Live Voice (BD)'}</strong>
+                <span>{lang === 'bn' ? 'বাংলা ও ইংরেজিতে Vocab Quiz ও Speaking' : 'Bangla & EN speaking + vocab quiz'}</span>
+              </div>
+            </Link>
+
+            {/* Card 5: AI Routine */}
+            <Link href={primaryHref} className="sm-pin-card c5">
+              <span className="sm-clothespin" aria-hidden="true" />
+              <div className="sm-pin-art mint">
+                <CalendarDays size={28} strokeWidth={1.9} />
+                <div className="sm-pin-mini-badge green">6/6 · 8h Goal</div>
+              </div>
+              <div className="sm-pin-body">
+                <strong>{lang === 'bn' ? 'AI Routine' : 'AI Routine'}</strong>
+                <span>{lang === 'bn' ? 'ডেইলি চেকলিস্ট ও Study Clock' : 'Daily checklist & study clock'}</span>
+              </div>
+            </Link>
+          </div>
         </div>
       </section>
 
