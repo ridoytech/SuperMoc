@@ -263,29 +263,38 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  height: 50px;
-  padding: 0 32px;
+  gap: 10px;
+  height: 48px;
+  padding: 0 24px 0 8px;
   border-radius: 999px;
-  background: var(--l-a-vivid);
+  background: var(--l-ink);
   color: #ffffff;
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 700;
-  border: 1.5px solid var(--l-ink);
-  box-shadow: 0 3px 0 var(--l-ink);
-  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  border: 0;
+  box-shadow: 0 10px 24px -10px rgba(28, 25, 23, 0.32);
+  transition: transform 150ms ease, background-color 150ms ease;
   white-space: nowrap;
 }
 
 .sm-astro-cta:hover {
-  background: var(--l-a);
-  transform: translateY(-2px);
-  box-shadow: 0 5px 0 var(--l-ink);
+  background: #2f2824;
+  transform: translateY(-1px);
 }
 
 .sm-astro-cta:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 var(--l-ink);
+  transform: translateY(0px);
+}
+
+.sm-astro-play {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 /* Curved Rope + Pinned Polaroids */
@@ -583,21 +592,21 @@
   align-items: center;
   gap: 8px;
   height: 40px;
-  padding: 0 18px 0 8px;
+  padding: 0 18px 0 7px;
   border-radius: 999px;
-  background: var(--l-a-vivid);
+  background: var(--l-ink);
   color: #ffffff;
   font-size: 13.5px;
   font-weight: 700;
-  border: 1.5px solid var(--l-ink);
-  box-shadow: 0 2px 0 var(--l-ink);
-  transition: transform 140ms ease, box-shadow 140ms ease;
+  border: 0;
+  box-shadow: 0 8px 20px -8px rgba(28, 25, 23, 0.28);
+  transition: transform 150ms ease, background-color 150ms ease;
   white-space: nowrap;
 }
 
 .sm-dash-btn:hover {
+  background: #2f2824;
   transform: translateY(-1px);
-  box-shadow: 0 3px 0 var(--l-ink);
 }
 
 .sm-dash-dot {

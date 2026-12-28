@@ -587,7 +587,9 @@ export default function LandingPage() {
             </p>
 
             <Link href={primaryHref} className="sm-astro-cta">
-              <Play size={13} fill="currentColor" />
+              <span className="sm-astro-play">
+                <Play size={12} fill="currentColor" />
+              </span>
               <span>{primaryLabel}</span>
             </Link>
           </motion.div>
