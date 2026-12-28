@@ -109,14 +109,8 @@ export default function LandingPage() {
 
   return (
     <div className="sm-land">
-      {/* ==================== HERO FRAME (Dark Editorial Split) ==================== */}
+      {/* ==================== HERO FRAME (Warm Editorial Light) ==================== */}
       <section className="sm-hero-frame" aria-label="SuperMoc Hero">
-        <div className="sm-hero-ambient" aria-hidden="true">
-          <div className="sm-hero-grid-bg" />
-          <div className="sm-hero-glow-a" />
-          <div className="sm-hero-glow-b" />
-        </div>
-
         {/* Navigation Bar */}
         <header className="sm-nav">
           <Link href="/" className="sm-brand">
@@ -152,15 +146,15 @@ export default function LandingPage() {
           >
             <div className="sm-hero-pill">
               <span className="sm-live-dot" aria-hidden="true" />
-              <span>Cambridge 11–19 · AI Band Coach · BD Voice</span>
+              <span>Cambridge 11–19 · IELTS Preparation Studio</span>
             </div>
 
             <h1 className="sm-hero-h1">
-              Master IELTS
+              Practice real mocks,
               <br />
-              With Real Mocks
+              review every mistake,
               <br />
-              &amp; <span className="sm-hero-accent">Live AI.</span>
+              reach <span className="sm-hero-accent">Band 7+.</span>
             </h1>
 
             <p className="sm-hero-sub">
@@ -220,7 +214,7 @@ export default function LandingPage() {
                 &ldquo;Grim&rdquo; <span lang="bn" className="sm-bn">মানে কী?</span>
               </div>
               <div className="sm-float-sub">
-                Correct answer: <span lang="bn" className="sm-bn" style={{ color: '#ffb06b' }}>গম্ভীর</span> · 18/19
+                Correct answer: <span lang="bn" className="sm-bn" style={{ color: '#e25303' }}>গম্ভীর</span> · 18/19
               </div>
             </div>
 
@@ -274,11 +268,11 @@ export default function LandingPage() {
             <div className="sm-float-card bottom">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                 <span className="sm-float-chip green"><CalendarDays size={11} /> Daily Routine</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#4ade80' }}>6 / 6 done</span>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: '#1b6b2f' }}>6 / 6 done</span>
               </div>
               <div className="sm-float-row">
                 <span>1 Full Mock · 8h Goal</span>
-                <CheckCircle2 size={14} color="#4ade80" />
+                <CheckCircle2 size={14} color="#1b6b2f" />
               </div>
               <div className="sm-hmc-track" style={{ height: 5 }}>
                 <div className="sm-hmc-fill" style={{ width: '84%' }} />
