@@ -14,8 +14,10 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  FilePlus2,
   Headphones,
   Highlighter,
+  Infinity as InfinityIcon,
   LayoutGrid,
   Mic,
   PenLine,
@@ -44,44 +46,87 @@ const SHOWCASE_ITEMS: Array<{
 }> = [
   {
     key: 'mocks',
-    tabLabel: 'Cambridge Mocks',
+    tabLabel: 'Cambridge ও Custom মক',
     icon: Headphones,
-    title: 'Cambridge Mocks',
-    desc: 'Full Cambridge 11–19 Listening, Reading & Speaking papers with authentic timers, map images, highlighter, pen, and eraser.',
-    stat: '108+ Real Papers',
-    cta: 'Open Mocks',
+    title: 'Unlimited ও Cambridge মক',
+    desc: 'Cambridge 11–19 Listening, Reading ও Speaking সহ ১০৮+ আসল মক পেপার, সাথে নিজের PDF/Audio আপলোড করে Custom Mock দেওয়ার সুবিধা।',
+    stat: 'সম্পূর্ণ ফ্রি · আনলিমিটেড',
+    cta: 'মক শুরু করো',
   },
   {
     key: 'voice',
-    tabLabel: 'AI Voice & Coach',
+    tabLabel: 'Live Voice ও AI Fix',
     icon: AudioLines,
-    title: 'AI Voice & Coach',
-    desc: 'Live speaking partner with natural Bangladeshi Bangla & English voices, Vocab Quiz mode, and exact audio clips for every mistake.',
-    stat: '4 Live Modes',
-    cta: 'Try Voice Tutor',
+    title: 'Live Voice ও ভুল সংশোধন',
+    desc: 'প্রাকৃতিক বাংলাদেশি বাংলা ও ইংরেজি ভয়েসে Speaking, Debate ও Vocab Quiz — মকের পর প্রতিটি ভুলের অডিও ক্লিপসহ AI ব্যাখ্যা।',
+    stat: '৪টি লাইভ মোড · ফ্রি',
+    cta: 'ভয়েস প্র্যাকটিস',
   },
   {
     key: 'vocab',
-    tabLabel: 'Vocab & Routine',
+    tabLabel: 'AI রুটিন ও Vocab',
     icon: BookA,
-    title: 'Vocab & Routine',
-    desc: '2,900+ IELTS words with 1-line AI sentence suggestions, Paraphrase Lab, 3D page-flip Book Reader, and Daily Study Clock.',
-    stat: '2,945+ Words',
-    cta: 'Start Practice',
+    title: 'AI Routine ও Vocabulary',
+    desc: 'প্রতিদিনের পড়ার রুটিন প্ল্যান, Study Clock ও Weekly Report, সাথে ২,৯৪৫+ শব্দের ভোকাব ল্যাব ও ১-লাইন AI বাক্য সাজেশন।',
+    stat: '২,৯৪৫+ শব্দ · ফ্রি',
+    cta: 'প্র্যাকটিস শুরু করো',
+  },
+];
+
+const UNIQUE_FEATURES = [
+  {
+    icon: CalendarDays,
+    badge: '100% Free',
+    title: 'AI রুটিন প্ল্যানার',
+    desc: 'প্রতিদিন কী পড়বে, কত ঘণ্টা পড়বে—AI রুটিন প্ল্যান, টু-ডু চেকলিস্ট, স্টাডি ক্লক ও সাপ্তাহিক রিপোর্টে সব ট্র্যাক থাকুক।',
+    accent: true,
+  },
+  {
+    icon: InfinityIcon,
+    badge: '100% Free',
+    title: 'আনলিমিটেড মক টেস্ট',
+    desc: 'কোনো ডেইলি লিমিট বা পেওয়াল নেই। Listening, Reading ও Speaking—যতবার খুশি ততবার ফুল মক টেস্ট দাও।',
+  },
+  {
+    icon: Headphones,
+    badge: '108+ Papers',
+    title: 'Cambridge 11–19 মক',
+    desc: 'আসল Cambridge 11–19 বইয়ের মক পেপার—টাইমার, ম্যাপ ইমেজ, হাইলাইটার, পেন ও ইরেজারসহ হুবহু পরীক্ষার অভিজ্ঞতা।',
+  },
+  {
+    icon: FilePlus2,
+    badge: 'Unique',
+    title: 'কাস্টম মক (Custom Mock)',
+    desc: 'নিজের যেকোনো PDF, ছবি, প্রশ্ন ও অডিও আপলোড করে নিজের মতো Custom Mock তৈরি করে পরীক্ষা দাও।',
+  },
+  {
+    icon: Mic,
+    badge: 'BD Voice',
+    title: 'লাইভ ভয়েস প্র্যাকটিস',
+    desc: 'Natural বাংলা (Nabanita/Pradeep) ও ইংরেজি ভয়েসে Speaking, Grammar Coach, Debate ও মুখে মুখে Vocab Quiz (পড়া ধরা)।',
+  },
+  {
+    icon: Sparkles,
+    badge: 'AI Fix Plan',
+    title: 'ভুল শনাক্ত ও AI সংশোধন',
+    desc: 'মক শেষে প্রতিটি ভুল প্রশ্নের এক্সাক্ট অডিও ক্লিপ কেটে এনে শোনাবে, চার্ট দেখাবে এবং কীভাবে Band 7+ করবে তার সমাধান দেবে।',
+    accent: true,
   },
 ];
 
 const MARQUEE_ITEMS = [
+  { icon: ShieldCheck, label: 'সব ফিচার ১০০% ফ্রি' },
+  { icon: InfinityIcon, label: 'Unlimited Mock Tests' },
   { icon: Headphones, label: 'Cambridge 11–19 Listening' },
   { icon: BookOpen, label: 'Cambridge 11–19 Reading' },
   { icon: Mic, label: 'Cambridge 11–19 Speaking' },
-  { icon: Sparkles, label: 'AI Band Coach' },
-  { icon: AudioLines, label: 'Live Voice Tutor' },
-  { icon: BookA, label: 'Vocabulary Lab' },
+  { icon: FilePlus2, label: 'Custom Mock Builder' },
+  { icon: Sparkles, label: 'AI Mistake Finder & Fix' },
+  { icon: AudioLines, label: 'Live Voice Practice (BD)' },
+  { icon: BookA, label: 'Vocabulary Lab (2,945+)' },
+  { icon: CalendarDays, label: 'AI Routine & Study Clock' },
   { icon: Repeat, label: 'Paraphrase Lab' },
-  { icon: BookMarked, label: '3D Book Reader' },
-  { icon: CalendarDays, label: 'Daily Routine & Clock' },
-  { icon: ShieldCheck, label: '10 Minute School Drills' },
+  { icon: BookMarked, label: '3D Page-Flip Book Reader' },
 ];
 
 export default function LandingPage() {
@@ -95,7 +140,7 @@ export default function LandingPage() {
   }, []);
 
   const primaryHref = user ? '/dashboard' : '/login';
-  const primaryLabel = user ? 'Open Dashboard' : 'Get Started';
+  const primaryLabel = user ? 'Open Dashboard' : 'ফ্রি শুরু করো';
 
   function handleQuickStart(e: React.FormEvent) {
     e.preventDefault();
@@ -109,7 +154,7 @@ export default function LandingPage() {
 
   return (
     <div className="sm-land">
-      {/* ==================== HERO FRAME (Warm Editorial Light) ==================== */}
+      {/* ==================== HERO FRAME (Pure White #FFFFFF) ==================== */}
       <section className="sm-hero-frame" aria-label="SuperMoc Hero">
         {/* Navigation Bar */}
         <header className="sm-nav">
@@ -119,8 +164,8 @@ export default function LandingPage() {
           </Link>
 
           <nav className="sm-nav-links" aria-label="Primary">
-            <a href="#features" className="sm-nav-link">Features</a>
-            <a href="#coach" className="sm-nav-link">AI Coach</a>
+            <a href="#unique" className="sm-nav-link">Features</a>
+            <a href="#coach" className="sm-nav-link">AI Fix</a>
             <a href="#voice" className="sm-nav-link">Live Voice</a>
             <a href="#routine" className="sm-nav-link">Routine</a>
           </nav>
@@ -137,7 +182,7 @@ export default function LandingPage() {
 
         {/* Split Asymmetric Hero Content */}
         <div className="sm-hero-split">
-          {/* Left: Editorial Copy & Actions */}
+          {/* Left: Bilingual Copy & Actions */}
           <motion.div
             className="sm-hero-copy"
             initial={{ opacity: 0, y: 18 }}
@@ -145,20 +190,18 @@ export default function LandingPage() {
             transition={{ duration: 0.45, ease: EASE_APPLE }}
           >
             <div className="sm-hero-pill">
-              <span className="sm-live-dot" aria-hidden="true" />
-              <span>Cambridge 11–19 · IELTS Preparation Studio</span>
+              <span className="sm-free-tag">১০০% ফ্রি</span>
+              <span>Cambridge 11–19 · Custom Mock · Live Voice</span>
             </div>
 
             <h1 className="sm-hero-h1">
-              Practice real mocks,
+              IELTS প্রস্তুতির সবকিছু
               <br />
-              review every mistake,
-              <br />
-              reach <span className="sm-hero-accent">Band 7+.</span>
+              এক জায়গায়, <span className="sm-hero-accent">সম্পূর্ণ ফ্রি।</span>
             </h1>
 
             <p className="sm-hero-sub">
-              Practice authentic Listening, Reading &amp; Speaking papers, replay exact audio clips for every mistake, and drill vocabulary live in natural English &amp; Bangla.
+              <strong>Unlimited ও Cambridge মক</strong>, নিজের <strong>Custom Mock</strong>, <strong>AI রুটিন প্ল্যান</strong>, <strong>Vocab ল্যাব</strong> এবং <strong>Live Voice Practice</strong>—আর প্রতিটা মকের পর AI নিজেই তোমার ভুলগুলো চিহ্নিত করে সংশোধনের উপায় বলে দেবে।
             </p>
 
             <form className="sm-cta-bar" onSubmit={handleQuickStart}>
@@ -167,7 +210,7 @@ export default function LandingPage() {
                 className="sm-cta-input"
                 value={quickPhone}
                 onChange={(e) => setQuickPhone(e.target.value)}
-                placeholder={user ? `Signed in as ${user.name}` : 'Enter your phone number'}
+                placeholder={user ? `Signed in as ${user.name}` : 'তোমার ফোন নাম্বার দাও (Free Account)'}
                 aria-label="Phone number"
                 disabled={Boolean(user)}
               />
@@ -181,51 +224,51 @@ export default function LandingPage() {
 
             <div className="sm-hero-stats" aria-label="Platform highlights">
               <div className="sm-stat-item">
+                <strong>১০০% ফ্রি</strong>
+                <span>কোনো Hidden Fee নেই</span>
+              </div>
+              <div className="sm-stat-div" aria-hidden="true" />
+              <div className="sm-stat-item">
                 <strong>108+</strong>
-                <span>Cambridge Papers</span>
+                <span>Cambridge Mock</span>
               </div>
               <div className="sm-stat-div" aria-hidden="true" />
               <div className="sm-stat-item">
                 <strong>2,945+</strong>
                 <span>Vocab Words</span>
               </div>
-              <div className="sm-stat-div" aria-hidden="true" />
-              <div className="sm-stat-item">
-                <strong>4 Modes</strong>
-                <span>Live Voice Tutor</span>
-              </div>
             </div>
           </motion.div>
 
-          {/* Right: Layered Floating App Preview Stack */}
+          {/* Right: Crisp White Product Preview Stack */}
           <motion.div
             className="sm-hero-visual"
-            initial={{ opacity: 0, y: 26, scale: 0.98 }}
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.52, delay: 0.08, ease: EASE_APPLE }}
+            transition={{ duration: 0.5, delay: 0.08, ease: EASE_APPLE }}
           >
-            {/* Floating Top-Right: Vocab Quiz Pill */}
+            {/* Top-Right: Vocab Quiz Card */}
             <div className="sm-float-card top">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <span className="sm-float-chip"><Mic size={11} /> Vocab Quiz</span>
+                <span className="sm-float-chip"><Mic size={11} /> Live Vocab Quiz</span>
                 <span className="sm-float-meta">Nabanita (BD)</span>
               </div>
               <div className="sm-float-title">
                 &ldquo;Grim&rdquo; <span lang="bn" className="sm-bn">মানে কী?</span>
               </div>
               <div className="sm-float-sub">
-                Correct answer: <span lang="bn" className="sm-bn" style={{ color: '#e25303' }}>গম্ভীর</span> · 18/19
+                সঠিক উত্তর: <span lang="bn" className="sm-bn" style={{ color: '#e25303' }}>গম্ভীর</span> · 18/19
               </div>
             </div>
 
-            {/* Centerpiece Elevated Mock Report Card */}
+            {/* Centerpiece Mock Report Card */}
             <div className="sm-hero-main-card">
               <div className="sm-hmc-head">
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
                   <BrandLogo size={28} radius={8} />
                   <div>
                     <div className="sm-hmc-title">Cambridge 19 · Listening</div>
-                    <div className="sm-hmc-sub">Full Timed Mock · 4 Parts</div>
+                    <div className="sm-hmc-sub">Unlimited Timed Mock · Free</div>
                   </div>
                 </div>
                 <span className="sm-hmc-band">Band 7.5</span>
@@ -234,7 +277,7 @@ export default function LandingPage() {
               <div className="sm-hmc-score">
                 <span className="num">33</span>
                 <span className="den">/ 40</span>
-                <span className="lbl">correct answers</span>
+                <span className="lbl">সঠিক উত্তর</span>
               </div>
 
               <div className="sm-hmc-parts">
@@ -259,15 +302,15 @@ export default function LandingPage() {
                   <Play size={10} fill="currentColor" /> Play Clip · 00:43–01:01
                 </span>
                 <span className="sm-hmc-clip-txt">
-                  <Volume2 size={13} /> 7 mistakes ready
+                  <Volume2 size={13} /> ৭টি ভুলের অডিও ও AI সমাধান
                 </span>
               </div>
             </div>
 
-            {/* Floating Bottom-Left: Daily Routine Pill */}
+            {/* Bottom-Left: AI Daily Routine Card */}
             <div className="sm-float-card bottom">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <span className="sm-float-chip green"><CalendarDays size={11} /> Daily Routine</span>
+                <span className="sm-float-chip green"><CalendarDays size={11} /> AI Routine Plan</span>
                 <span style={{ fontSize: 11.5, fontWeight: 700, color: '#1b6b2f' }}>6 / 6 done</span>
               </div>
               <div className="sm-float-row">
@@ -285,7 +328,7 @@ export default function LandingPage() {
       {/* ==================== CONTENT PILL MARQUEE ==================== */}
       <section className="sm-strip-sec" aria-label="Included Content">
         <h2 className="sm-strip-heading">
-          Loaded With <strong>108+ Cambridge Tests</strong> &amp; <strong>2,945+ Words</strong>
+          সব ফিচার <strong>১০০% ফ্রি</strong> — <strong>108+ Cambridge মক</strong> ও <strong>2,945+ Vocab</strong>
         </h2>
         <div className="sm-marquee-wrap">
           <div className="sm-marquee-track">
@@ -302,6 +345,48 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ==================== UNIQUE FREE FEATURES BENTO GRID ==================== */}
+      <section id="unique" className="sm-sec">
+        <motion.div
+          className="sm-sec-head"
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.4, ease: EASE_APPLE }}
+        >
+          <span className="sm-eyebrow"><ShieldCheck size={13} /> সব ফিচার সম্পূর্ণ ফ্রি</span>
+          <h2 className="sm-h2">
+            SuperMoc-এর <em>Unique</em> ফিচারগুলো
+          </h2>
+          <p className="sm-lead">
+            অন্য কোথাও যেসব ফিচারের জন্য আলাদা সাবস্ক্রিপশন লাগে, SuperMoc-এ তার সবকিছুই পাচ্ছ একদম ফ্রিতে।
+          </p>
+        </motion.div>
+
+        <div className="sm-bento-grid">
+          {UNIQUE_FEATURES.map((f, idx) => {
+            const Icon = f.icon;
+            return (
+              <motion.div
+                key={f.title}
+                className={`sm-bento-card ${f.accent ? 'free-accent' : ''}`}
+                initial={{ opacity: 0, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.32, delay: idx * 0.04, ease: EASE_APPLE }}
+              >
+                <div className="sm-bento-top">
+                  <span className="sm-bento-ico"><Icon size={20} strokeWidth={2.1} /></span>
+                  <span className="sm-bento-badge">{f.badge}</span>
+                </div>
+                <h3>{f.title}</h3>
+                <p>{f.desc}</p>
+              </motion.div>
+            );
+          })}
+        </div>
+      </section>
+
       {/* ==================== INTERACTIVE 3-TAB SHOWCASE ==================== */}
       <section id="features" className="sm-sec">
         <motion.div
@@ -313,9 +398,7 @@ export default function LandingPage() {
         >
           <span className="sm-eyebrow"><LayoutGrid size={13} /> All-in-one Studio</span>
           <h2 className="sm-h2">
-            Get the Most Complete and
-            <br />
-            <em>Easy-to-Use</em> IELTS Workspace
+            একটি প্ল্যাটফর্মেই <em>IELTS</em>-এর পুরো প্রস্তুতি
           </h2>
         </motion.div>
 
@@ -385,7 +468,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ==================== SPOTLIGHT 1: MISTAKE CLIPS & COACH ==================== */}
+      {/* ==================== SPOTLIGHT 1: MISTAKE CLIPS & AI FIX ==================== */}
       <section id="coach" className="sm-sec">
         <motion.div
           className="sm-sec-head"
@@ -394,14 +477,12 @@ export default function LandingPage() {
           viewport={{ once: true, amount: 0.25 }}
           transition={{ duration: 0.4, ease: EASE_APPLE }}
         >
-          <span className="sm-eyebrow"><Sparkles size={13} /> AI Band Coach</span>
+          <span className="sm-eyebrow"><Sparkles size={13} /> AI ভুল শনাক্ত ও সংশোধন</span>
           <h2 className="sm-h2">
-            Turn Every Mistake Into a
-            <br />
-            <em>Band 7+</em> Fix Plan
+            মকের পর প্রতিটি ভুলকে বদলে দাও <em>Band 7+</em> প্ল্যানে
           </h2>
           <p className="sm-lead">
-            Hear the exact audio slice behind every wrong Listening answer, see part-by-part charts, and read a direct explanation in English or Bangla.
+            Listening-এর কোন প্রশ্নে কেন ভুল হলো—অডিওর ঠিক ওই অংশটি কেটে এনে শোনাবে, চার্টে দুর্বল পার্ট দেখাবে এবং বাংলা/ইংরেজিতে সহজ সমাধান দেবে।
           </p>
         </motion.div>
 
@@ -418,16 +499,16 @@ export default function LandingPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span className="sm-mock-chip">Q12 · Part 2</span>
                 <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'rgba(215,0,21,0.09)', color: '#b80012', whiteSpace: 'nowrap' }}>
-                  Your answer: D
+                  আপনার উত্তর: D
                 </span>
                 <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'rgba(36,138,61,0.1)', color: '#1b6b2f', whiteSpace: 'nowrap' }}>
-                  Correct: B
+                  সঠিক: B
                 </span>
               </div>
-              <span style={{ fontSize: 12, color: '#7a6d62', fontWeight: 600, whiteSpace: 'nowrap' }}>Exact Timestamp</span>
+              <span style={{ fontSize: 12, color: '#6f6258', fontWeight: 600, whiteSpace: 'nowrap' }}>Exact Audio Clip</span>
             </div>
 
-            <p style={{ margin: '14px 0 0', fontSize: 14.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.45 }}>
+            <p style={{ margin: '14px 0 0', fontSize: 14.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.5 }}>
               Which change has been made so far during the refurbishment of the theatre?
             </p>
 
@@ -443,17 +524,17 @@ export default function LandingPage() {
             </div>
 
             <div className="sm-quote-box">
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#e25303', marginBottom: 3 }}>Audio Transcript</div>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#e25303', marginBottom: 3 }}>অডিওতে যা বলা হয়েছে</div>
               &ldquo;We&rsquo;ve installed a new type of seating throughout the auditorium.&rdquo;
             </div>
 
             <Link
               href={primaryHref}
               className="sm-cta-submit"
-              style={{ width: '100%', justifyContent: 'center', padding: '0 20px', background: 'linear-gradient(135deg, #ff6b00, #e25303)' }}
+              style={{ width: '100%', justifyContent: 'center', padding: '0 20px' }}
             >
               <TrendingUp size={15} />
-              <span>View Full Mistakes &amp; Charts</span>
+              <span>ভুলগুলোর চার্ট ও সমাধান দেখো</span>
             </Link>
           </div>
         </motion.div>
@@ -468,12 +549,12 @@ export default function LandingPage() {
           viewport={{ once: true, amount: 0.25 }}
           transition={{ duration: 0.4, ease: EASE_APPLE }}
         >
-          <span className="sm-eyebrow"><Mic size={13} /> Live Voice Tutor</span>
+          <span className="sm-eyebrow"><Mic size={13} /> Live Voice Practice</span>
           <h2 className="sm-h2">
-            Speak Naturally in English &amp; <em>Bangla</em>
+            ইংরেজি ও <em>বাংলায়</em> লাইভ কথা বলে প্র্যাকটিস করো
           </h2>
           <p className="sm-lead">
-            Practice IELTS Speaking, debate ideas, or quiz your custom vocabulary range with instant voice replies and natural Bangladeshi neural voices.
+            IELTS Speaking মক, Grammar Coach, Topic Debate অথবা নিজের Vocab লিস্ট ধরে মুখে মুখে পড়া ধরা—প্রাকৃতিক বাংলাদেশি ভয়েসসহ একদম ফ্রি।
           </p>
         </motion.div>
 
@@ -501,8 +582,8 @@ export default function LandingPage() {
                 <AudioLines size={26} />
               </div>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 16 }}>Live Vocab Quiz</div>
-                <div style={{ fontSize: 12.5, color: '#7a6d62' }}>Ava · Sonia · Nabanita (BD) · Pradeep (BD)</div>
+                <div style={{ fontWeight: 700, fontSize: 16 }}>Live Vocab Quiz (পড়া ধরা)</div>
+                <div style={{ fontSize: 12.5, color: '#6f6258' }}>Ava · Sonia · Nabanita (BD) · Pradeep (BD)</div>
               </div>
             </div>
             <div className="sm-mock-row">
@@ -510,12 +591,12 @@ export default function LandingPage() {
               <span style={{ color: '#e25303' }}>Cambridge 10–18</span>
             </div>
             <div style={{ padding: '12px 14px', borderRadius: 14, background: '#fcf8f3', border: '1px solid rgba(28,25,23,0.08)', fontSize: 13.5, lineHeight: 1.6 }}>
-              <span style={{ color: '#7a6d62', fontWeight: 600 }}>AI Tutor: </span>
+              <span style={{ color: '#6f6258', fontWeight: 600 }}>AI Tutor: </span>
               <strong>&ldquo;Wrong. Grim means <span lang="bn" className="sm-bn">গম্ভীর</span>. Next: What does Gist mean?&rdquo;</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, color: '#7a6d62', fontWeight: 600 }}>
-              <span>1 word at a time · No loops</span>
-              <span style={{ color: '#248a3d', fontWeight: 700 }}>Direct Answers</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, color: '#6f6258', fontWeight: 600 }}>
+              <span>ভুল হলে সাথে সাথে সঠিক উত্তর</span>
+              <span style={{ color: '#1b6b2f', fontWeight: 700 }}>100% Free</span>
             </div>
           </div>
 
@@ -532,7 +613,7 @@ export default function LandingPage() {
         </motion.div>
       </section>
 
-      {/* ==================== SPLIT SPOTLIGHT: BOOKS, NOTES & ROUTINE ==================== */}
+      {/* ==================== SPLIT SPOTLIGHT: AI ROUTINE & STUDY SYSTEM ==================== */}
       <section id="routine" className="sm-sec">
         <div className="sm-split">
           <motion.div
@@ -541,20 +622,18 @@ export default function LandingPage() {
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.42, ease: EASE_APPLE }}
           >
-            <span className="sm-eyebrow"><BookMarked size={13} /> Study System</span>
+            <span className="sm-eyebrow"><BookMarked size={13} /> AI রুটিন ও স্টাডি সিস্টেম</span>
             <h2 className="sm-h2" style={{ textAlign: 'left' }}>
-              Keep Every Study Session
-              <br />
-              <em>On Track</em> Every Day
+              প্রতিদিনের পড়া থাকুক <em>AI রুটিন</em>-এ গুছানো
             </h2>
             <p className="sm-lead" style={{ margin: '14px 0 0', textAlign: 'left' }}>
-              Read IELTS books with 3D page turns, highlight and erase notes cleanly, follow a daily checklist with custom hours, and review weekly study progress.
+              ডেইলি টার্গেট ঘণ্টা সেট করো, প্রতিদিনের টাস্ক টিক দাও, Study Clock-এ সময় ট্র্যাক করো এবং 3D পেজ-ফ্লিপ Book Reader ও Highlighter দিয়ে নোট রেখে পড়ো।
             </p>
             <div className="sm-pill-grid">
+              <div className="sm-mini-feat"><CalendarDays size={15} /> AI Daily Routine</div>
+              <div className="sm-mini-feat"><Clock size={15} /> Built-in Study Clock</div>
               <div className="sm-mini-feat"><BookMarked size={15} /> 3D Page-Flip Reader</div>
               <div className="sm-mini-feat"><Highlighter size={15} /> Highlight &amp; Eraser</div>
-              <div className="sm-mini-feat"><Clock size={15} /> Embedded Study Clock</div>
-              <div className="sm-mini-feat"><TrendingUp size={15} /> Weekly Report Chart</div>
             </div>
           </motion.div>
 
@@ -567,8 +646,8 @@ export default function LandingPage() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontSize: 12.5, color: '#7a6d62', fontWeight: 700 }}>Weekly Study Tracker</div>
-                <div className="sm-mock-kpi" style={{ fontSize: 30 }}>44h 20m<span>this week</span></div>
+                <div style={{ fontSize: 12.5, color: '#6f6258', fontWeight: 700 }}>Weekly Study Tracker</div>
+                <div className="sm-mock-kpi" style={{ fontSize: 30 }}>44h 20m<span>এই সপ্তাহে</span></div>
               </div>
               <span className="sm-mock-chip">Goal: 8h/day</span>
             </div>
@@ -585,14 +664,14 @@ export default function LandingPage() {
               ].map((b) => (
                 <div key={b.day} className="sm-week-bar-col">
                   <div className={`sm-week-bar ${b.goal ? 'goal' : ''}`} style={{ height: `${b.h}%` }} />
-                  <span style={{ fontSize: 11, fontWeight: 700, color: '#7a6d62' }}>{b.day}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: '#6f6258' }}>{b.day}</span>
                 </div>
               ))}
             </div>
 
             <div className="sm-status-strip">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                <CheckCircle2 size={16} /> Routine &amp; Study Target Active
+                <CheckCircle2 size={16} /> ডেইলি রুটিন ও টার্গেট চালু
               </span>
               <Link href={primaryHref} style={{ textDecoration: 'underline' }}>Open →</Link>
             </div>
@@ -606,7 +685,10 @@ export default function LandingPage() {
           <div className="sm-hero-tile t1" style={{ top: '12%', left: '-50px' }} />
           <div className="sm-hero-tile t2" style={{ top: '8%', right: '-40px' }} />
         </div>
-        <h2>Start Your IELTS Prep in Under 1 Minute</h2>
+        <h2>আজই ফ্রি শুরু করো তোমার IELTS প্রস্তুতি</h2>
+        <p style={{ position: 'relative', zIndex: 2, margin: '0 auto 24px', maxWidth: 540, fontSize: 15.5, color: 'rgba(255,255,255,0.92)' }}>
+          Unlimited Mock, Cambridge 11–19, Custom Mock, AI রুটিন ও Live Voice Practice — সবকিছুই সম্পূর্ণ ফ্রি।
+        </p>
         <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
           <Link href={primaryHref} className="sm-cta-submit" style={{ padding: '0 26px 0 10px', height: 48, fontSize: 15 }}>
             <span className="sm-cta-play" style={{ width: 32, height: 32 }}>
@@ -635,17 +717,17 @@ export default function LandingPage() {
               <BrandLogo size={34} radius={10} />
               <span>SuperMoc</span>
             </div>
-            <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6, color: '#7a6d62', maxWidth: 300 }}>
-              A focused IELTS preparation studio with Cambridge 11–19 mocks, AI mistake clips, live voice tutoring, and daily routine tracking.
+            <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.65, color: '#6f6258', maxWidth: 310 }}>
+              সম্পূর্ণ ফ্রি IELTS প্রস্তুতি স্টুডিও — Cambridge 11–19 ও Custom মক, AI ভুল সংশোধন, Live Voice Practice, Vocab ল্যাব ও Daily Routine।
             </p>
           </div>
 
           <div className="sm-footer-col">
             <h4>Studio</h4>
-            <a href="#features">Cambridge Mocks</a>
-            <a href="#coach">AI Band Coach</a>
-            <a href="#voice">Live Voice Tutor</a>
-            <a href="#routine">Books &amp; Routine</a>
+            <a href="#unique">Free Features</a>
+            <a href="#coach">AI Mistake Fix</a>
+            <a href="#voice">Live Voice Practice</a>
+            <a href="#routine">AI Routine &amp; Clock</a>
           </div>
 
           <div className="sm-footer-col">
@@ -667,7 +749,7 @@ export default function LandingPage() {
               <span>Irfan Hasan Hridoy</span>
               <ArrowUpRight size={13} />
             </a>
-            <span style={{ fontSize: 12.5, color: '#7a6d62' }}>supermoc.vercel.app</span>
+            <span style={{ fontSize: 12.5, color: '#6f6258' }}>supermoc.vercel.app</span>
           </div>
         </div>
 
