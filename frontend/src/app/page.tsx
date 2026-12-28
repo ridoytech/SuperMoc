@@ -559,30 +559,31 @@ export default function LandingPage() {
         </header>
       </div>
 
-      {/* ==================== SEAMLESS WHITE HERO (NO OUTER BORDER) ==================== */}
+      {/* ==================== SEAMLESS WHITE HERO (CENTERED + UNIFIED STUDIO WINDOW) ==================== */}
       <section className="sm-hero-frame" aria-label="SuperMoc Hero">
-
-        <div className="sm-hero-split">
+        <div className="sm-hero-center">
           <motion.div
-            className="sm-hero-copy"
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.42, ease: EASE_APPLE }}
+            transition={{ duration: 0.38, ease: EASE_APPLE }}
           >
             <div className="sm-hero-pill">
               <span className="sm-free-tag">{t.hero.freeBadge}</span>
               <span>{t.hero.pillText}</span>
             </div>
 
-            <h1 className="sm-hero-h1">
+            <h1 className="sm-hero-h1 sm-hero-h1-center">
               {t.hero.h1a}
               <br />
-              {t.hero.h1b} <span className="sm-hero-accent">{t.hero.h1Accent}</span>
+              {t.hero.h1b}{' '}
+              <span className="sm-hero-accent" style={{ whiteSpace: 'nowrap' }}>
+                {t.hero.h1Accent}
+              </span>
             </h1>
 
-            <p className="sm-hero-sub">{t.hero.sub}</p>
+            <p className="sm-hero-sub sm-hero-sub-center">{t.hero.sub}</p>
 
-            <form className="sm-cta-bar" onSubmit={handleQuickStart}>
+            <form className="sm-cta-bar sm-cta-bar-center" onSubmit={handleQuickStart}>
               <input
                 type="text"
                 className="sm-cta-input"
@@ -599,100 +600,120 @@ export default function LandingPage() {
                 <span>{primaryLabel}</span>
               </button>
             </form>
-
-            <div className="sm-hero-stats" aria-label="Platform highlights">
-              <div className="sm-stat-item">
-                <strong>{t.hero.stat1[0]}</strong>
-                <span>{t.hero.stat1[1]}</span>
-              </div>
-              <div className="sm-stat-div" aria-hidden="true" />
-              <div className="sm-stat-item">
-                <strong>{t.hero.stat2[0]}</strong>
-                <span>{t.hero.stat2[1]}</span>
-              </div>
-              <div className="sm-stat-div" aria-hidden="true" />
-              <div className="sm-stat-item">
-                <strong>{t.hero.stat3[0]}</strong>
-                <span>{t.hero.stat3[1]}</span>
-              </div>
-            </div>
           </motion.div>
 
+          {/* Unified Clean 3-Column Studio Window Preview */}
           <motion.div
-            className="sm-hero-visual"
-            initial={{ opacity: 0, y: 22, scale: 0.98 }}
+            className="sm-studio-win"
+            initial={{ opacity: 0, y: 24, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.48, delay: 0.08, ease: EASE_APPLE }}
+            transition={{ duration: 0.5, delay: 0.08, ease: EASE_APPLE }}
           >
-            <div className="sm-float-card top">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <span className="sm-float-chip"><Mic size={11} /> {t.hero.vocabChip}</span>
-                <span className="sm-float-meta">Nabanita (BD)</span>
+            <div className="sm-win-bar">
+              <div className="sm-win-dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
               </div>
-              <div className="sm-float-title">
-                &ldquo;Grim&rdquo; <span lang="bn" className="sm-bn">মানে কী?</span>
-              </div>
-              <div className="sm-float-sub">
-                {t.hero.vocabAns} <span lang="bn" className="sm-bn" style={{ color: '#e25303' }}>গম্ভীর</span> · 18/19
-              </div>
+              <div className="sm-win-url">supermoc.vercel.app/dashboard</div>
+              <span className="sm-hmc-band">Band 7.5</span>
             </div>
 
-            <div className="sm-hero-main-card">
-              <div className="sm-hmc-head">
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                  <BrandLogo size={28} radius={8} />
-                  <div>
-                    <div className="sm-hmc-title">Cambridge 19 · Listening</div>
-                    <div className="sm-hmc-sub">{t.hero.mockSub}</div>
-                  </div>
-                </div>
-                <span className="sm-hmc-band">Band 7.5</span>
-              </div>
-
-              <div className="sm-hmc-score">
-                <span className="num">33</span>
-                <span className="den">/ 40</span>
-                <span className="lbl">{t.hero.mockCorrect}</span>
-              </div>
-
-              <div className="sm-hmc-parts">
-                {[
-                  { p: 'P1', s: '9/10', w: '90%' },
-                  { p: 'P2', s: '8/10', w: '80%' },
-                  { p: 'P3', s: '7/10', w: '70%' },
-                  { p: 'P4', s: '9/10', w: '90%' },
-                ].map((x) => (
-                  <div key={x.p} className="sm-hmc-part">
-                    <div className="p">{x.p}</div>
-                    <div className="s">{x.s}</div>
-                    <div className="sm-hmc-track">
-                      <div className="sm-hmc-fill" style={{ width: x.w }} />
+            <div className="sm-win-grid">
+              {/* Col 1: Listening Mock Report */}
+              <div className="sm-win-pane">
+                <div className="sm-hmc-head">
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+                    <BrandLogo size={26} radius={7} />
+                    <div>
+                      <div className="sm-hmc-title">Cambridge 19 · Listening</div>
+                      <div className="sm-hmc-sub">{t.hero.mockSub}</div>
                     </div>
                   </div>
-                ))}
+                </div>
+
+                <div className="sm-hmc-score">
+                  <span className="num" style={{ fontSize: 38 }}>33</span>
+                  <span className="den">/ 40</span>
+                  <span className="lbl">{t.hero.mockCorrect}</span>
+                </div>
+
+                <div className="sm-hmc-parts">
+                  {[
+                    { p: 'P1', s: '9/10', w: '90%' },
+                    { p: 'P2', s: '8/10', w: '80%' },
+                    { p: 'P3', s: '7/10', w: '70%' },
+                    { p: 'P4', s: '9/10', w: '90%' },
+                  ].map((x) => (
+                    <div key={x.p} className="sm-hmc-part">
+                      <div className="p">{x.p}</div>
+                      <div className="s">{x.s}</div>
+                      <div className="sm-hmc-track">
+                        <div className="sm-hmc-fill" style={{ width: x.w }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="sm-hmc-clip">
+                  <span className="sm-hmc-play">
+                    <Play size={10} fill="currentColor" /> Play Clip · 00:43–01:01
+                  </span>
+                  <span className="sm-hmc-clip-txt">
+                    <Volume2 size={13} /> {t.hero.mockClipNote}
+                  </span>
+                </div>
               </div>
 
-              <div className="sm-hmc-clip">
-                <span className="sm-hmc-play">
-                  <Play size={10} fill="currentColor" /> Play Clip · 00:43–01:01
-                </span>
-                <span className="sm-hmc-clip-txt">
-                  <Volume2 size={13} /> {t.hero.mockClipNote}
-                </span>
-              </div>
-            </div>
+              {/* Col 2: Live Voice Tutor */}
+              <div className="sm-win-pane">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="sm-float-chip"><Mic size={11} /> {t.hero.vocabChip}</span>
+                  <span className="sm-float-meta">Nabanita (BD)</span>
+                </div>
 
-            <div className="sm-float-card bottom">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <span className="sm-float-chip green"><CalendarDays size={11} /> {t.hero.routineChip}</span>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: '#1b6b2f' }}>6 / 6 done</span>
+                <div className="sm-win-voice-box">
+                  <div className="sm-float-title" style={{ fontSize: 15.5 }}>
+                    &ldquo;Grim&rdquo; <span lang="bn" className="sm-bn">মানে কী?</span>
+                  </div>
+                  <div className="sm-float-sub" style={{ fontSize: 13, marginTop: 4 }}>
+                    {t.hero.vocabAns} <span lang="bn" className="sm-bn" style={{ color: '#e25303' }}>গম্ভীর</span> · Score 18/19
+                  </div>
+                </div>
+
+                <div className="sm-win-chip-row">
+                  <span>IELTS Speaking</span>
+                  <span>Grammar Coach</span>
+                  <span>Topic Debate</span>
+                  <span>Vocab Quiz</span>
+                </div>
               </div>
-              <div className="sm-float-row">
-                <span>{t.hero.routineRow}</span>
-                <CheckCircle2 size={14} color="#1b6b2f" />
-              </div>
-              <div className="sm-hmc-track" style={{ height: 5 }}>
-                <div className="sm-hmc-fill" style={{ width: '84%' }} />
+
+              {/* Col 3: AI Routine Plan */}
+              <div className="sm-win-pane">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="sm-float-chip green"><CalendarDays size={11} /> {t.hero.routineChip}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#1b6b2f' }}>6 / 6 done</span>
+                </div>
+
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {['1 Full Mock Test', 'New Vocab 30+', 'Shadowing · 20m'].map((task) => (
+                    <div key={task} className="sm-win-task">
+                      <span>{task}</span>
+                      <CheckCircle2 size={14} color="#1b6b2f" />
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, fontWeight: 600, color: '#6f6258', marginBottom: 6 }}>
+                    <span>Daily Goal</span>
+                    <span style={{ color: '#1c1917' }}>6.7h / 8h</span>
+                  </div>
+                  <div className="sm-hmc-track" style={{ height: 6 }}>
+                    <div className="sm-hmc-fill" style={{ width: '84%' }} />
+                  </div>
+                </div>
               </div>
             </div>
           </motion.div>
