@@ -748,15 +748,15 @@ export class AiService {
     exampleNote?: string | null;
   }): Promise<{ suggestions: Array<{ en: string; bn: string }> }> {
     const prompt =
-      `Give 3 natural, clear, IELTS Band 7-8 example sentences for a student practicing "${params.targetText}".\n` +
+      `Give 3 VERY SHORT, natural, clear example sentences for a student practicing "${params.targetText}".\n` +
       `Mode: ${params.kind}\n` +
       `Meaning (Bangla): ${params.banglaMeaning || '(n/a)'}\n` +
       (params.exampleNote ? `Part of speech / Note: ${params.exampleNote}\n` : '') +
       (params.synonyms ? `Synonyms: ${params.synonyms}\n` : '') +
       `Rules:\n` +
       `- Every sentence MUST literally include the exact word/phrase "${params.targetText}" (natural form).\n` +
-      `- Keep each sentence 9–16 words long, practical for IELTS Speaking/Writing, and easy to remember.\n` +
-      `- Include a natural 1-line Bangla translation for each.\n` +
+      `- STRICTLY 5–8 words per sentence (fits on ONE single line), simple, memorable, and natural.\n` +
+      `- Include a very short Bangla translation (4–7 words, ONE single line) for each.\n` +
       `Return ONLY valid JSON: {"suggestions":[{"en":"...","bn":"..."},{"en":"...","bn":"..."},{"en":"...","bn":"..."}]}`;
 
     try {
@@ -786,12 +786,12 @@ export class AiService {
     return {
       suggestions: [
         {
-          en: `Good teachers always ${params.targetText.toLowerCase()} students to think independently.`,
-          bn: 'ভালো শিক্ষকরা সবসময় শিক্ষার্থীদের স্বাধীনভাবে চিন্তা করতে সহায়তা করেন।',
+          en: `Good teachers ${params.targetText.toLowerCase()} students every day.`,
+          bn: 'ভালো শিক্ষকরা প্রতিদিন শিক্ষার্থীদের সহায়তা করেন।',
         },
         {
-          en: `In modern society, technology can ${params.targetText.toLowerCase()} the quality of daily life.`,
-          bn: 'আধুনিক সমাজে প্রযুক্তি দৈনন্দিন জীবনের মান উন্নত করতে পারে।',
+          en: `Modern technology can ${params.targetText.toLowerCase()} daily life.`,
+          bn: 'আধুনিক প্রযুক্তি দৈনন্দিন জীবন উন্নত করতে পারে।',
         },
       ],
     };
