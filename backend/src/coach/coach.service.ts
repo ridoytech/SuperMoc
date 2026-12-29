@@ -482,7 +482,7 @@ export class CoachService {
     if (!user) throw new NotFoundException('User not found');
     const raw = (user.routineProgressJson as any) || {};
     return {
-      enabled: Boolean(user.routineEnabled),
+      enabled: true,
       userName: user.name,
       progress: {
         checked: raw.checked && typeof raw.checked === 'object' ? raw.checked : {},

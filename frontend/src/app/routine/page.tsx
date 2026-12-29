@@ -46,7 +46,7 @@ export default function RoutinePage() {
     setUserId(auth.id);
     apiFetch<any>(`/routine?userId=${auth.id}`)
       .then((res) => {
-        setEnabled(Boolean(res?.enabled));
+        setEnabled(true);
         if (res?.progress) {
           if (Array.isArray(res.progress.dailyTasks) && res.progress.dailyTasks.length > 0) {
             setDailyTasks(res.progress.dailyTasks);
@@ -57,7 +57,7 @@ export default function RoutinePage() {
         }
       })
       .catch(() => {
-        setEnabled(false);
+        setEnabled(true);
       })
       .finally(() => setLoading(false));
   }, [router]);

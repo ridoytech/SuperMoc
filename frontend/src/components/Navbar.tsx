@@ -70,19 +70,12 @@ export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [routineEnabled, setRoutineEnabled] = useState(false);
+  const routineEnabled = Boolean(user?.id);
   useStudyTimeTracker(user?.id ?? null);
 
   useEffect(() => {
     const auth = getAuthUser();
     setUser(auth);
-    if (auth?.id && !pathname?.startsWith('/admin')) {
-      apiFetch<any>(`/routine?userId=${auth.id}`)
-        .then((res) => setRoutineEnabled(Boolean(res?.enabled)))
-        .catch(() => setRoutineEnabled(false));
-    } else {
-      setRoutineEnabled(false);
-    }
     if (pathname && !pathname.startsWith('/admin')) {
       trackTraffic('PAGE_VIEW', pathname);
     }
