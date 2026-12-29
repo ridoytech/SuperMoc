@@ -231,10 +231,14 @@ export class CoachService {
     return { cleared: true };
   }
 
-  async chatWithNikolas(userId: number, rawMessage: string) {
+  async chatWithNikolas(userId: number, rawMessage: string, imageDataUrl?: string) {
     const message = String(rawMessage || '').trim();
+    const cleanImg =
+      typeof imageDataUrl === 'string' && /^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(imageDataUrl)
+        ? imageDataUrl
+        : undefined;
     if (!userId) throw new BadRequestException('userId is required');
-    if (!message) throw new BadRequestException('Message cannot be empty.');
+    if (!message && !cleanImg) throw new BadRequestException('Message or image is required.');
 
     const { user, summary } = await this.buildStudentDbContext(userId);
     const prev = await this.prisma.nikolasMessage.findMany({
@@ -250,29 +254,148 @@ export class CoachService {
       }));
 
     const userRow = await this.prisma.nikolasMessage.create({
-      data: { userId, role: 'user', content: message },
+      data: {
+        userId,
+        role: 'user',
+        content: cleanImg ? `[Image attached]\n${message || 'Analyze this image.'}`.trim() : message,
+      },
     });
 
     const coachSnippet = user.aiDashboardCoachJson
       ? `\nLatest Dashboard Coach Headline: ${(user.aiDashboardCoachJson as any)?.headline || ''}`
       : '';
 
-    const reply = await this.ai.chatWithNikolas({
+    const rawReply = await this.ai.chatWithNikolas({
       studentName: user.name,
       dbContext: summary + coachSnippet,
       history,
-      message,
+      message: message || 'Analyze this image carefully and answer accurately.',
+      imageDataUrl: cleanImg,
     });
 
+    const { cleanText: reply, tasks: replyTasks } = this.extractRoutineTasksTag(rawReply);
+
+    const wantsApplyRoutine =
+      /(add|save|sync|apply|put|set)\b.*\broutine\b|\broutine\b.*\b(add|save|sync|apply|set)\b|রুটিন.*(অ্যাড|যোগ|বস|সেভ|সেট)|অ্যাপে.*(অ্যাড|যোগ|সেভ)|add\s*kore\s*dao|set\s*kore\s*dao/i.test(
+        message || '',
+      );
+
+    let routineAdded: { count: number; tasks: any[] } | null = null;
+    if (wantsApplyRoutine) {
+      let candidateTasks = replyTasks;
+      if (candidateTasks.length === 0) {
+        const lastAssistant = [...history].reverse().find((h) => h.role === 'assistant');
+        if (lastAssistant) {
+          candidateTasks = this.extractRoutineTasksTag(lastAssistant.content).tasks;
+        }
+      }
+      if (candidateTasks.length > 0) {
+        const applied = await this.applyNikolasRoutine(userId, candidateTasks);
+        routineAdded = { count: applied.count, tasks: applied.tasks };
+      }
+    }
+
+    const dbReply =
+      replyTasks.length > 0
+        ? `${reply}\n\n[[ROUTINE_TASKS|${JSON.stringify(replyTasks)}]]`
+        : reply;
+
     const assistantRow = await this.prisma.nikolasMessage.create({
-      data: { userId, role: 'assistant', content: reply },
+      data: { userId, role: 'assistant', content: dbReply },
     });
 
     return {
-      reply,
+      reply: dbReply,
       userMessage: userRow,
       assistantMessage: assistantRow,
+      routineAdded,
     };
+  }
+
+  private extractRoutineTasksTag(raw: string): {
+    cleanText: string;
+    tasks: Array<{ label: string; category: string; target?: string; durationMin?: number }>;
+  } {
+    const str = String(raw || '');
+    const m = /\[\[ROUTINE_TASKS\|(\[[\s\S]*?\])\]\]/.exec(str);
+    let tasks: Array<{ label: string; category: string; target?: string; durationMin?: number }> = [];
+    if (m) {
+      try {
+        const parsed = JSON.parse(m[1]);
+        if (Array.isArray(parsed)) {
+          tasks = parsed
+            .map((t: any) => ({
+              label: String(t?.label || '').trim().slice(0, 120),
+              category: String(t?.category || 'Study').trim().slice(0, 40),
+              target: t?.target ? String(t.target).trim().slice(0, 60) : undefined,
+              durationMin:
+                t?.durationMin != null && Number.isFinite(Number(t.durationMin)) && Number(t.durationMin) > 0
+                  ? Math.min(720, Math.round(Number(t.durationMin)))
+                  : 30,
+            }))
+            .filter((t) => t.label)
+            .slice(0, 20);
+        }
+      } catch {}
+    }
+    const cleanText = str.replace(/\[\[ROUTINE_TASKS\|[\s\S]*?\]\]/g, '').trim();
+    return { cleanText, tasks };
+  }
+
+  async applyNikolasRoutine(
+    userId: number,
+    tasks: Array<{ label: string; category?: string; target?: string; durationMin?: number }>,
+  ) {
+    if (!userId) throw new BadRequestException('userId is required');
+    const cleanTasks = (Array.isArray(tasks) ? tasks : [])
+      .map((t, idx) => ({
+        id: `nik-${Date.now().toString(36)}-${idx}`,
+        label: String(t?.label || '').trim().slice(0, 120),
+        category: String(t?.category || 'Study').trim().slice(0, 40),
+        ...(t?.target ? { target: String(t.target).trim().slice(0, 60) } : {}),
+        ...(t?.durationMin && Number(t.durationMin) > 0
+          ? { durationMin: Math.min(720, Math.round(Number(t.durationMin))) }
+          : { durationMin: 30 }),
+        isDefault: false,
+      }))
+      .filter((t) => t.label)
+      .slice(0, 25);
+
+    if (cleanTasks.length === 0) {
+      throw new BadRequestException('No valid routine tasks to save.');
+    }
+
+    const existing = await this.getRoutine(userId);
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const prevEntry = existing.progress.dailyHistory?.[todayKey];
+    const nextHistory = {
+      ...(existing.progress.dailyHistory || {}),
+      [todayKey]: {
+        completedIds: prevEntry?.completedIds || [],
+        taskSnapshot: cleanTasks.map(({ id, label, category, target, durationMin }) => ({
+          id,
+          label,
+          category,
+          target,
+          durationMin,
+        })),
+        updatedAt: new Date().toISOString(),
+      },
+    };
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        routineEnabled: true,
+        routineProgressJson: {
+          ...existing.progress,
+          dailyTasks: cleanTasks,
+          dailyHistory: nextHistory,
+        },
+      },
+    });
+
+    return { ok: true, count: cleanTasks.length, tasks: cleanTasks };
   }
 
   private getDefaultDailyTasks() {

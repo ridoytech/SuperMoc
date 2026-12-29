@@ -48,8 +48,20 @@ export class CoachController {
   }
 
   @Post('nikolas/chat')
-  chatWithNikolas(@Body() body: { userId: number; message: string }) {
-    return this.coachService.chatWithNikolas(Number(body?.userId || 0), body?.message || '');
+  chatWithNikolas(@Body() body: { userId: number; message: string; imageDataUrl?: string }) {
+    return this.coachService.chatWithNikolas(
+      Number(body?.userId || 0),
+      body?.message || '',
+      body?.imageDataUrl,
+    );
+  }
+
+  @Post('nikolas/apply-routine')
+  applyNikolasRoutine(@Body() body: { userId: number; tasks: any[] }) {
+    return this.coachService.applyNikolasRoutine(
+      Number(body?.userId || 0),
+      Array.isArray(body?.tasks) ? body.tasks : [],
+    );
   }
 
   @Post('nikolas/counsel-attempt')

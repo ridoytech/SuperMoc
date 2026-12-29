@@ -1403,32 +1403,185 @@ export class AiService {
     return this.parseJsonSafe(raw);
   }
 
+  private async callVisionChat(
+    systemPrompt: string,
+    history: Array<{ role: 'user' | 'assistant'; content: string }>,
+    message: string,
+    imageDataUrl: string,
+    maxTokens = 2000,
+  ): Promise<string> {
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(imageDataUrl || '');
+    if (!match) {
+      return this.callGroqOrFallback(
+        [
+          { role: 'system', content: systemPrompt },
+          ...history.slice(-8),
+          { role: 'user', content: message },
+        ],
+        false,
+        maxTokens,
+        0.3,
+      );
+    }
+    const [, mimeType, base64Data] = match;
+
+    // 1. Gemini Vision (best multimodal + Bangla accuracy)
+    const geminiKeys = readKeyPool(this.config, 'GEMINI_API_KEYS', 'GEMINI_API_KEY');
+    for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+      for (const apiKey of this.keyPool.orderedKeys('gemini', geminiKeys, model)) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const historyText = history
+            .slice(-6)
+            .map((h) => `${h.role === 'assistant' ? 'Assistant' : 'User'}: ${h.content.slice(0, 600)}`)
+            .join('\n');
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    ...(historyText ? [{ text: `Recent conversation:\n${historyText}\n\n` }] : []),
+                    { text: message || 'Analyze this image carefully and help the student.' },
+                    { inline_data: { mime_type: mimeType, data: base64Data } },
+                  ],
+                },
+              ],
+              generationConfig: { temperature: 0.3, maxOutputTokens: maxTokens },
+            }),
+          });
+          if (!res.ok) {
+            if (res.status === 429 || res.status === 401 || res.status === 402) {
+              this.keyPool.markFailure('gemini', apiKey, model, String(res.status));
+            }
+            continue;
+          }
+          const data: any = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || '').join('').trim();
+          if (text) return text;
+        } catch (err: any) {
+          this.logger.warn(`Gemini Vision (${model}) failed: ${err?.message || err}`);
+        }
+      }
+    }
+
+    // 2. Groq Vision fallback
+    const groqKeys = readKeyPool(this.config, 'GROQ_API_KEYS', 'GROQ_API_KEY');
+    const groqVisionModel = 'meta-llama/llama-4-scout-17b-16e-instruct';
+    for (const apiKey of this.keyPool.orderedKeys('groq', groqKeys, groqVisionModel)) {
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+            temperature: 0.3,
+            max_tokens: maxTokens,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: message || 'Analyze this image carefully and help the student.' },
+                  { type: 'image_url', image_url: { url: imageDataUrl } },
+                ],
+              },
+            ],
+          }),
+        });
+        if (!res.ok) {
+          if (res.status === 429 || res.status === 401 || res.status === 402) {
+            this.keyPool.markFailure('groq', apiKey, groqVisionModel, String(res.status));
+          }
+          continue;
+        }
+        const data: any = await res.json();
+        const text = String(data?.choices?.[0]?.message?.content || '').trim();
+        if (text) return text;
+      } catch (err: any) {
+        this.logger.warn(`Groq Vision failed: ${err?.message || err}`);
+      }
+    }
+
+    // 3. OpenRouter Vision fallback
+    const openRouterKeys = readKeyPool(this.config, 'OPENROUTER_API_KEYS', 'OPENROUTER_API_KEY');
+    const visionModels = this.getModelPool(true);
+    for (const model of visionModels) {
+      for (const apiKey of this.keyPool.orderedKeys('openrouter', openRouterKeys, model)) {
+        try {
+          const text = await this.callOpenRouterOnce(
+            [
+              { type: 'text', text: `${systemPrompt}\n\nStudent request: ${message || 'Analyze this image carefully.'}` },
+              { type: 'image_url', image_url: { url: imageDataUrl } },
+            ],
+            false,
+            model,
+            apiKey,
+            maxTokens,
+            true,
+            35000,
+          );
+          if (text?.trim()) return text.trim();
+        } catch (err: any) {
+          if (err?.status === 429 || err?.status === 401 || err?.status === 402) {
+            this.keyPool.markFailure('openrouter', apiKey, model, String(err.status));
+          }
+        }
+      }
+    }
+
+    throw new Error('Image analysis is temporarily unavailable. Please try again in a moment.');
+  }
+
   async chatWithNikolas(params: {
     studentName: string;
     dbContext: string;
     history: Array<{ role: 'user' | 'assistant'; content: string }>;
     message: string;
+    imageDataUrl?: string;
     detailed?: boolean;
   }): Promise<string> {
-    const lengthRule = params.detailed
-      ? `1. The student explicitly asked for a DETAILED, structured counseling report. Follow every section requested in their prompt thoroughly with clear Bengali headings and actionable bullet points.`
-      : `1. Keep answers SHORT, CRISP, and HIGH-VALUE. For a normal question (e.g. "what is X?", "why X instead of Y?"), reply in 3–6 concise lines or 3–4 short bullet points (~70–140 words). Never dump giant walls of text or big tables unless explicitly asked.`;
+    const wantsRoutine = /routine|schedule|study\s*plan|time\s*table|রুটিন|সিডিউল|পড়ার\s*প্ল্যান|প্ল্যান\s*দাও|টেবিল/i.test(
+      params.message || '',
+    );
+    const lengthRule = params.detailed || wantsRoutine
+      ? `1. Give a THOROUGH, smart, ChatGPT/Gemini-quality response with clean headings, structured steps, and crisp actionable advice.`
+      : `1. Be sharp, intelligent, accurate, and genuinely helpful like ChatGPT/Gemini — clear structure, zero fluff or generic filler. Keep simple questions concise (4–8 lines or crisp bullets), and expand clearly when the topic needs depth.`;
+
+    const routineRule = wantsRoutine
+      ? `\n5. ROUTINE / TABLE RULE (MANDATORY): Present the study routine as a clean Markdown table with columns ` +
+        `| Time / Slot | Task | Target | Duration |\n` +
+        `Then, on the very last line ONLY, append a compact machine-readable JSON tag (no code fences around it):\n` +
+        `[[ROUTINE_TASKS|[{"label":"Short clear task name","category":"Listening|Reading|Writing|Speaking|Vocabulary|Mock Test","target":"Concrete goal","durationMin":45}]]]\n` +
+        `Include 4 to 8 practical daily tasks with realistic durationMin integers (15–180).`
+      : '';
+
     const systemPrompt =
-      `You are Nikolas, a sharp, friendly IELTS AI Assistant inside SuperMoc IELTS Studio.\n` +
-      `RESPONSE STYLE (CRITICAL — BE LIKE CHATGPT / GEMINI):\n` +
+      `You are Nikolas, an expert IELTS tutor & intelligent AI assistant (ChatGPT/Gemini caliber) inside SuperMoc IELTS Studio.\n` +
+      `RESPONSE RULES:\n` +
       `${lengthRule}\n` +
-      `2. Only reference the student's mock scores or wrong answers when they ask about their performance, scores, mistakes, weak areas, or personalized routine.\n` +
-      `3. Match the user's language: use ONLY clean English or clear natural Bangla (বাংলা লিপি). NEVER output Chinese/Japanese/other scripts.\n` +
-      `4. End with at most 1 short optional follow-up line. Never invent scores not in the database context.\n\n` +
-      `LIVE STUDENT DATABASE CONTEXT (use only when relevant to the question):\n${params.dbContext}`;
+      `2. Only reference the student's mock scores or wrong answers when relevant to scores, mistakes, weak areas, or personalized routines.\n` +
+      `3. Match the user's language cleanly: ONLY natural English or standard Bangla (বাংলা লিপি). NEVER output Chinese/Japanese/other scripts or robotic filler.\n` +
+      `4. If an image is attached, read every visible word, question, table, chart, or handwritten line carefully and give exact, accurate answers/corrections.${routineRule}\n\n` +
+      `LIVE STUDENT DATABASE CONTEXT (use only when relevant):\n${params.dbContext}`;
+
+    if (params.imageDataUrl) {
+      return this.callVisionChat(systemPrompt, params.history, params.message, params.imageDataUrl, 2200);
+    }
 
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
       { role: 'system', content: systemPrompt },
-      ...params.history.slice(-8),
+      ...params.history.slice(-10),
       { role: 'user', content: params.message },
     ];
 
-    return this.callGroqOrFallback(messages, false, params.detailed ? 1900 : 1200, 0.25);
+    return this.callGroqOrFallback(messages, false, params.detailed || wantsRoutine ? 2200 : 1400, 0.3);
   }
 
   async translateCoachReport(report: any, targetLang: 'en' | 'bn') {

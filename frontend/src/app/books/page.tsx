@@ -3,9 +3,17 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { BookMarked, Bookmark, BookOpen, Highlighter, Loader2, Search } from 'lucide-react';
+import { BookMarked, Bookmark, BookOpen, Highlighter, Loader2, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { apiFetch, assetUrl, getAuthUser } from '@/lib/api';
 import { EASE_APPLE } from '@/components/MotionPrimitives';
+import { useConfirm, useToast } from '@/components/UiFeedback';
+import {
+  addCustomBook,
+  deleteCustomBook,
+  getCustomBook,
+  isCustomBookSlug,
+  listCustomBooks,
+} from '@/lib/customBooks';
 
 interface BookItem {
   slug: string;
@@ -22,6 +30,7 @@ interface BookItem {
   totalPages: number;
   bookmarksCount: number;
   marksCount: number;
+  isCustom?: boolean;
 }
 
 function RealBookCover({ book }: { book: BookItem }) {
@@ -46,8 +55,15 @@ function RealBookCover({ book }: { book: BookItem }) {
       try {
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
-        const proxyUrl = assetUrl(`/api/books/${encodeURIComponent(book.slug)}/pdf`);
-        const doc = await pdfjs.getDocument({ url: proxyUrl, withCredentials: false }).promise;
+        let doc: any;
+        if (book.isCustom || isCustomBookSlug(book.slug)) {
+          const rec = await getCustomBook(book.slug);
+          if (!rec || cancelled) return;
+          doc = await pdfjs.getDocument({ data: rec.pdfData.slice(0) }).promise;
+        } else {
+          const proxyUrl = assetUrl(`/api/books/${encodeURIComponent(book.slug)}/pdf`);
+          doc = await pdfjs.getDocument({ url: proxyUrl, withCredentials: false }).promise;
+        }
         if (cancelled) return;
         const page = await doc.getPage(1);
         if (cancelled) return;
@@ -144,18 +160,114 @@ function RealBookCover({ book }: { book: BookItem }) {
 }
 
 export default function BooksLibraryPage() {
+  const toast = useToast();
+  const confirmDialog = useConfirm();
   const [books, setBooks] = useState<BookItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  const [addOpen, setAddOpen] = useState(false);
+  const [savingBook, setSavingBook] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newAuthor, setNewAuthor] = useState('');
+  const [newCategory, setNewCategory] = useState('IELTS / Custom');
+  const [newPdfFile, setNewPdfFile] = useState<File | null>(null);
+  const [newCoverUrl, setNewCoverUrl] = useState<string>('');
 
-  useEffect(() => {
+  async function loadAllBooks() {
     const auth = getAuthUser();
     const qs = auth?.id ? `?userId=${auth.id}` : '';
-    apiFetch<BookItem[]>(`/books${qs}`)
-      .then((res) => setBooks(Array.isArray(res) ? res : []))
-      .catch(() => setBooks([]))
-      .finally(() => setLoading(false));
+    try {
+      const [remote, locals] = await Promise.all([
+        apiFetch<BookItem[]>(`/books${qs}`).catch(() => []),
+        listCustomBooks(),
+      ]);
+      const mappedLocals: BookItem[] = locals.map((c) => ({
+        slug: c.slug,
+        title: c.title,
+        author: c.author,
+        category: c.category,
+        coverColor: c.coverColor,
+        accentBg: c.accentBg,
+        description: c.description,
+        pdfUrl: '',
+        coverImageUrl: c.coverImageUrl,
+        sizeLabel: c.sizeLabel,
+        lastPage: c.lastPage || 1,
+        totalPages: c.totalPages || 0,
+        bookmarksCount: Array.isArray(c.bookmarks) ? c.bookmarks.length : 0,
+        marksCount:
+          (Array.isArray(c.marks) ? c.marks.length : 0) +
+          (Array.isArray(c.penStrokes) ? c.penStrokes.length : 0),
+        isCustom: true,
+      }));
+      setBooks([...mappedLocals, ...(Array.isArray(remote) ? remote : [])]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadAllBooks();
   }, []);
+
+  function handleCoverPick(file: File | null) {
+    if (!file) {
+      setNewCoverUrl('');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setNewCoverUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleAddBookSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newPdfFile) {
+      toast.error('Please select a PDF book file.');
+      return;
+    }
+    const title = newTitle.trim() || newPdfFile.name.replace(/\.pdf$/i, '');
+    setSavingBook(true);
+    try {
+      await addCustomBook({
+        title,
+        author: newAuthor,
+        category: newCategory,
+        coverImageUrl: newCoverUrl || undefined,
+        file: newPdfFile,
+      });
+      toast.success(`Added "${title}" to your Books Library.`);
+      setAddOpen(false);
+      setNewTitle('');
+      setNewAuthor('');
+      setNewCategory('IELTS / Custom');
+      setNewPdfFile(null);
+      setNewCoverUrl('');
+      await loadAllBooks();
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not save custom book.');
+    } finally {
+      setSavingBook(false);
+    }
+  }
+
+  async function handleDeleteCustom(book: BookItem) {
+    const ok = await confirmDialog({
+      title: 'Delete custom book?',
+      message: `Remove "${book.title}" and its highlights from this browser?`,
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
+    await deleteCustomBook(book.slug);
+    try {
+      localStorage.removeItem(`supermoc_book_cover_v1_${book.slug}`);
+    } catch {}
+    toast.success(`Deleted "${book.title}".`);
+    await loadAllBooks();
+  }
 
   const filtered = books.filter((b) => {
     const q = query.trim().toLowerCase();
@@ -208,25 +320,36 @@ export default function BooksLibraryPage() {
           </div>
         </div>
 
-        <div style={{ position: 'relative', minWidth: 220, flex: '0 1 280px' }}>
-          <Search
-            size={15}
-            style={{
-              position: 'absolute',
-              left: 13,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--mut)',
-              pointerEvents: 'none',
-            }}
-          />
-          <input
-            className="inp"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search books or authors..."
-            style={{ paddingLeft: 36, borderRadius: 999, height: 38 }}
-          />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '0 1 auto' }}>
+          <div style={{ position: 'relative', minWidth: 200, flex: '1 1 220px' }}>
+            <Search
+              size={15}
+              style={{
+                position: 'absolute',
+                left: 13,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--mut)',
+                pointerEvents: 'none',
+              }}
+            />
+            <input
+              className="inp"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search books or authors..."
+              style={{ paddingLeft: 36, borderRadius: 999, height: 38 }}
+            />
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm btn-pill"
+            onClick={() => setAddOpen(true)}
+            style={{ height: 38, padding: '0 16px', flexShrink: 0 }}
+          >
+            <Plus size={15} strokeWidth={2.3} />
+            <span>Add Book</span>
+          </button>
         </div>
       </div>
 
@@ -320,18 +443,158 @@ export default function BooksLibraryPage() {
                     />
                   </div>
 
-                  <Link
-                    href={`/books/${book.slug}`}
-                    className="btn btn-primary btn-full btn-sm"
-                    style={{ borderRadius: 999, height: 33, fontSize: 12.5, fontWeight: 600 }}
-                  >
-                    <BookOpen size={13} />
-                    <span>{started && book.lastPage > 1 ? `Continue · P.${book.lastPage}` : 'Read Book'}</span>
-                  </Link>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <Link
+                      href={`/books/${book.slug}`}
+                      className="btn btn-primary btn-full btn-sm"
+                      style={{ borderRadius: 999, height: 33, fontSize: 12.5, fontWeight: 600 }}
+                    >
+                      <BookOpen size={13} />
+                      <span>{started && book.lastPage > 1 ? `Continue · P.${book.lastPage}` : 'Read Book'}</span>
+                    </Link>
+                    {book.isCustom && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustom(book)}
+                        title="Delete custom book"
+                        aria-label={`Delete ${book.title}`}
+                        className="btn btn-ghost btn-sm"
+                        style={{ width: 33, height: 33, padding: 0, borderRadius: 999, flexShrink: 0, color: 'var(--bad)' }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </motion.div>
             );
           })}
+        </div>
+      )}
+
+      {addOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add Custom Book"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 100,
+            background: 'rgba(0, 0, 0, 0.55)',
+            backdropFilter: 'blur(6px)',
+            display: 'grid',
+            placeItems: 'center',
+            padding: 16,
+          }}
+          onClick={() => !savingBook && setAddOpen(false)}
+        >
+          <form
+            className="card"
+            onSubmit={handleAddBookSubmit}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 460,
+              padding: 22,
+              borderRadius: 22,
+              display: 'grid',
+              gap: 14,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 19, fontWeight: 700 }}>Add Custom Book</h2>
+                <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--mut)' }}>
+                  Saved locally in your browser with full highlights, pen &amp; bookmarks.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setAddOpen(false)}
+                style={{ width: 32, height: 32, padding: 0, borderRadius: 999 }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 600 }}>
+              <span>Book Title *</span>
+              <input
+                className="inp"
+                required
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="e.g., Cambridge Vocabulary for IELTS"
+              />
+            </label>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 600 }}>
+                <span>Author</span>
+                <input
+                  className="inp"
+                  value={newAuthor}
+                  onChange={(e) => setNewAuthor(e.target.value)}
+                  placeholder="Optional"
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 600 }}>
+                <span>Category</span>
+                <input
+                  className="inp"
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value)}
+                  placeholder="IELTS / Reading"
+                />
+              </label>
+            </div>
+
+            <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 600 }}>
+              <span>PDF File *</span>
+              <input
+                type="file"
+                accept="application/pdf,.pdf"
+                required
+                onChange={(e) => {
+                  const f = e.target.files?.[0] || null;
+                  setNewPdfFile(f);
+                  if (f && !newTitle.trim()) {
+                    setNewTitle(f.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' '));
+                  }
+                }}
+                className="inp"
+                style={{ padding: 9 }}
+              />
+            </label>
+
+            <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 600 }}>
+              <span>Cover Image (optional)</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleCoverPick(e.target.files?.[0] || null)}
+                className="inp"
+                style={{ padding: 9 }}
+              />
+            </label>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-pill"
+                disabled={savingBook}
+                onClick={() => setAddOpen(false)}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary btn-pill" disabled={savingBook}>
+                {savingBook ? <Loader2 size={14} className="spin" /> : <Upload size={14} />}
+                <span>{savingBook ? 'Saving...' : 'Save Book'}</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </main>

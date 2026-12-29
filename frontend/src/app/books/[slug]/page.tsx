@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, assetUrl, getAuthUser } from '@/lib/api';
 import { useToast } from '@/components/UiFeedback';
+import { getCustomBook, isCustomBookSlug, updateCustomBookState } from '@/lib/customBooks';
 
 type ReaderTheme = 'light' | 'sepia' | 'dark';
 type ToolMode = 'select' | 'highlight' | 'pen' | 'eraser';
@@ -338,6 +339,46 @@ export default function BookReaderPage() {
   useEffect(() => {
     if (!slug) return;
     let cancelled = false;
+    if (isCustomBookSlug(slug)) {
+      getCustomBook(slug)
+        .then((rec) => {
+          if (cancelled) return;
+          if (!rec) {
+            setPdfError('Custom book not found in this browser.');
+            setLoadingPdf(false);
+            return;
+          }
+          setBook({
+            slug: rec.slug,
+            title: rec.title,
+            author: rec.author,
+            category: rec.category,
+            pdfUrl: '',
+            lastPage: rec.lastPage || 1,
+            totalPages: rec.totalPages || 0,
+            bookmarks: Array.isArray(rec.bookmarks) ? rec.bookmarks : [],
+            marks: Array.isArray(rec.marks) ? rec.marks : [],
+            penStrokes: Array.isArray(rec.penStrokes) ? rec.penStrokes : [],
+          });
+          setPage(Math.max(1, rec.lastPage || 1));
+          setPageInput(String(Math.max(1, rec.lastPage || 1)));
+          if (rec.totalPages) setTotalPages(rec.totalPages);
+          setBookmarks(Array.isArray(rec.bookmarks) ? rec.bookmarks : []);
+          setMarks(Array.isArray(rec.marks) ? rec.marks : []);
+          setPenStrokes(Array.isArray(rec.penStrokes) ? rec.penStrokes : []);
+          setStateLoaded(true);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setPdfError('Could not load custom book.');
+            setLoadingPdf(false);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const auth = getAuthUser();
     const qs = auth?.id ? `?userId=${auth.id}` : '';
 
@@ -394,8 +435,15 @@ export default function BookReaderPage() {
       try {
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
-        const proxyUrl = assetUrl(`/api/books/${encodeURIComponent(book.slug)}/pdf`);
-        const doc = await pdfjs.getDocument({ url: proxyUrl, withCredentials: false }).promise;
+        let doc: any;
+        if (isCustomBookSlug(book.slug)) {
+          const rec = await getCustomBook(book.slug);
+          if (!rec) throw new Error('Custom PDF data not found.');
+          doc = await pdfjs.getDocument({ data: rec.pdfData.slice(0) }).promise;
+        } else {
+          const proxyUrl = assetUrl(`/api/books/${encodeURIComponent(book.slug)}/pdf`);
+          doc = await pdfjs.getDocument({ url: proxyUrl, withCredentials: false }).promise;
+        }
         if (cancelled) return;
         setPdfDoc(doc);
         setTotalPages(doc.numPages);
@@ -427,6 +475,19 @@ export default function BookReaderPage() {
     try {
       localStorage.setItem(localKey, JSON.stringify(payload));
     } catch {}
+
+    if (isCustomBookSlug(slug)) {
+      const timer = setTimeout(() => {
+        updateCustomBookState(slug, {
+          lastPage: page,
+          totalPages,
+          bookmarks,
+          marks,
+          penStrokes,
+        }).catch(() => {});
+      }, 450);
+      return () => clearTimeout(timer);
+    }
 
     const auth = getAuthUser();
     if (!auth?.id) return;

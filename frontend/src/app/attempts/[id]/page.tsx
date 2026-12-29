@@ -561,15 +561,6 @@ export default function AttemptResultPage() {
                     <span className={`badge ${r.ok ? 'ok' : 'bad'}`}>Your answer: {r.mine || '—'}</span>
                     <span className="badge ok">Key: {r.k}</span>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    disabled={togglingQ === r.n}
-                    onClick={() => handleToggle(r.n)}
-                  >
-                    {togglingQ === r.n && <Loader2 size={13} className="spin" />}
-                    <span>{togglingQ === r.n ? 'Updating...' : r.ok ? 'Mark wrong' : 'Mark correct'}</span>
-                  </button>
                 </div>
                 {exp && (
                   <div style={{ marginTop: 10, padding: 12, borderRadius: 10, background: 'var(--soft)', fontSize: 13.5, display: 'grid', gap: 4 }}>
