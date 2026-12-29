@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import PhysicsClothesline from '@/components/PhysicsClothesline';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -606,84 +607,53 @@ export default function LandingPage() {
           </motion.div>
         </div>
 
-        {/* Curved Clothesline String + 5 Pinned Feature Polaroid Cards */}
-        <div className="sm-line-stage" aria-label="SuperMoc core features preview">
-          <svg
-            className="sm-line-svg"
-            viewBox="0 0 1440 130"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M -20 12 Q 720 126 1460 12"
-              fill="none"
-              stroke="rgba(28, 25, 23, 0.16)"
-              strokeWidth="2"
-            />
-          </svg>
-
-          <div className="sm-pinned-row">
-            {/* Card 1: Custom Mock */}
-            <Link href={primaryHref} className="sm-pin-card c1">
-              <span className="sm-clothespin" aria-hidden="true" />
-              <div className="sm-pin-art sm-pin-photo">
-                <img src="/hero-posters/custom-mock.png" alt="Custom Mock IELTS Audio Banner" className="sm-pin-img" />
-              </div>
-              <div className="sm-pin-body">
-                <strong>Custom Mock</strong>
-                <span>{lang === 'bn' ? 'নিজের প্রশ্ন ও অডিও আপলোড করে মক' : 'Upload PDF & audio to mock'}</span>
-              </div>
-            </Link>
-
-            {/* Card 2: AI Mistake Fix */}
-            <Link href={primaryHref} className="sm-pin-card c2">
-              <span className="sm-clothespin" aria-hidden="true" />
-              <div className="sm-pin-art sm-pin-photo">
-                <img src="/hero-posters/ai-mistake-fix.png" alt="AI Mistake Correction Banner" className="sm-pin-img" />
-              </div>
-              <div className="sm-pin-body">
-                <strong>{lang === 'bn' ? 'AI ভুল সংশোধন' : 'AI Mistake Fix'}</strong>
-                <span>{lang === 'bn' ? 'এক্সাক্ট অডিও ক্লিপ ও চার্টসহ ব্যাখ্যা' : 'Audio clip slices & band charts'}</span>
-              </div>
-            </Link>
-
-            {/* Card 3: Cambridge 11–19 (Centerpiece) */}
-            <Link href={primaryHref} className="sm-pin-card c3">
-              <span className="sm-clothespin" aria-hidden="true" />
-              <div className="sm-pin-art sm-pin-photo">
-                <img src="/hero-posters/cambridge-11-19.png" alt="Cambridge 11–19+ Educational Banner" className="sm-pin-img" />
-              </div>
-              <div className="sm-pin-body">
-                <strong>Cambridge 11–19</strong>
-                <span>{lang === 'bn' ? '১০৮+ Listening, Reading ও Speaking' : '108+ L, R & S full timed papers'}</span>
-              </div>
-            </Link>
-
-            {/* Card 4: Live Voice (BD) */}
-            <Link href={primaryHref} className="sm-pin-card c4">
-              <span className="sm-clothespin" aria-hidden="true" />
-              <div className="sm-pin-art sm-pin-photo">
-                <img src="/hero-posters/live-voice-bd.png" alt="Live Voice BD Promotional Banner" className="sm-pin-img" />
-              </div>
-              <div className="sm-pin-body">
-                <strong>Live Voice (BD)</strong>
-                <span>{lang === 'bn' ? 'বাংলা ও ইংরেজিতে Vocab Quiz ও Speaking' : 'Bangla & EN speaking + vocab quiz'}</span>
-              </div>
-            </Link>
-
-            {/* Card 5: AI Routine */}
-            <Link href={primaryHref} className="sm-pin-card c5">
-              <span className="sm-clothespin" aria-hidden="true" />
-              <div className="sm-pin-art sm-pin-photo">
-                <img src="/hero-posters/ai-routine.png" alt="AI Routine Productivity Banner" className="sm-pin-img" />
-              </div>
-              <div className="sm-pin-body">
-                <strong>AI Routine</strong>
-                <span>{lang === 'bn' ? 'ডেইলি চেকলিস্ট ও Study Clock' : 'Daily checklist & study clock'}</span>
-              </div>
-            </Link>
-          </div>
-        </div>
+        {/* Interactive Spring-Physics Clothesline String + 5 Pinned Feature Polaroid Cards */}
+        <PhysicsClothesline
+          href={primaryHref}
+          lang={lang}
+          cards={[
+            {
+              id: 'custom-mock',
+              className: 'c1',
+              imgSrc: '/hero-posters/custom-mock.png',
+              imgAlt: 'Custom Mock IELTS Audio Banner',
+              title: 'Custom Mock',
+              subtitle: lang === 'bn' ? 'নিজের প্রশ্ন ও অডিও আপলোড করে মক' : 'Upload PDF & audio to mock',
+            },
+            {
+              id: 'ai-mistake-fix',
+              className: 'c2',
+              imgSrc: '/hero-posters/ai-mistake-fix.png',
+              imgAlt: 'AI Mistake Correction Banner',
+              title: lang === 'bn' ? 'AI ভুল সংশোধন' : 'AI Mistake Fix',
+              subtitle: lang === 'bn' ? 'এক্সাক্ট অডিও ক্লিপ ও চার্টসহ ব্যাখ্যা' : 'Audio clip slices & band charts',
+            },
+            {
+              id: 'cambridge-11-19',
+              className: 'c3',
+              imgSrc: '/hero-posters/cambridge-11-19.png',
+              imgAlt: 'Cambridge 11–19+ Educational Banner',
+              title: 'Cambridge 11–19',
+              subtitle: lang === 'bn' ? '১০৮+ Listening, Reading ও Speaking' : '108+ L, R & S full timed papers',
+            },
+            {
+              id: 'live-voice-bd',
+              className: 'c4',
+              imgSrc: '/hero-posters/live-voice-bd.png',
+              imgAlt: 'Live Voice BD Promotional Banner',
+              title: 'Live Voice (BD)',
+              subtitle: lang === 'bn' ? 'বাংলা ও ইংরেজিতে Vocab Quiz ও Speaking' : 'Bangla & EN speaking + vocab quiz',
+            },
+            {
+              id: 'ai-routine',
+              className: 'c5',
+              imgSrc: '/hero-posters/ai-routine.png',
+              imgAlt: 'AI Routine Productivity Banner',
+              title: 'AI Routine',
+              subtitle: lang === 'bn' ? 'ডেইলি চেকলিস্ট ও Study Clock' : 'Daily checklist & study clock',
+            },
+          ]}
+        />
       </section>
 
       {/* ==================== MARQUEE STRIP ==================== */}
