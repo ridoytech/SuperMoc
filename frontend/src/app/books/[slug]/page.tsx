@@ -318,7 +318,11 @@ export default function BookReaderPage() {
     text: string;
     rects: BookMarkRect[];
   } | null>(null);
-  const [translation, setTranslation] = useState<{ word: string; bn: string } | null>(null);
+  const [translation, setTranslation] = useState<{
+    word: string;
+    bn: string;
+    alts?: string[];
+  } | null>(null);
   const [translating, setTranslating] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -718,6 +722,7 @@ export default function BookReaderPage() {
       return;
     }
 
+    setTranslation(null);
     setSelPopup({ top: popupTop, left: popupLeft, text, rects });
   }, [toolMode, page, activeColor]);
 
@@ -745,20 +750,69 @@ export default function BookReaderPage() {
     ]);
     window.getSelection()?.removeAllRanges();
     setSelPopup(null);
+    setTranslation(null);
     toast.success(kind === 'highlight' ? 'Passage highlighted' : 'Passage underlined');
   }
 
   async function translateSelection() {
     if (!selPopup) return;
-    const phrase = selPopup.text.slice(0, 140);
+    const phrase = selPopup.text.trim().slice(0, 180);
+    if (!phrase) return;
     setTranslating(true);
     try {
+      // 1. Instant browser-direct Google Translate (no backend cold start delay)
+      try {
+        const directUrl =
+          `https://translate.googleapis.com/translate_a/single?client=gtx` +
+          `&sl=auto&tl=bn&dt=t&dt=bd&q=${encodeURIComponent(phrase)}`;
+        const ctrl = new AbortController();
+        const timer = window.setTimeout(() => ctrl.abort(), 5000);
+        const directRes = await fetch(directUrl, { signal: ctrl.signal });
+        window.clearTimeout(timer);
+        if (directRes.ok) {
+          const data = await directRes.json();
+          const segments: any[] = Array.isArray(data?.[0]) ? data[0] : [];
+          const translatedText = segments
+            .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+            .join('')
+            .trim();
+          const alts: string[] = [];
+          if (Array.isArray(data?.[1])) {
+            for (const entry of data[1]) {
+              const terms = Array.isArray(entry?.[1]) ? entry[1] : [];
+              for (const t of terms) {
+                if (typeof t === 'string' && t.trim() && t.trim() !== translatedText && !alts.includes(t.trim())) {
+                  alts.push(t.trim());
+                  if (alts.length >= 4) break;
+                }
+              }
+              if (alts.length >= 4) break;
+            }
+          }
+          if (translatedText) {
+            setTranslation({ word: phrase, bn: translatedText, alts });
+            return;
+          }
+        }
+      } catch {
+        // Fall through to backend API fallback
+      }
+
+      // 2. Fallback to backend /api/translate (reads translatedText correctly)
       const res = await apiFetch<any>('/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: phrase, target: 'bn' }),
+        body: JSON.stringify({ text: phrase, sourceLang: 'auto', targetLang: 'bn' }),
       });
-      setTranslation({ word: phrase, bn: res?.translated || res?.translation || 'No translation found' });
+      const bn = String(res?.translatedText || res?.translated || res?.translation || '').trim();
+      const alts = Array.isArray(res?.alternatives)
+        ? res.alternatives.map((a: any) => String(a || '').trim()).filter(Boolean).slice(0, 4)
+        : [];
+      setTranslation({
+        word: phrase,
+        bn: bn || 'No translation found',
+        alts,
+      });
     } catch {
       toast.error('Translation failed');
     } finally {
@@ -1202,84 +1256,124 @@ export default function BookReaderPage() {
         </aside>
       </div>
 
-      {/* Floating Text Selection Popover */}
+      {/* Floating Text Selection Popover (+ inline Bangla meaning right above) */}
       {selPopup && (
         <div
-          className="card"
           style={{
             position: 'fixed',
-            top: selPopup.top,
+            top: Math.max(12, selPopup.top),
             left: selPopup.left,
             zIndex: 80,
-            padding: '6px 8px',
-            borderRadius: 999,
             display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            boxShadow: '0 12px 30px rgba(0,0,0,0.28)',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 8,
+            maxWidth: 'min(360px, calc(100vw - 24px))',
           }}
         >
-          <button
-            type="button"
-            className="btn btn-sm btn-soft btn-pill"
-            onClick={() => applySelectionMark('highlight', activeColor, false)}
-            title="Highlight"
-          >
-            <Highlighter size={13} />
-            <span>Highlight</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-soft btn-pill"
-            onClick={() => applySelectionMark('underline', activeColor, false)}
-            title="Underline"
-          >
-            <Underline size={13} />
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-soft btn-pill"
-            onClick={() => applySelectionMark('highlight', activeColor, true)}
-            title="Highlight + Note"
-          >
-            <span>+ Note</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary btn-pill"
-            onClick={translateSelection}
-            disabled={translating}
-            title="Translate to Bangla"
-          >
-            <Languages size={13} />
-            <span>{translating ? '...' : 'Bangla'}</span>
-          </button>
-        </div>
-      )}
+          {translation && translation.word === selPopup.text.trim().slice(0, 180) && (
+            <div
+              className="card"
+              style={{
+                position: 'absolute',
+                ...(selPopup.top < 120 ? { top: 'calc(100% + 8px)' } : { bottom: 'calc(100% + 8px)' }),
+                left: 0,
+                minWidth: 190,
+                maxWidth: 'min(340px, calc(100vw - 24px))',
+                padding: '10px 12px',
+                borderRadius: 14,
+                boxShadow: '0 14px 34px rgba(0,0,0,0.34)',
+                border: '1px solid var(--a)',
+                background: 'var(--panel)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--a)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  বাংলা অর্থ
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTranslation(null)}
+                  style={{ color: 'var(--mut)', padding: 2, lineHeight: 1 }}
+                  aria-label="Close translation"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+              <div
+                style={{
+                  fontSize: 16,
+                  fontWeight: 700,
+                  lineHeight: 1.4,
+                  fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif",
+                  color: 'var(--ink)',
+                }}
+              >
+                {translation.bn}
+              </div>
+              {translation.alts && translation.alts.length > 0 && (
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    color: 'var(--mut)',
+                    marginTop: 4,
+                    lineHeight: 1.45,
+                    fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif",
+                  }}
+                >
+                  {translation.alts.join(' · ')}
+                </div>
+              )}
+            </div>
+          )}
 
-      {/* Quick Bangla Translation Card */}
-      {translation && (
-        <div
-          className="card"
-          style={{
-            position: 'fixed',
-            bottom: 84,
-            right: 20,
-            zIndex: 85,
-            maxWidth: 340,
-            padding: '12px 14px',
-            borderRadius: 16,
-            boxShadow: '0 14px 34px rgba(0,0,0,0.28)',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <strong style={{ fontSize: 12.5, color: 'var(--a)' }}>Bangla Meaning</strong>
-            <button type="button" onClick={() => setTranslation(null)} style={{ color: 'var(--mut)' }}>
-              <X size={14} />
+          <div
+            className="card"
+            style={{
+              padding: '6px 8px',
+              borderRadius: 999,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              boxShadow: '0 12px 30px rgba(0,0,0,0.28)',
+            }}
+          >
+            <button
+              type="button"
+              className="btn btn-sm btn-soft btn-pill"
+              onClick={() => applySelectionMark('highlight', activeColor, false)}
+              title="Highlight"
+            >
+              <Highlighter size={13} />
+              <span>Highlight</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-soft btn-pill"
+              onClick={() => applySelectionMark('underline', activeColor, false)}
+              title="Underline"
+            >
+              <Underline size={13} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-soft btn-pill"
+              onClick={() => applySelectionMark('highlight', activeColor, true)}
+              title="Highlight + Note"
+            >
+              <span>+ Note</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary btn-pill"
+              onClick={translateSelection}
+              disabled={translating}
+              title="Translate to Bangla"
+            >
+              <Languages size={13} />
+              <span>{translating ? '...' : 'Bangla'}</span>
             </button>
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--mut)', marginBottom: 4 }}>{translation.word}</div>
-          <div style={{ fontSize: 14.5, fontWeight: 600 }}>{translation.bn}</div>
         </div>
       )}
 
