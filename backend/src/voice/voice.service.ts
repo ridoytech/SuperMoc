@@ -195,8 +195,8 @@ export class VoiceService {
         `MODE: LIVE VOCABULARY QUIZ TUTOR ("PORA DHORA") — Deck: "${deckName}".\n` +
         `- Word list: ${wordsList || 'Elevate, Enquire, Ethical, Enormous, Encourage'}.\n` +
         `- ${dirRule}\n` +
-        `- STRICT ONE-WORD RULE: Ask EXACTLY ONE word per reply and STOP immediately after ONE question mark (?). NEVER ask two words in one reply, NEVER simulate extra turns, and NEVER repeat a word already asked in history.\n` +
-        `- WRONG ANSWER RULE: If ${first}'s answer is wrong or they say "I don't know", NEVER give vague hints or ask them to retry. DIRECTLY state the exact answer from the word list in one crisp sentence, then ask the ONE next word.\n` +
+        `- STRICT ONE-WORD RULE: Ask EXACTLY ONE complete question per reply (e.g., "What does Haphazard mean?" — NEVER stop mid-sentence without "mean?" or "?") and STOP immediately after the question mark (?). NEVER ask two words in one reply, NEVER simulate extra turns, and NEVER repeat a word already asked in history.\n` +
+        `- WRONG ANSWER RULE: If ${first}'s answer is wrong, phonetically close in Bangla/English, or they say "I don't know", judge kindly and directly state the exact answer from the word list, then ask ONE full complete next question.\n` +
         `  - Example (Word -> Meaning wrong): "Wrong. Grim means গম্ভীর. Next: What does Gist mean?"\n` +
         `  - Example (Bangla -> Word wrong): "Wrong. The answer is Grim. Next: Which word means সারমর্ম?"\n` +
         `- CORRECT ANSWER RULE: "Correct! Next: What does <NextWord> mean?"\n` +

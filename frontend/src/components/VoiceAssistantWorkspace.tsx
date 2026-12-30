@@ -527,6 +527,10 @@ export default function VoiceAssistantWorkspace() {
   const [vocabTo, setVocabTo] = useState<number>(25);
   const [vocabDirection, setVocabDirection] = useState<'mixed' | 'en_to_bn' | 'bn_to_en'>('en_to_bn');
   const vocabDirectionRef = useRef<'mixed' | 'en_to_bn' | 'bn_to_en'>('en_to_bn');
+  const [micLangOverride, setMicLangOverride] = useState<'auto' | 'bn-BD' | 'en-US'>('auto');
+  const micLangOverrideRef = useRef<'auto' | 'bn-BD' | 'en-US'>('auto');
+  const [activeRecLang, setActiveRecLang] = useState<'bn-BD' | 'en-US'>('bn-BD');
+  const activeRecLangRef = useRef<'bn-BD' | 'en-US'>('bn-BD');
   const [vocabCard, setVocabCard] = useState<VocabQuizFeedback | null>(null);
   const [vocabScore, setVocabScore] = useState<{ correct: number; total: number }>({ correct: 0, total: 0 });
 
@@ -668,6 +672,7 @@ export default function VoiceAssistantWorkspace() {
   useEffect(() => { selectedVoiceIdRef.current = selectedVoiceId; }, [selectedVoiceId]);
   useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => { vocabDirectionRef.current = vocabDirection; }, [vocabDirection]);
+  useEffect(() => { micLangOverrideRef.current = micLangOverride; }, [micLangOverride]);
   useEffect(() => { liveAiTextRef.current = liveAiText; }, [liveAiText]);
   useEffect(() => {
     const byDeck =
@@ -755,13 +760,31 @@ export default function VoiceAssistantWorkspace() {
     }
   }, []);
 
+  const resolveTargetRecLang = useCallback((): 'bn-BD' | 'en-US' => {
+    if (micLangOverrideRef.current === 'bn-BD' || micLangOverrideRef.current === 'en-US') {
+      return micLangOverrideRef.current;
+    }
+    if (selectedVoiceIdRef.current.startsWith('bn-')) return 'bn-BD';
+    if (modeRef.current === 'vocab') {
+      if (vocabDirectionRef.current === 'en_to_bn') return 'bn-BD';
+      if (vocabDirectionRef.current === 'bn_to_en') return 'en-US';
+      // Mixed mode: detect what language the AI's last question expects as an answer!
+      const q = (liveAiTextRef.current || '').toLowerCase();
+      if (/(which word|what word|english word|কোন শব্দ|ইংরেজি)/.test(q)) return 'en-US';
+      if (/(what does|mean\??|meaning|মানে|অর্থ)/.test(q)) return 'bn-BD';
+      return 'bn-BD';
+    }
+    return 'en-US';
+  }, []);
+
   const scheduleDraftCommit = useCallback((delayOverride?: number, hasFinal = false) => {
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-    const targetWaitMs = getAdaptiveWaitMs(
-      draftTranscriptRef.current,
-      paceModeRef.current,
-      hasFinal,
-    );
+    const isVocabMode = modeRef.current === 'vocab';
+    const targetWaitMs = isVocabMode
+      ? hasFinal
+        ? 380
+        : 760
+      : getAdaptiveWaitMs(draftTranscriptRef.current, paceModeRef.current, hasFinal);
     const nextDelay = delayOverride ?? targetWaitMs;
     silenceTimerRef.current = setTimeout(() => {
       if (!callActiveRef.current || mutedRef.current) return;
@@ -817,11 +840,11 @@ export default function VoiceAssistantWorkspace() {
       const rec = new SR();
       rec.continuous = !isMobileDevice;
       rec.interimResults = true;
-      const shouldListenBangla =
-        selectedVoiceIdRef.current.startsWith('bn-') ||
-        (modeRef.current === 'vocab' && vocabDirectionRef.current === 'en_to_bn');
-      rec.lang = shouldListenBangla ? 'bn-BD' : 'en-US';
-      rec.maxAlternatives = 1;
+      const targetLang = resolveTargetRecLang();
+      rec.lang = targetLang;
+      activeRecLangRef.current = targetLang;
+      setActiveRecLang(targetLang);
+      rec.maxAlternatives = 3;
 
       rec.onresult = (ev: any) => {
         speechErrCountRef.current = 0;
@@ -906,8 +929,9 @@ export default function VoiceAssistantWorkspace() {
           return;
         }
 
-        // Ignore lingering speaker echo tail right after TTS finishes
-        if (performance.now() - lastTtsEndedAtRef.current < 480) {
+        // Ignore lingering speaker echo tail right after TTS finishes (shorter window in Vocab Quiz so fast replies never drop!)
+        const echoTailMs = modeRef.current === 'vocab' ? 160 : 480;
+        if (performance.now() - lastTtsEndedAtRef.current < echoTailMs) {
           resultCursorRef.current = ev.results.length;
           return;
         }
@@ -995,7 +1019,7 @@ export default function VoiceAssistantWorkspace() {
     } finally {
       restartingRecRef.current = false;
     }
-  }, [scheduleDraftCommit, toast]);
+  }, [resolveTargetRecLang, scheduleDraftCommit, toast]);
 
   const stopRecognition = useCallback(() => {
     if (silenceTimerRef.current) {
@@ -1427,6 +1451,22 @@ export default function VoiceAssistantWorkspace() {
     },
     [enqueueClause, ensurePlaybackCtx, serverWarming, setPhaseSync, toast, triggerBargeIn],
   );
+
+  // Automatically restart SpeechRecognition with the right language (bn-BD vs en-US)
+  // whenever the user changes Vocab Quiz direction, Mic toggle, voice, or AI question changes!
+  useEffect(() => {
+    if (!callActive || muted || speechBlockedRef.current) return;
+    if (phase !== 'listening') return;
+    const desired = resolveTargetRecLang();
+    if (activeRecLangRef.current === desired && recognitionRef.current) return;
+    stopRecognition();
+    const timer = window.setTimeout(() => {
+      if (callActiveRef.current && !mutedRef.current && phaseRef.current === 'listening') {
+        startRecognitionLoop();
+      }
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [callActive, muted, phase, vocabDirection, micLangOverride, selectedVoiceId, mode, liveAiText, resolveTargetRecLang, startRecognitionLoop, stopRecognition]);
 
   const commitSpokenTurn = useCallback(
     (text: string) => {
@@ -2189,6 +2229,27 @@ export default function VoiceAssistantWorkspace() {
                     </button>
                   ))}
                 </div>
+
+                <div className="voice-chip-row" style={{ marginLeft: 'auto' }}>
+                  <span style={{ fontSize: 11.5, color: 'var(--mut)', marginRight: 2 }}>Mic:</span>
+                  {(
+                    [
+                      { id: 'auto', label: 'Auto' },
+                      { id: 'bn-BD', label: 'বাংলা' },
+                      { id: 'en-US', label: 'EN' },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`voice-chip ${micLangOverride === m.id ? 'on' : ''}`}
+                      onClick={() => setMicLangOverride(m.id)}
+                      title={`Speech recognition language: ${m.label}`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </motion.div>
           )}
@@ -2214,6 +2275,21 @@ export default function VoiceAssistantWorkspace() {
               style={{ fontSize: 13.5, fontWeight: 600, color: phase === 'speaking' ? 'var(--mode-accent)' : 'var(--fg-2)' }}
             >
               {statusHint}
+              {callActive && !muted && phase === 'listening' && (
+                <span
+                  style={{
+                    marginLeft: 8,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    background: activeRecLang === 'bn-BD' ? 'rgba(226, 83, 3, 0.16)' : 'rgba(59, 130, 246, 0.16)',
+                    color: activeRecLang === 'bn-BD' ? '#fb923c' : '#60a5fa',
+                  }}
+                >
+                  {activeRecLang === 'bn-BD' ? 'বাংলা Mic' : 'EN Mic'}
+                </span>
+              )}
             </motion.div>
             <AnimatePresence mode="wait">
               {liveUserText ? (
