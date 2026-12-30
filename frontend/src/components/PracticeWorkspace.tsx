@@ -1148,7 +1148,7 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                 <div>
                   <div style={{ fontSize: 16, fontWeight: 600 }}>Practice Box</div>
                   <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
-                    Step 1: Type to memorize · Step 2: Write your own sentence
+                    Step 1: Type to memorize · Step 2: Write your own sentence (optional)
                   </div>
                 </div>
                 <Sparkles size={18} style={{ color: 'var(--a)' }} />
@@ -1193,7 +1193,8 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                       ? currentItem.synonyms
                         ? `Write your own sentence using "${currentItem.promptText}" or its synonyms`
                         : `Write your own sentence using "${currentItem.promptText}"`
-                      : 'Write your own IELTS sentence applying this paraphrase'}
+                      : 'Write your own IELTS sentence applying this paraphrase'}{' '}
+                    <span style={{ color: 'var(--mut)', fontWeight: 400 }}>(optional)</span>
                   </label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     {writtenSentence.trim() && (
@@ -1263,7 +1264,6 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                         ? { borderColor: 'var(--ok)' }
                         : undefined
                   }
-                  required
                 />
 
                 {suggestions.length > 0 && (
@@ -1403,8 +1403,8 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                   submitting ||
                   checkingSentence ||
                   !isTargetTyped ||
-                  !isSentenceReady ||
-                  (sentenceFeedback !== null && !sentenceFeedback.valid)
+                  (writtenSentence.trim().length > 0 &&
+                    (!isSentenceReady || (sentenceFeedback !== null && !sentenceFeedback.valid)))
                 }
                 className="btn btn-primary btn-full"
               >

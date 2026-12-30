@@ -543,7 +543,9 @@ export class PracticeService {
     }
 
     const sentence = String(params.writtenSentence || '').trim();
-    const check = await this.runSentenceValidation(item, sentence);
+    const check = sentence
+      ? await this.runSentenceValidation(item, sentence)
+      : { valid: true, issue: '', corrected: '' };
     if (!check.valid) {
       return {
         saved: false,
