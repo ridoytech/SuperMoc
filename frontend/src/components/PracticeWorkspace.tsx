@@ -141,6 +141,7 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
   const [activeItemIdx, setActiveItemIdx] = useState(0);
 
   // Practice Inputs
+  const typedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const [typedWord, setTypedWord] = useState('');
   const [writtenSentence, setWrittenSentence] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -268,6 +269,10 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
     if (currentItem) {
       setTypedWord(currentItem.completed ? currentItem.typedWord : '');
       setWrittenSentence(currentItem.completed ? currentItem.writtenSentence : '');
+      const raf = requestAnimationFrame(() => {
+        typedInputRef.current?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(raf);
     } else {
       setTypedWord('');
       setWrittenSentence('');
@@ -1184,20 +1189,28 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                 </div>
                 {isVocab ? (
                   <input
+                    ref={(el) => {
+                      typedInputRef.current = el;
+                    }}
                     className="input"
                     value={typedWord}
                     onChange={(e) => setTypedWord(e.target.value)}
                     placeholder={`Type "${currentItem.targetText}"...`}
                     autoComplete="off"
+                    autoFocus
                     required
                   />
                 ) : (
                   <textarea
+                    ref={(el) => {
+                      typedInputRef.current = el;
+                    }}
                     className="textarea"
                     rows={2}
                     value={typedWord}
                     onChange={(e) => setTypedWord(e.target.value)}
                     placeholder="Retype the paraphrased sentence above accurately..."
+                    autoFocus
                     required
                   />
                 )}
