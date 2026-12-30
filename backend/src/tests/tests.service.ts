@@ -353,6 +353,7 @@ export class TestsService {
     const l6Main = bySlug.get('10ms-lecture-6');
     const l7Main = bySlug.get('10ms-lecture-7');
     const l7Extra = bySlug.get('10ms-lecture-7-extra');
+    const l8Main = bySlug.get('10ms-lecture-8');
 
     const lectures = [
       {
@@ -469,6 +470,22 @@ export class TestsService {
             badge: 'Extra Practice',
             description: 'Additional Matching Information listening drills (6–10) with matched audio',
             tests: l7Extra ? mapTests(l7Extra.tests) : [],
+          },
+        ].filter((c) => c.tests.length > 0),
+      },
+      {
+        id: 'lecture-8',
+        number: 8,
+        title: 'Lecture 8 · Flowchart Completion',
+        topic: 'Flowchart Completion',
+        subtitle: 'Listening flowchart completion practice sets (1–5) with QR audio & vector flowcharts',
+        categories: [
+          {
+            id: 'l8-practice',
+            label: 'Class Practice',
+            badge: 'Flowchart',
+            description: 'Lecture 8 flowchart completion listening sets (1–5) with matched audio',
+            tests: l8Main ? mapTests(l8Main.tests) : [],
           },
         ].filter((c) => c.tests.length > 0),
       },
