@@ -66,7 +66,59 @@ function TenMinuteModulesInner() {
       setStatus(cur);
       if (cur === 'APPROVED') {
         const modData = await apiFetch<any>(`/ten-min/modules?userId=${auth.id}`);
-        setLectures(modData?.lectures || []);
+        const baseLectures: any[] = Array.isArray(modData?.lectures) ? modData.lectures : [];
+        // Auto-surface any newly imported 10ms-lecture-* books even before a backend redeploy
+        try {
+          const allListening = await apiFetch<any[]>('/tests?module=LISTENING');
+          const knownIds = new Set(baseLectures.map((l) => String(l.id || '')));
+          const extraBySlug = new Map<string, any[]>();
+          for (const t of Array.isArray(allListening) ? allListening : []) {
+            const slug = String(t?.book?.slug || '');
+            const m = slug.match(/^10ms-lecture-(\d+)(?:-(.+))?$/);
+            if (!m) continue;
+            const lecId = `lecture-${m[1]}`;
+            if (knownIds.has(lecId)) continue;
+            const arr = extraBySlug.get(slug) || [];
+            arr.push(t);
+            extraBySlug.set(slug, arr);
+          }
+          const extras: any[] = [];
+          extraBySlug.forEach((tests, slug) => {
+            const m = slug.match(/^10ms-lecture-(\d+)/);
+            const num = m ? Number(m[1]) : 99;
+            const bookTitle = String(tests[0]?.book?.title || `Lecture ${num}`);
+            const cleanTopic = bookTitle
+              .replace(/^10\s*Minute\s*School\s*·\s*/i, '')
+              .replace(/^Lecture\s*\d+\s*/i, '')
+              .replace(/^\(|\)$/g, '')
+              .trim();
+            const sorted = [...tests].sort((a, b) => (a.testNumber || 0) - (b.testNumber || 0) || a.id - b.id);
+            extras.push({
+              id: `lecture-${num}`,
+              number: num,
+              title: cleanTopic ? `Lecture ${num} · ${cleanTopic}` : `Lecture ${num}`,
+              topic: cleanTopic || 'Listening Practice',
+              subtitle: `Listening practice sets (1–${sorted.length}) with matched audio`,
+              categories: [
+                {
+                  id: `l${num}-practice`,
+                  label: 'Class Practice',
+                  badge: cleanTopic || 'Listening',
+                  description: `Lecture ${num} practice sets (1–${sorted.length}) with matched audio`,
+                  tests: sorted.map((t) => ({
+                    ...t,
+                    questionCount: t.testNumber === 1 ? 6 : t.testNumber === 2 ? 6 : t.testNumber === 3 ? 5 : t.testNumber === 4 ? 5 : 6,
+                    latestAttempt: null,
+                  })),
+                },
+              ],
+            });
+          });
+          const merged = [...baseLectures, ...extras].sort((a, b) => (a.number || 0) - (b.number || 0));
+          setLectures(merged);
+        } catch {
+          setLectures(baseLectures);
+        }
       }
     } catch {
       setLectures([]);
