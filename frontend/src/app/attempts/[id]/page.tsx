@@ -14,7 +14,7 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import { apiFetch, fmtTime } from '@/lib/api';
+import { apiFetch, fmtTime, getStudioPreferences } from '@/lib/api';
 import type { CoachReport } from '@/components/AiCoachCard';
 import AiCoachModalCard from '@/components/AiCoachModalCard';
 
@@ -51,6 +51,7 @@ export default function AttemptResultPage() {
   const [busyAi, setBusyAi] = useState(false);
   const [busyRegrade, setBusyRegrade] = useState(false);
   const [togglingQ, setTogglingQ] = useState<number | null>(null);
+  const [allowManualOverride, setAllowManualOverride] = useState(false);
   const [err, setErr] = useState('');
   const [coach, setCoach] = useState<CoachReport | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
@@ -106,6 +107,17 @@ export default function AttemptResultPage() {
       setErr(e?.message || 'Attempt not found');
     }
   }
+
+  useEffect(() => {
+    const syncPref = () => setAllowManualOverride(getStudioPreferences().allowManualAnswerOverride);
+    syncPref();
+    window.addEventListener('storage', syncPref);
+    window.addEventListener('focus', syncPref);
+    return () => {
+      window.removeEventListener('storage', syncPref);
+      window.removeEventListener('focus', syncPref);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && id) {
@@ -561,6 +573,17 @@ export default function AttemptResultPage() {
                     <span className={`badge ${r.ok ? 'ok' : 'bad'}`}>Your answer: {r.mine || '—'}</span>
                     <span className="badge ok">Key: {r.k}</span>
                   </div>
+                  {allowManualOverride && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={togglingQ === r.n}
+                      onClick={() => handleToggle(r.n)}
+                    >
+                      {togglingQ === r.n && <Loader2 size={13} className="spin" />}
+                      <span>{togglingQ === r.n ? 'Updating...' : r.ok ? 'Mark wrong' : 'Mark correct'}</span>
+                    </button>
+                  )}
                 </div>
                 {exp && (
                   <div style={{ marginTop: 10, padding: 12, borderRadius: 10, background: 'var(--soft)', fontSize: 13.5, display: 'grid', gap: 4 }}>

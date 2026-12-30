@@ -26,6 +26,7 @@ export default function SettingsPage() {
   const [prefs, setPrefs] = useState<StudioPreferences>({
     defaultReviewTime: true,
     autoSwitchListening: true,
+    allowManualAnswerOverride: false,
   });
   const [theme, setTheme] = useState<StudioThemeId>('orange');
   const [status, setStatus] = useState<any>(null);
@@ -302,6 +303,29 @@ export default function SettingsPage() {
             aria-checked={prefs.autoSwitchListening}
             className={`ios-switch ${prefs.autoSwitchListening ? 'on' : ''}`}
             onClick={() => togglePref('autoSwitchListening')}
+          >
+            <span className="ios-switch-knob" />
+          </button>
+        </div>
+
+        <div className="ios-row">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="squircle-icon" style={{ width: 34, height: 34, borderRadius: 9 }}>
+              <Check size={16} strokeWidth={2.1} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 500, fontSize: 15 }}>Allow manual answer correction</div>
+              <div style={{ fontSize: 12.5, color: 'var(--mut)' }}>
+                Show &ldquo;Mark correct / Mark wrong&rdquo; buttons on result pages after submitting a test
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prefs.allowManualAnswerOverride}
+            className={`ios-switch ${prefs.allowManualAnswerOverride ? 'on' : ''}`}
+            onClick={() => togglePref('allowManualAnswerOverride')}
           >
             <span className="ios-switch-knob" />
           </button>

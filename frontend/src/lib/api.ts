@@ -188,22 +188,24 @@ export function trackTraffic(eventType: string, path: string) {
 export interface StudioPreferences {
   defaultReviewTime: boolean;
   autoSwitchListening: boolean;
+  allowManualAnswerOverride: boolean;
 }
 
 const PREF_KEY = 'ims_studio_prefs';
 
 export function getStudioPreferences(): StudioPreferences {
   if (typeof window === 'undefined') {
-    return { defaultReviewTime: true, autoSwitchListening: true };
+    return { defaultReviewTime: true, autoSwitchListening: true, allowManualAnswerOverride: false };
   }
   try {
     const parsed = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     return {
       defaultReviewTime: parsed.defaultReviewTime !== false,
       autoSwitchListening: parsed.autoSwitchListening !== false,
+      allowManualAnswerOverride: parsed.allowManualAnswerOverride === true,
     };
   } catch {
-    return { defaultReviewTime: true, autoSwitchListening: true };
+    return { defaultReviewTime: true, autoSwitchListening: true, allowManualAnswerOverride: false };
   }
 }
 
