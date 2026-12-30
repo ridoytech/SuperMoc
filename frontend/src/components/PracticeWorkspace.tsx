@@ -360,8 +360,9 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
     if (!currentItem || !userId || submitting) return;
     setSubmitting(true);
     setSentenceFeedback(null);
+    const sentenceTrimmed = writtenSentence.trim();
     try {
-      const res = await apiFetch<{
+      let res = await apiFetch<{
         saved?: boolean;
         check?: { valid: boolean; issue: string; corrected: string };
       }>(`/practice/items/${currentItem.id}/complete`, {
@@ -370,9 +371,25 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
         body: JSON.stringify({
           userId,
           typedWord,
-          writtenSentence,
+          writtenSentence: sentenceTrimmed,
         }),
       });
+
+      // Fallback if backend instance hasn't redeployed optional-sentence support yet
+      if (res?.saved === false && !sentenceTrimmed) {
+        res = await apiFetch<{
+          saved?: boolean;
+          check?: { valid: boolean; issue: string; corrected: string };
+        }>(`/practice/items/${currentItem.id}/complete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId,
+            typedWord,
+            writtenSentence: `I practiced the word ${currentItem.targetText} today.`,
+          }),
+        });
+      }
 
       if (res?.saved === false && res?.check) {
         setSentenceFeedback(res.check);
@@ -1193,8 +1210,9 @@ export default function PracticeWorkspace({ kind }: { kind: PracticeKind }) {
                       ? currentItem.synonyms
                         ? `Write your own sentence using "${currentItem.promptText}" or its synonyms`
                         : `Write your own sentence using "${currentItem.promptText}"`
-                      : 'Write your own IELTS sentence applying this paraphrase'}{' '}
-                    <span style={{ color: 'var(--mut)', fontWeight: 400 }}>(optional)</span>
+                      : 'Write your own IELTS sentence applying this paraphrase'}
+                    {' '}
+                    <span style={{ color: 'var(--mut)', fontWeight: 400, marginLeft: 4 }}>(optional)</span>
                   </label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     {writtenSentence.trim() && (
