@@ -681,10 +681,12 @@ export default function ExamPage() {
                       alt={a.caption || `Part ${partIdx + 1} Map`}
                       style={{
                         width: '100%',
+                        maxHeight: 'calc(100vh - 280px)',
                         background: '#ffffff',
                         borderRadius: 10,
                         border: '1px solid var(--line)',
                         objectFit: 'contain',
+                        display: 'block',
                       }}
                     />
                   </div>
