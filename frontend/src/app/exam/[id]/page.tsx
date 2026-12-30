@@ -597,7 +597,7 @@ export default function ExamPage() {
           />
         ) : test.module === 'WRITING' ? (
           <div className="exam-split">
-            <div className={`pane ${mobilePane === 'right' ? 'mobile-hidden-pane' : ''}`}>
+            <div className={`pane pane-sticky ${mobilePane === 'right' ? 'mobile-hidden-pane' : ''}`}>
               <div className="pane-hd">
                 <strong style={{ fontWeight: 500 }}>Writing Task {partIdx + 1}</strong>
                 <span className="badge warn mono tnum">
@@ -650,7 +650,7 @@ export default function ExamPage() {
           </div>
         ) : test.module === 'READING' || isListeningVisualSplit || viewMode === 'split' ? (
           <div className="exam-split">
-            <div className={`pane ${mobilePane === 'right' ? 'mobile-hidden-pane' : ''}`}>
+            <div className={`pane pane-sticky ${mobilePane === 'right' ? 'mobile-hidden-pane' : ''}`}>
               <div className="pane-hd">
                 <strong style={{ fontWeight: 500 }}>
                   {test.module === 'READING'

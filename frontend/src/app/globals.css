@@ -1086,6 +1086,15 @@ textarea.textarea {
   box-shadow: var(--shadow);
 }
 
+.exam-split > .pane-sticky {
+  position: sticky;
+  top: 130px;
+  max-height: calc(100vh - 208px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
 .pane-hd {
   display: flex;
   align-items: center;
@@ -2056,6 +2065,11 @@ textarea.textarea {
   .exam-split {
     height: auto;
     gap: 12px;
+  }
+  .exam-split > .pane-sticky {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
   }
   .page {
     padding: 0 14px;
